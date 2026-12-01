@@ -39,6 +39,13 @@ export const linkCards: LinkCard[] = [
       en: "@JavaLangRuntime — everyday posts and community chat",
     },
   },
+  // VRChat
+  {
+    href: "https://vrchat.com/home/user/usr_856b3044-ab9e-4ca2-afea-6819749edc2d",
+    imgSrc: "/vrchat.svg",
+    title: "VRChat",
+    description: "Profile",
+  },
   // GitHub
   {
     href: "https://github.com/javalangruntimeexception",
