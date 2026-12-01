@@ -20,6 +20,11 @@ export const socialLinks: SocialLink[] = [
     label: "Instagram",
   },
   {
+    href: "https://vrchat.com/home/user/usr_856b3044-ab9e-4ca2-afea-6819749edc2d",
+    imgSrc: "/vrchat_home.svg",
+    label: "VRChat",
+  },
+  {
     href: "https://github.com/javalangruntimeexception",
     imgSrc: "/github_home.png",
     label: "GitHub",
