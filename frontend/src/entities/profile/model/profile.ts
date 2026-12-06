@@ -25,6 +25,11 @@ export const socialLinks: SocialLink[] = [
     label: "VRChat",
   },
   {
+    href: "https://acafe.msc.sony.jp/20699558/",
+    imgSrc: "/acafe_home.svg",
+    label: "αcafe",
+  },
+  {
     href: "https://github.com/javalangruntimeexception",
     imgSrc: "/github_home.png",
     label: "GitHub",

@@ -46,6 +46,13 @@ export const linkCards: LinkCard[] = [
     title: "VRChat",
     description: "Profile",
   },
+  // αcafe
+  {
+    href: "https://acafe.msc.sony.jp/20699558/",
+    imgSrc: "/acafe.svg",
+    title: "αcafe",
+    description: "Profile",
+  },
   // GitHub
   {
     href: "https://github.com/javalangruntimeexception",
