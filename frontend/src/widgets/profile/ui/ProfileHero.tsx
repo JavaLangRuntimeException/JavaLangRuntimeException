@@ -98,7 +98,7 @@ export function ProfileHero() {
         </div>
       </div>
       {/* SNS は写真の下の左端から、同じ幅の列に並べる（マークが等間隔にそろう） */}
-      <motion.ul {...fade(2.1)} className="grid w-full grid-cols-3 gap-x-3 gap-y-4 lg:grid-cols-8" aria-label="SNS">
+      <motion.ul {...fade(2.1)} className="grid w-full grid-cols-3 gap-x-3 gap-y-4 lg:grid-cols-4" aria-label="SNS">
         {socialLinks.map((s) => (
           <li key={s.label}>
             <a
