@@ -15,7 +15,7 @@ export const socialLinks: SocialLink[] = [
     label: "X",
   },
   {
-    href: "https://www.instagram.com/manjiin773tara/",
+    href: "https://www.instagram.com/tarasanstin3233/",
     imgSrc: "/instagram_home.png",
     label: "Instagram",
   },

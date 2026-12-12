@@ -120,7 +120,7 @@ export const affiliations: Affiliation[] = [
     {
         label: { ja: "フリーランスカメラマン", en: "Freelance Photographer" },
         color: "bg-pink-600",
-        href: "https://www.instagram.com/manjiin773tara/",
+        href: "https://www.instagram.com/tarasanstin3233/",
         category: "photographer",
         description: {
             ja: "フリーランスカメラマンとして出張撮影を承ります。ポートレート、イベント撮影、テックカンファレンス撮影スタッフなど幅広く対応可能です。",

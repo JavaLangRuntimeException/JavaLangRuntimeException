@@ -24,10 +24,10 @@ export const linkCards: LinkCard[] = [
   },
   // Instagram
   {
-    href: "https://www.instagram.com/manjiin773tara/",
+    href: "https://www.instagram.com/tarasanstin3233/",
     imgSrc: "/instagram.jpeg",
     title: "Instagram",
-    description: "@manjiin773tara",
+    description: "@tarasanstin3233",
   },
   // MIXI2
   {
