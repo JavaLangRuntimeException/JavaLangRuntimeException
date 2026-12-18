@@ -55,7 +55,7 @@ export function Section({ title, titleAside, description, actions, children, cla
   const [titleShown, setTitleShown] = useState(false);
   const after = decoded ? titleShown : undefined;
   return (
-    <section id={id} className={cx("group/section relative flex flex-col gap-6 py-12", className)}>
+    <section id={id} className={cx("group/section relative scroll-mt-14 flex flex-col gap-6 py-12", className)}>
       {/* 区切りの線は、画面に入ると左から伸びる（先頭だけアクセント色。入り口の演出の線と同じ） */}
       <div aria-hidden="true" className="absolute inset-x-0 top-0 group-first/section:hidden">
         <Rule className="bg-separator-border" duration={1.1} />

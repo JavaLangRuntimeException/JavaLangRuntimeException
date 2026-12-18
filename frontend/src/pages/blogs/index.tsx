@@ -11,7 +11,7 @@ export default function BlogsPage() {
   return (
     <PageContainer width="wide">
       <PageHeader
-        title="Published Article"
+        title="Published Articles"
         actions={
           <>
             <Link to="/link" className={linkClass}>

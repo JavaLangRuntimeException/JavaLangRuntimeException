@@ -22,7 +22,7 @@ export function OrcidWorks() {
   return (
     <Section
       id="publications"
-      title="Research Paper / Publication"
+      title="Publications"
     >
       <ul className="flex flex-col gap-3">
         {PAPERS.map((paper) => (

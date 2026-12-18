@@ -62,9 +62,9 @@ export const personName = {
 
 export const personRoles: { en: string; ja: string }[] = [
   { en: "Software Engineer", ja: "ソフトウェアエンジニア・開発者" },
+  { en: "XR(HCI) Researcher", ja: "XR(HCI)研究者" },
   { en: "Photographer", ja: "フォトグラファー" },
-  { en: "XR Researcher", ja: "XR研究者" },
-  { en: "Community Manager", ja: "コミュニティマネージャー" },
+  { en: "Community / Event Manager", ja: "コミュニティ / イベントマネージャー" },
 ];
 
 export const personTitle = "taramanji";

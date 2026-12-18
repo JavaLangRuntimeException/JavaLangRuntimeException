@@ -32,7 +32,7 @@ export function PublishedArticles() {
   return (
     <Section
       id="articles"
-      title="Published Article"
+      title="Published Articles"
     >
       {isPending && (
         <div className="flex flex-col gap-3" aria-busy="true">
@@ -44,9 +44,9 @@ export function PublishedArticles() {
       {!isPending && empty && <p className="text-body-2-regular text-text-tertiary">{t({ ja: "記事がまだありません", en: "No articles yet." })}</p>}
       {!isPending && data && !empty && (
         <div className="flex flex-col gap-8">
-          <Group title="Pickup Article" articles={data.pickupArticles} />
-          <Group title="PickUp Article" articles={data.latestArticlesFromScrape} />
-          <Group title="Latest Article" articles={data.latestArticles} />
+          <Group title="Pickup Articles" articles={data.pickupArticles} />
+          <Group title="PickUp Articles" articles={data.latestArticlesFromScrape} />
+          <Group title="Latest Articles" articles={data.latestArticles} />
         </div>
       )}
       {!isPending && (

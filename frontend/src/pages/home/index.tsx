@@ -4,6 +4,7 @@ import { ConnpassEventCards } from "@/widgets/connpass-events";
 import { NavCards } from "@/widgets/nav-cards";
 import { OrcidWorks } from "@/widgets/orcid-works";
 import { ProfileHero } from "@/widgets/profile";
+import { SectionToc } from "@/widgets/section-toc";
 import { PublishedArticles } from "@/widgets/published-articles";
 import { SkillBadges } from "@/widgets/skills";
 import { personDescription, personTitle } from "@/entities/profile";
@@ -29,13 +30,23 @@ export default function HomePage() {
           ]}
         />
       </div>
-      <div className="mt-4 flex flex-col">
+      <SectionToc
+        items={[
+          { id: "affiliation", label: "Affiliation" },
+          { id: "events", label: "Organized Events" },
+          { id: "certifications", label: "Certification" },
+          { id: "publications", label: "Publications" },
+          { id: "articles", label: "Published Articles" },
+          { id: "skills", label: "Skill Set" },
+        ]}
+      />
+      <div className="flex flex-col">
         <AffiliationBadges />
-        <Certifications />
-        <SkillBadges />
         <ConnpassEventCards />
+        <Certifications />
         <OrcidWorks />
         <PublishedArticles />
+        <SkillBadges />
       </div>
     </PageContainer>
   );
