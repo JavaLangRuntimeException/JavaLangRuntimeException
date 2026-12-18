@@ -42,11 +42,13 @@ func parseIntPrefix(s string) int64 {
 	return n
 }
 
-func (c *connpassClient) OwnedEvents(ctx context.Context, nickname string) ([]gateway.ConnpassEvent, error) {
-	return c.parse(ctx, fmt.Sprintf("https://connpass.com/user/%s/", nickname))
+// OwnedEvents は「主催イベント」の一覧（/user/<nickname>/open/）を読む。
+// プロフィールのトップは参加したイベントと混ざった直近の 10 件しか出ず、先の予定の主催イベントが漏れるので使わない。
+func (c *connpassClient) OwnedEvents(ctx context.Context, nickname string, page int) ([]gateway.ConnpassEvent, error) {
+	return c.parse(ctx, fmt.Sprintf("https://connpass.com/user/%s/open/?page=%d", nickname, page))
 }
 
-// parse はプロフィールページから主催イベントを読む
+// parse はイベント一覧のページから主催イベントを読む
 func (c *connpassClient) parse(ctx context.Context, pageURL string) ([]gateway.ConnpassEvent, error) {
 	doc, err := fetchDocumentAs(ctx, c.client, pageURL, connpassUA)
 	if err != nil {

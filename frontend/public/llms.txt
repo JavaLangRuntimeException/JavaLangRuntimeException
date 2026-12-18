@@ -19,9 +19,9 @@
 ## Roles
 
 - Software Engineer（ソフトウェアエンジニア・開発者）
+- XR(HCI) Researcher（XR(HCI)研究者）
 - Photographer（フォトグラファー）
-- XR Researcher（XR研究者）
-- Community Manager（コミュニティマネージャー）
+- Community / Event Manager（コミュニティ / イベントマネージャー）
 
 ## Academic affiliation
 

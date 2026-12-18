@@ -551,8 +551,10 @@ func (x *ScrapeQiitaArticleLinksResponse) GetLinks() []*ArticleLink {
 }
 
 type ListConnpassEventsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Nickname      string                 `protobuf:"bytes,1,opt,name=nickname,proto3" json:"nickname,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Nickname string                 `protobuf:"bytes,1,opt,name=nickname,proto3" json:"nickname,omitempty"`
+	// true なら、これからの主催イベントではなく、過去に主催したイベントを新しい順に 5 件返す
+	Past          bool `protobuf:"varint,2,opt,name=past,proto3" json:"past,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -592,6 +594,13 @@ func (x *ListConnpassEventsRequest) GetNickname() string {
 		return x.Nickname
 	}
 	return ""
+}
+
+func (x *ListConnpassEventsRequest) GetPast() bool {
+	if x != nil {
+		return x.Past
+	}
+	return false
 }
 
 type ConnpassEvent struct {
@@ -1214,9 +1223,10 @@ const file_taramanji_content_v1_content_proto_rawDesc = "" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\"Z\n" +
 	"\x1fScrapeQiitaArticleLinksResponse\x127\n" +
-	"\x05links\x18\x01 \x03(\v2!.taramanji.content.v1.ArticleLinkR\x05links\"7\n" +
+	"\x05links\x18\x01 \x03(\v2!.taramanji.content.v1.ArticleLinkR\x05links\"K\n" +
 	"\x19ListConnpassEventsRequest\x12\x1a\n" +
-	"\bnickname\x18\x01 \x01(\tR\bnickname\"\xc6\x02\n" +
+	"\bnickname\x18\x01 \x01(\tR\bnickname\x12\x12\n" +
+	"\x04past\x18\x02 \x01(\bR\x04past\"\xc6\x02\n" +
 	"\rConnpassEvent\x12\x19\n" +
 	"\bevent_id\x18\x01 \x01(\x03R\aeventId\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +
