@@ -94,7 +94,11 @@ func (u *ContentUsecaseImpl) ScrapeQiitaArticleLinks(ctx context.Context, in Scr
 
 func (u *ContentUsecaseImpl) ListConnpassEvents(ctx context.Context, in ListConnpassEventsInput) (*ListConnpassEventsOutput, error) {
 	start := time.Now()
-	events, err := u.service.UpcomingOwnedEvents(ctx, in.Nickname)
+	list := u.service.UpcomingOwnedEvents
+	if in.Past {
+		list = u.service.PastOwnedEvents
+	}
+	events, err := list(ctx, in.Nickname)
 	u.track("connpass", start, err)
 	out := &ListConnpassEventsOutput{Events: []*ConnpassEvent{}}
 	for _, e := range events {

@@ -15,3 +15,16 @@ export function useConnpassEvents() {
     },
   });
 }
+
+/** 過去に主催したイベント（新しい順に 5 件）。enabled になってから取りに行く */
+export function usePastConnpassEvents(enabled: boolean) {
+  return useQuery({
+    queryKey: ["connpass-events", CONNPASS_NICKNAME, "past"],
+    staleTime: 5 * 60_000,
+    enabled,
+    queryFn: async (): Promise<ConnpassEvent[]> => {
+      const res = await contentApi.listConnpassEvents({ nickname: CONNPASS_NICKNAME, past: true });
+      return res.events.map((e) => ({ ...e }));
+    },
+  });
+}

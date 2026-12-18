@@ -67,6 +67,8 @@ message ScrapeQiitaArticleLinksResponse {
 
 message ListConnpassEventsRequest {
   string nickname = 1;
+  // true なら、これからの主催イベントではなく、過去に主催したイベントを新しい順に 5 件返す
+  bool past = 2;
 }
 
 message ConnpassEvent {

@@ -14,9 +14,11 @@ import (
 )
 
 const (
-	OrcidID          = "0009-0005-4751-648X"
-	DefaultConnpass  = "tarakokko3233"
-	maxOwnedEvents   = 10
+	OrcidID         = "0009-0005-4751-648X"
+	DefaultConnpass = "tarakokko3233"
+	// 主催イベントの一覧を読むページ数の上限（1 ページ 10 件）。これからのイベントがこれより多いことは考えない
+	maxConnpassPages = 5
+	pastOwnedEvents  = 5
 	articlesPerGroup = 3
 	ogpTTL           = 365 * 24 * time.Hour // 旧実装と同じ 1 年
 	orcidTTL         = time.Hour            // 旧実装の revalidate: 3600
@@ -114,29 +116,65 @@ func (s *ContentService) CheatSheetLinks(ctx context.Context, articleURL string)
 	return s.qiita.CheatSheetLinks(ctx, articleURL)
 }
 
-// UpcomingOwnedEvents は今日（JST）以降の主催イベントを最大 10 件、開始が近い順に返す。
+// UpcomingOwnedEvents は今日（JST）以降の主催イベントをすべて、開始が近い順に返す。
 func (s *ContentService) UpcomingOwnedEvents(ctx context.Context, nickname string) ([]gateway.ConnpassEvent, error) {
-	if nickname == "" {
-		nickname = DefaultConnpass
-	}
-	events, err := s.connpass.OwnedEvents(ctx, nickname)
+	upcoming, _, err := s.ownedEvents(ctx, nickname, 0)
 	if err != nil {
 		return nil, err
 	}
+	sort.SliceStable(upcoming, func(i, j int) bool { return upcoming[i].StartedAt.Before(upcoming[j].StartedAt) })
+	return upcoming, nil
+}
+
+// PastOwnedEvents は昨日（JST）までに開催した主催イベントを、新しい順に 5 件返す。
+func (s *ContentService) PastOwnedEvents(ctx context.Context, nickname string) ([]gateway.ConnpassEvent, error) {
+	_, past, err := s.ownedEvents(ctx, nickname, pastOwnedEvents)
+	if err != nil {
+		return nil, err
+	}
+	sort.SliceStable(past, func(i, j int) bool { return past[i].StartedAt.After(past[j].StartedAt) })
+	if len(past) > pastOwnedEvents {
+		past = past[:pastOwnedEvents]
+	}
+	return past, nil
+}
+
+// ownedEvents は主催イベントの一覧を新しい順にページをめくって読み、今日以降と過去に分ける。
+// 一覧は開始が新しい順なので、過去のイベントが pastWant 件を超えたら（pastWant が 0 なら 1 件でも出たら）その先は読まない。
+func (s *ContentService) ownedEvents(ctx context.Context, nickname string, pastWant int) (upcoming, past []gateway.ConnpassEvent, err error) {
+	if nickname == "" {
+		nickname = DefaultConnpass
+	}
 	today := s.clock().In(jst.Location)
 	today = time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, jst.Location)
-	var out []gateway.ConnpassEvent
-	for _, e := range events {
-		if len(out) >= maxOwnedEvents {
+	seen := map[int64]bool{}
+	for page := 1; page <= maxConnpassPages; page++ {
+		events, err := s.connpass.OwnedEvents(ctx, nickname, page)
+		if err != nil {
+			if page == 1 {
+				return nil, nil, err
+			}
+			break // 2 ページ目以降が読めなくても、読めた分は返す
+		}
+		if len(events) == 0 {
 			break
 		}
-		if e.StartedAt.IsZero() || e.StartedAt.Before(today) || e.Title == "" || e.EventURL == "" {
-			continue
+		for _, e := range events {
+			if e.StartedAt.IsZero() || e.Title == "" || e.EventURL == "" || seen[e.EventID] {
+				continue
+			}
+			seen[e.EventID] = true
+			if e.StartedAt.Before(today) {
+				past = append(past, e)
+			} else {
+				upcoming = append(upcoming, e)
+			}
 		}
-		out = append(out, e)
+		if len(past) > pastWant || (pastWant > 0 && len(past) == pastWant) {
+			break
+		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].StartedAt.Before(out[j].StartedAt) })
-	return out, nil
+	return upcoming, past, nil
 }
 
 // OrcidWorks は 1 時間キャッシュする（レプリカ間で共有）。

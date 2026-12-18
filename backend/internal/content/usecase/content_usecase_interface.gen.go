@@ -21,6 +21,7 @@ type ScrapeQiitaArticleLinksInput struct {
 
 type ListConnpassEventsInput struct {
 	Nickname string
+	Past     bool
 }
 
 type ListOrcidWorksInput struct{}
