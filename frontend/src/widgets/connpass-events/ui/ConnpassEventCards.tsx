@@ -14,7 +14,7 @@ export function ConnpassEventCards() {
   return (
     <Section
       id="events"
-      title="Organized Events"
+      title="Organized Event"
     >
       {isPending && (
         <div className="flex flex-col gap-3" aria-busy="true">

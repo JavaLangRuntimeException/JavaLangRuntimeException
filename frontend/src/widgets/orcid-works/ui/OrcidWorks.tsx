@@ -22,8 +22,7 @@ export function OrcidWorks() {
   return (
     <Section
       id="publications"
-      title="Publications"
-      description="棚橋 柊太（Shuta Tanahashi）の論文です。題名と会議名は英語のままです。"
+      title="Research Paper / Publication"
     >
       <ul className="flex flex-col gap-3">
         {PAPERS.map((paper) => (
