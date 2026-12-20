@@ -7,10 +7,13 @@ import { ProfileHero } from "@/widgets/profile";
 import { SectionToc } from "@/widgets/section-toc";
 import { PublishedArticles } from "@/widgets/published-articles";
 import { SkillBadges } from "@/widgets/skills";
+import { Link } from "react-router";
+import { buttonStyles } from "@/components/base/buttons/button";
 import { personDescription, personTitle } from "@/entities/profile";
 import { withEnvTitle } from "@/shared/config/site";
 import { PageContainer } from "@/shared/ui/layout";
 import { useT } from "@/shared/lib/i18n";
+import { cx } from "@/utils/cx";
 
 export default function HomePage() {
   const t = useT();
@@ -47,6 +50,12 @@ export default function HomePage() {
         <OrcidWorks />
         <PublishedArticles />
         <SkillBadges />
+      </div>
+      {/* ページの最後: このサイトのサーバーの構成（図とパケットの動き）へ */}
+      <div className="flex justify-center border-t border-separator-border pt-10 pb-4">
+        <Link to="/architecture" className={cx(buttonStyles.base, buttonStyles.size.medium, buttonStyles.variant.secondary, "px-4")}>
+          <span className={buttonStyles.label.medium}>{t({ ja: "このサーバーの構成を見る", en: "How this server works" })}</span>
+        </Link>
       </div>
     </PageContainer>
   );
