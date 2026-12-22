@@ -27,6 +27,7 @@ const siteRoutes = [
   { path: "/questionnaire", lazy: page(() => import("@/pages/questionnaire")) },
   { path: "/privacy", lazy: page(() => import("@/pages/privacy")) },
   { path: "/calendar-sync", lazy: page(() => import("@/pages/calendar-sync")) },
+  { path: "/architecture", lazy: page(() => import("@/pages/architecture")) },
   { path: "/admin", lazy: page(() => import("@/pages/admin")) },
   { path: "/admin/login", lazy: page(() => import("@/pages/admin-login")) },
 ];
