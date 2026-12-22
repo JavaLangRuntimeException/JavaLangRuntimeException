@@ -85,7 +85,7 @@ export const tagline: L10n<{ lines: TaglineLine[]; subtitle: string }> = {
       { text: "技術を価値に、", accent: [3, 5] }, // 価値
       { text: "好きを居場所に。", accent: [3, 6] }, // 居場所
     ],
-    subtitle: "好きな技術を、誰かの価値と居場所に変えられる技術者へ。",
+    subtitle: "技術で誰かの価値を生み出せる技術者へ。",
   },
   en: {
     lines: [
