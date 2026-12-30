@@ -1,24 +1,28 @@
-// 環境ごとのホスト名。サイト本体と、カレンダー同期の管理画面だけを出すホスト（gws）が 1 組
-//   prod: taramanji.com / gws.taramanji.com
-//   stg:  stg.taramanji.com / stg-gws.taramanji.com
-//   dev:  dev01〜03.taramanji.com / dev01〜03-gws.taramanji.com（PR ごとに空いている dev に出る）
+// 環境ごとのホスト名。サイト本体と、カレンダー同期の管理画面だけを出すホスト（gws）と、技術ブログ（blogs）が 1 組
+//   prod: taramanji.com / gws.taramanji.com / blogs.taramanji.com
+//   stg:  stg.taramanji.com / stg-gws.taramanji.com / stg-blogs.taramanji.com
+//   dev:  dev01〜03.taramanji.com / dev01〜03-gws.taramanji.com / dev01〜03-blogs.taramanji.com（PR ごとに空いている dev に出る）
 // （gws.stg.taramanji.com のような 2 段にしないのは、Cloudflare の無料の証明書 *.taramanji.com が 1 段までしか効かないため）
 const ENVS = [
-  { prefix: "dev01", site: "dev01.taramanji.com", calendar: "dev01-gws.taramanji.com" },
-  { prefix: "dev02", site: "dev02.taramanji.com", calendar: "dev02-gws.taramanji.com" },
-  { prefix: "dev03", site: "dev03.taramanji.com", calendar: "dev03-gws.taramanji.com" },
-  { prefix: "stg", site: "stg.taramanji.com", calendar: "stg-gws.taramanji.com" },
+  { prefix: "dev01", site: "dev01.taramanji.com", calendar: "dev01-gws.taramanji.com", blogs: "dev01-blogs.taramanji.com" },
+  { prefix: "dev02", site: "dev02.taramanji.com", calendar: "dev02-gws.taramanji.com", blogs: "dev02-blogs.taramanji.com" },
+  { prefix: "dev03", site: "dev03.taramanji.com", calendar: "dev03-gws.taramanji.com", blogs: "dev03-blogs.taramanji.com" },
+  { prefix: "stg", site: "stg.taramanji.com", calendar: "stg-gws.taramanji.com", blogs: "stg-blogs.taramanji.com" },
 ] as const;
-const PROD = { site: "taramanji.com", calendar: "gws.taramanji.com" };
+const PROD = { site: "taramanji.com", calendar: "gws.taramanji.com", blogs: "blogs.taramanji.com" };
 
 function current() {
   const host = window.location.hostname;
-  return ENVS.find((e) => host === e.site || host === e.calendar) ?? PROD;
+  return ENVS.find((e) => host === e.site || host === e.calendar || host === e.blogs) ?? PROD;
 }
 
 export const CALENDAR_HOSTS = [PROD.calendar, ...ENVS.map((e) => e.calendar)];
 
 export const isCalendarHost = () => CALENDAR_HOSTS.includes(window.location.hostname);
+
+/** 技術ブログのホスト（手元では http://blogs.localhost:5173） */
+const BLOG_HOSTS = [PROD.blogs, ...ENVS.map((e) => e.blogs), "blogs.localhost"];
+export const isBlogHost = () => BLOG_HOSTS.includes(window.location.hostname);
 
 /** いまの環境のサイトと管理画面の URL */
 export function siteOrigins() {
@@ -29,7 +33,7 @@ export function siteOrigins() {
 /** Datadog の env タグ（RUM） */
 export function envName(): "prod" | (typeof ENVS)[number]["prefix"] {
   const host = window.location.hostname;
-  const e = ENVS.find((x) => host === x.site || host === x.calendar);
+  const e = ENVS.find((x) => host === x.site || host === x.calendar || host === x.blogs);
   return e ? e.prefix : "prod";
 }
 
