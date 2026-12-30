@@ -7,7 +7,8 @@ import type { PostBody, PostMeta } from "./markdown";
 const ORIGIN = "https://blogs.taramanji.com";
 const SITE_NAME = "taramanji blog";
 const SITE_DESCRIPTION = "棚橋 柊太（taramanji）の技術ブログ";
-const DEFAULT_IMAGE = "https://taramanji.com/ogp.png";
+/** 一覧の画像（frontend/public/ogp-blog.png）。記事と同じ描き方で作ったもの */
+const DEFAULT_IMAGE = "https://taramanji.com/ogp-blog.png";
 
 /** 一覧の 1 件。revision は公開したときの下書きのハッシュ（公開のあとに書き換えたかを見分ける） */
 export type IndexEntry = PostMeta & { revision: string };
@@ -37,6 +38,9 @@ function page({ path, title, description, post, body }: { path: string; title: s
     <meta property="og:description" content="${esc(description)}" />
     <meta property="og:url" content="${url}" />
     <meta property="og:image" content="${esc(image)}" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="${esc(post?.title ?? description)}" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:site" content="@JavaLangRuntime" />
     <script type="application/ld+json">${json({

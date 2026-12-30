@@ -39,7 +39,8 @@
 .post pre { overflow-x: auto; padding: 1rem; line-height: 1.7; }
 .post pre code { color: var(--color-text-primary); }
 
-.post .table { overflow-x: auto; }
+/* Tailwind の .table（display: table）を打ち消さないと、横にスクロールしない */
+.post .table { display: block; overflow-x: auto; }
 .post table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.7; }
 .post th, .post td { min-width: 7rem; border-bottom: 1px solid var(--color-separator-border); padding: 0.6em 0.8em; text-align: start; vertical-align: top; }
 .post th { color: var(--color-text-primary); font-weight: 600; }

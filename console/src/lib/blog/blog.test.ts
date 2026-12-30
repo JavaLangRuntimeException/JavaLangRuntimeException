@@ -16,7 +16,7 @@ describe("下書きのファイル", () => {
   });
   it("--- のない .md は全部が本文", () => expect(parseDraft("## a\n").markdown).toBe("## a\n"));
   it("公開できる形か", () => {
-    expect(toMeta("k8s", draft)).toEqual({ slug: "k8s", title: draft.title, date: "2026-12-30", description: "説明", tags: ["kubernetes", "namespace"], image: "https://blog-storage-cloud.taramanji.com/k8s/01.png" });
+    expect(toMeta("k8s", draft)).toEqual({ slug: "k8s", title: draft.title, date: "2026-12-30", description: "説明", tags: ["kubernetes", "namespace"] });
     expect(() => toMeta("k8s", { ...draft, title: " " })).toThrow("題名");
     for (const s of ["index", "posts", "A", "a_b", "../a", ""]) expect(slugProblem(s)).not.toBe("");
   });

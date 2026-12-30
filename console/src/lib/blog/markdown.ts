@@ -14,7 +14,7 @@ export type PostMeta = {
   updated?: string;
   description: string;
   tags: string[];
-  /** 共有されたときに出す画像（記事の最初の画像） */
+  /** 共有されたときに出す画像（公開するときに題名から作る。ogp.ts） */
   image?: string;
 };
 export type TocItem = { id: string; label: string; level: 2 | 3 };
@@ -77,7 +77,6 @@ export function toMeta(slug: string, draft: Draft): PostMeta {
   if (!DATE.test(draft.date)) throw new Error("日付を入れてください");
   if (!draft.description.trim()) throw new Error("説明を入れてください（一覧と、共有されたときに出ます）");
   if (!draft.markdown.trim()) throw new Error("本文がありません");
-  const first = /!\[[^\]]*\]\(([^)\s]+)/.exec(draft.markdown)?.[1];
   return {
     slug,
     title: draft.title.trim(),
@@ -85,7 +84,6 @@ export function toMeta(slug: string, draft: Draft): PostMeta {
     ...(DATE.test(draft.updated) && { updated: draft.updated }),
     description: draft.description.trim(),
     tags: draft.tags.split(",").map((t) => t.trim()).filter(Boolean),
-    ...(first && { image: imageUrl(slug, first) }),
   };
 }
 
