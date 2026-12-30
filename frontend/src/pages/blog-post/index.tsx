@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
 import { NotFoundPage } from "@/shared/ui/not-found";
@@ -6,6 +7,9 @@ import { PostArticle } from "@/widgets/post-article";
 import { withEnvTitle } from "@/shared/config/site";
 import { loadChunk } from "@/shared/lib/stale-chunk";
 import { Skeleton } from "@/shared/ui/layout";
+
+// 画像のドロップは開発サーバーだけ（本番のビルドには入らない）
+const PostImageDrop = import.meta.env.DEV ? lazy(() => import("@/features/post-image-drop").then((m) => ({ default: m.PostImageDrop }))) : null;
 
 export default function BlogPostPage() {
   const { slug } = useParams();
@@ -20,6 +24,11 @@ export default function BlogPostPage() {
   return (
     <>
       <title>{withEnvTitle(`${post.title} | taramanji blog`)}</title>
+      {PostImageDrop && body?.revision && (
+        <Suspense>
+          <PostImageDrop slug={post.slug} revision={body.revision} />
+        </Suspense>
+      )}
       <PostArticle post={post} body={body ?? null} fallback={<Skeleton className="h-96" />} />
     </>
   );

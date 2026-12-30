@@ -2,6 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { Plugin, ResolvedConfig } from "vite";
 import type { PostMeta } from "../src/entities/post/model/types.ts";
+import { revisionOf } from "./blog-editor.ts";
 import { parsePost, renderPost } from "./markdown.ts";
 
 // 技術ブログ（blogs.taramanji.com）。
@@ -88,8 +89,9 @@ export function blog(): Plugin {
     transform(source, id) {
       const [file, query] = id.split("?");
       if (!file.endsWith(".md") || !file.startsWith(dir())) return null;
-      const { meta, markdown } = parsePost(basename(file, ".md"), source);
-      const value = !visible(meta) ? null : query === "meta" ? meta : renderPost(meta.slug, markdown);
+      const { meta, markdown, line } = parsePost(basename(file, ".md"), source);
+      const body = () => (config.command === "serve" ? { ...renderPost(meta.slug, markdown, line), revision: revisionOf(source) } : renderPost(meta.slug, markdown));
+      const value = !visible(meta) ? null : query === "meta" ? meta : body();
       return { code: `export default ${JSON.stringify(value)};`, map: null };
     },
     writeBundle(options, bundle) {

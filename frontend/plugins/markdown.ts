@@ -10,7 +10,7 @@ import type { PostBody, PostMeta, TocItem } from "../src/entities/post/model/typ
 /** 画像を置く公開バケット（taramanji cloud の本番の `blog`） */
 export const IMAGE_ORIGIN = "https://blog-storage-cloud.taramanji.com";
 
-const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+export const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const KEYS = new Set(["title", "date", "updated", "description", "tags", "image", "draft"]);
 
@@ -25,7 +25,7 @@ export function imageUrl(slug: string, src: string): string {
 }
 
 /** 先頭の設定と本文に分ける。足りない・間違っているときはビルドを止める（壊れた記事を出さない） */
-export function parsePost(slug: string, source: string): { meta: PostMeta; markdown: string } {
+export function parsePost(slug: string, source: string): { meta: PostMeta; markdown: string; /** 本文が始まる行（0 から） */ line: number } {
   const fail = (message: string): never => {
     throw new Error(`content/blog/${slug}.md: ${message}`);
   };
@@ -58,6 +58,7 @@ export function parsePost(slug: string, source: string): { meta: PostMeta; markd
       draft: values.draft === "true",
     },
     markdown,
+    line: m[0].split("\n").length - 1,
   };
 }
 
@@ -73,7 +74,9 @@ function notes(md: InstanceType<typeof MarkdownIt>) {
     let next = startLine + 1;
     while (next < endLine && lineAt(next) !== ":::") next++;
     const kind = NOTES.includes(open[1]) ? open[1] : "info";
-    state.push("note_open", "div", 1).attrSet("class", `note note-${kind}`);
+    const note = state.push("note_open", "div", 1);
+    note.attrSet("class", `note note-${kind}`);
+    note.map = [startLine, Math.min(next + 1, endLine)];
     state.md.block.tokenize(state, startLine + 1, next);
     state.push("note_close", "div", -1);
     state.line = Math.min(next + 1, endLine);
@@ -83,7 +86,8 @@ function notes(md: InstanceType<typeof MarkdownIt>) {
 
 const textOf = (token: Token) => (token.children ?? []).filter((t) => t.type === "text" || t.type === "code_inline").map((t) => t.content).join("");
 
-export function renderPost(slug: string, markdown: string): PostBody {
+/** firstLine を渡すと、いちばん外側の要素に、元のファイルの行（data-start・data-end）を付ける（画像を落とす位置に使う。開発だけ） */
+export function renderPost(slug: string, markdown: string, firstLine?: number): PostBody {
   // html: false なので、記事の中の生の HTML はタグにならず文字として出る
   const md = new MarkdownIt({ html: false, linkify: true, breaks: true });
   md.use(notes);
@@ -93,6 +97,10 @@ export function renderPost(slug: string, markdown: string): PostBody {
   const used = new Map<string, number>();
   md.core.ruler.push("post", (state) => {
     state.tokens.forEach((token, i) => {
+      if (firstLine !== undefined && token.level === 0 && token.nesting >= 0 && token.map) {
+        token.attrSet("data-start", String(firstLine + token.map[0]));
+        token.attrSet("data-end", String(firstLine + token.map[1]));
+      }
       if (token.type === "heading_open") {
         const level = Number(token.tag.slice(1));
         // 記事の題名が h1 なので、本文の見出しは h2 から
@@ -120,15 +128,15 @@ export function renderPost(slug: string, markdown: string): PostBody {
   });
 
   // ```yaml:networkpolicy.yaml → 上にファイル名、中は色分け（ビルドのときに済ませ、ブラウザでは何もしない）
-  md.renderer.rules.fence = (tokens, idx) => {
+  md.renderer.rules.fence = (tokens, idx, _options, _env, self) => {
     const [lang = "", ...name] = tokens[idx].info.trim().split(":");
     const code = tokens[idx].content;
     const body = hljs.getLanguage(lang) ? hljs.highlight(code, { language: lang }).value : esc(code);
     const caption = name.length ? `<figcaption>${esc(name.join(":"))}</figcaption>` : "";
-    return `<figure class="code">${caption}<pre tabindex="0"><code>${body}</code></pre></figure>\n`;
+    return `<figure class="code"${self.renderAttrs(tokens[idx])}>${caption}<pre tabindex="0"><code>${body}</code></pre></figure>\n`;
   };
   // 横に長い表は、ページではなく表だけを横に送る
-  md.renderer.rules.table_open = () => '<div class="table" tabindex="0"><table>\n';
+  md.renderer.rules.table_open = (tokens, idx, _options, _env, self) => `<div class="table" tabindex="0"${self.renderAttrs(tokens[idx])}><table>\n`;
   md.renderer.rules.table_close = () => "</table></div>\n";
 
   return { html: md.render(markdown), toc };

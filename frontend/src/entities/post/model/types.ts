@@ -11,4 +11,9 @@ export type PostMeta = {
   draft: boolean;
 };
 export type TocItem = { id: string; label: string; level: 2 | 3 };
-export type PostBody = { html: string; toc: TocItem[] };
+export type PostBody = {
+  html: string;
+  toc: TocItem[];
+  /** 元のファイルの版（開発サーバーだけ。画像を足すときに、ファイルが変わっていないか確かめる） */
+  revision?: string;
+};

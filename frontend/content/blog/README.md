@@ -20,10 +20,23 @@ draft: true
 
 ## 画像
 
-taramanji cloud の公開バケット `blog`（https://cloud.taramanji.com のストレージ）の `<スラッグ>/` に置き、記事には `![説明](images/01.png)` と書く。
-`https://blog-storage-cloud.taramanji.com/<スラッグ>/01.png` になる。バケットの中身はログインなしで誰でも見られるので、公開してよい画像だけを置く。
+開発サーバーで記事を開き、画像を**入れたい場所にドラッグ&ドロップ**する（青い線の位置に入る。何枚でもまとめて置ける）。
+
+- taramanji cloud の公開バケット `blog` の `<スラッグ>/` にアップロードし、Markdown のその行に `![元の名前](images/<名前>-<ハッシュ>.png)` を書き足す。説明（`[]` の中）は、あとで読む人に伝わる言葉に直す
+- 使えるのは png・jpg・gif・webp、1 枚 20 MB まで
+- 落とした瞬間に、誰でも見られる場所に置かれる。公開してよい画像だけにする
+- 記事から行を消しても、バケットの画像は残る。消すときはコンソールのストレージから
+
+はじめに 1 回だけ（ログインが切れたら 2 行目をもう一度）:
+
+```sh
+brew install cloudflared
+cloudflared access login https://cloud.taramanji.com
+```
+
+コンソールのストレージから `<スラッグ>/` に自分で置いて、`![説明](images/01.png)` と書いてもよい（`https://blog-storage-cloud.taramanji.com/<スラッグ>/01.png` になる）。
 
 ## 確かめる・出す
 
-- `npm run dev` → http://blogs.localhost:5173
+- `npm run dev` → http://blogs.localhost:5173（Markdown を保存すると、読んでいる位置のまま本文が変わる）
 - PR → main（stg）→ タグ `v*`（本番）。ほかの画面と同じ流れ
