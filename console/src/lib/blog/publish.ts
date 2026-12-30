@@ -95,7 +95,7 @@ export function indexFiles(entries: IndexEntry[]): PublishedFile[] {
   ];
 }
 
-const IMAGE_TYPES = [".png", ".jpg", ".jpeg", ".gif", ".webp"];
+export const IMAGE_TYPES = [".png", ".jpg", ".jpeg", ".gif", ".webp"];
 export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
 export async function sha256(data: string | ArrayBuffer): Promise<string> {

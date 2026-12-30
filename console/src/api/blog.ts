@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { DRAFT_BUCKET, parseDraft, PUBLIC_BUCKET, renderPost, toMeta, type Draft } from "@/lib/blog/markdown";
+import { DRAFT_BUCKET, imageUrl, parseDraft, PUBLIC_BUCKET, renderPost, serializeDraft, toMeta, type Draft } from "@/lib/blog/markdown";
+import { mapImages, type Imported } from "@/lib/blog/import";
 import { imageName, indexFiles, postFiles, sha256, type IndexEntry, type PublishedFile } from "@/lib/blog/publish";
 import { consoleApi, objectUrl, uploadObject } from "./console";
 
@@ -90,6 +91,14 @@ export async function uploadImage(slug: string, file: File): Promise<string> {
   return `images/${name}`;
 }
 
+/** 取り込み。本文の画像の場所は、置いた先の URL（https://blog-storage-cloud.taramanji.com/...）に書き換える。画像を置き終えてから下書きを作る（途中で失敗したら記事はできず、やり直しても画像は増えない） */
+export async function importPost(slug: string, { draft, images }: Imported): Promise<void> {
+  if ((await readObject(DRAFT_BUCKET, `${slug}.md`)) !== null) throw new Error("この URL の記事はもうあります");
+  const placed = new Map<string, string>();
+  for (const [src, file] of images) placed.set(src, imageUrl(slug, await uploadImage(slug, file)));
+  await createDraft(slug, serializeDraft({ ...draft, markdown: mapImages(draft.markdown, (src) => placed.get(src) ?? null) }));
+}
+
 /** 記事のファイル → 一覧の順に書く（一覧にあるのに記事がない、とならないように）。返り値は公開した版 */
 export async function publish(slug: string, source: string): Promise<string> {
   const draft = parseDraft(source);
@@ -117,6 +126,7 @@ export function useBlogMutations() {
   const onSettled = () => void qc.invalidateQueries({ queryKey: listKey });
   return {
     create: useMutation({ mutationFn: ({ slug, source }: { slug: string; source: string }) => createDraft(slug, source), onSettled }),
+    importPost: useMutation({ mutationFn: ({ slug, post }: { slug: string; post: Imported }) => importPost(slug, post), onSettled }),
     publish: useMutation({ mutationFn: ({ slug, source }: { slug: string; source: string }) => publish(slug, source), onSettled }),
     unpublish: useMutation({ mutationFn: (slug: string) => unpublish(slug), onSettled }),
     remove: useMutation({

@@ -9,6 +9,7 @@ import { btn, btnDanger, btnPrimary, Field, input, Status } from "@/components/F
 import { EmptyState, Mono, PageHeader, Panel, Skeleton } from "@/components/Page";
 import { QueryError } from "@/components/QueryError";
 import { DRAFT_BUCKET, parseDraft, PUBLIC_BUCKET, serializeDraft, slugProblem, toMeta, type Draft } from "@/lib/blog/markdown";
+import { readPost, type Imported } from "@/lib/blog/import";
 import { postUrl, sha256 } from "@/lib/blog/publish";
 import { formatDateTime } from "@/lib/format";
 
@@ -105,16 +106,63 @@ function Ready({ children }: { children: React.ReactNode }) {
 function PostList() {
   const posts = usePosts(true);
   const [creating, setCreating] = useState(false);
+  const [imported, setImported] = useState<Imported | null>(null);
+  const [error, setError] = useState("");
+  const file = useRef<HTMLInputElement>(null);
+  const open = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setError("");
+    setImported(null);
+    setCreating(false);
+    try {
+      if (files.length > 1) throw new Error("ファイルは 1 つずつ取り込みます。.md と画像は 1 つの zip にまとめてください");
+      setImported(await readPost(files[0], today()));
+    } catch (e) {
+      setError(messageOf(e));
+    }
+  };
   return (
-    <div className="space-y-4">
+    <div
+      className="space-y-4"
+      onDragOver={(e) => e.dataTransfer.types.includes("Files") && e.preventDefault()}
+      onDrop={(e) => {
+        if (!e.dataTransfer.files.length) return;
+        e.preventDefault();
+        void open(e.dataTransfer.files);
+      }}
+    >
+      <input
+        ref={file}
+        type="file"
+        accept=".md,.markdown,.zip"
+        aria-label="取り込むファイル"
+        className="hidden"
+        onChange={(e) => {
+          void open(e.target.files).finally(() => {
+            if (file.current) file.current.value = "";
+          });
+        }}
+      />
       {creating && <NewPost onClose={() => setCreating(false)} />}
+      {imported && <ImportPost post={imported} onClose={() => setImported(null)} />}
+      {error && (
+        <p role="alert" className="text-bad">
+          {error}
+        </p>
+      )}
       <Panel
         title="記事"
         aside={
-          !creating && (
-            <button type="button" className={btnPrimary} onClick={() => setCreating(true)}>
-              新しい記事
-            </button>
+          !creating &&
+          !imported && (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={btn} onClick={() => file.current?.click()}>
+                .md / .zip を取り込む
+              </button>
+              <button type="button" className={btnPrimary} onClick={() => setCreating(true)}>
+                新しい記事
+              </button>
+            </div>
           )
         }
       >
@@ -127,7 +175,7 @@ function PostList() {
             {messageOf(posts.error)}
           </p>
         ) : posts.data.length === 0 ? (
-          <EmptyState title="まだ記事がありません">「新しい記事」から書き始められます。</EmptyState>
+          <EmptyState title="まだ記事がありません">「新しい記事」から書き始めるか、.md か .zip をここにドロップします。</EmptyState>
         ) : (
           <PostTable posts={posts.data} />
         )}
@@ -201,6 +249,63 @@ function NewPost({ onClose }: { onClose: () => void }) {
         {create.isError && (
           <p role="alert" className="text-bad">
             {messageOf(create.error)}
+          </p>
+        )}
+      </form>
+    </Panel>
+  );
+}
+
+/** 取り込む前に、何が入るかと、足りない画像を見せる */
+function ImportPost({ post, onClose }: { post: Imported; onClose: () => void }) {
+  const [slug, setSlug] = useState(post.slug);
+  const navigate = useNavigate();
+  const { importPost } = useBlogMutations();
+  const problem = slug ? slugProblem(slug) : "";
+  return (
+    <Panel title="ファイルから取り込む">
+      <form
+        className="space-y-4 px-4 py-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          importPost.mutate({ slug, post }, { onSuccess: () => void navigate(`/blog/${slug}`) });
+        }}
+      >
+        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1">
+          <dt className="text-ink-2">題名</dt>
+          <dd>{post.draft.title || "（なし。取り込んだあとに書けます）"}</dd>
+          <dt className="text-ink-2">画像</dt>
+          <dd>{post.images.size} 枚{post.images.size > 0 && "（公開バケットに置き、本文の画像のパスをその URL に書き換えます）"}</dd>
+        </dl>
+        {post.missing.length > 0 && (
+          <div className="text-bad">
+            <p>本文にある次の画像が見つかりません（png・jpg・gif・webp だけ使えます）。取り込んだあとに、エディタでドロップして入れ直せます。</p>
+            <ul className="mt-1 list-disc pl-5 break-all">
+              {post.missing.map((m) => (
+                <li key={m}>
+                  <Mono>{m}</Mono>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {post.unused.length > 0 && <p className="text-[13px] break-all text-muted">本文で使っていないので、置かない画像: {post.unused.join("、")}</p>}
+        <div className="max-w-sm">
+          <Field label="URL の名前" hint={`${postUrl(slug || "<名前>")}（あとから変えられません）`} error={problem}>
+            <input className={input} value={slug} onChange={(e) => setSlug(e.target.value.trim())} placeholder="k8s-namespace" autoComplete="off" spellCheck={false} />
+          </Field>
+        </div>
+        <div className="flex items-center gap-3">
+          <button type="submit" className={btnPrimary} disabled={!slug || problem !== "" || importPost.isPending}>
+            {importPost.isPending ? "取り込んでいます…" : "下書きとして取り込む"}
+          </button>
+          <button type="button" className={btn} disabled={importPost.isPending} onClick={onClose}>
+            やめる
+          </button>
+        </div>
+        {importPost.isError && (
+          <p role="alert" className="text-bad">
+            {messageOf(importPost.error)}
           </p>
         )}
       </form>
