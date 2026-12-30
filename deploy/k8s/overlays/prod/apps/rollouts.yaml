@@ -353,6 +353,7 @@ spec:
             namespace: taramanji
             httpRoutes:
             - name: analytics
+            - name: analytics-blogs
       maxSurge: 1
       maxUnavailable: 0
       analysis:
@@ -401,6 +402,7 @@ spec:
             httpRoutes:
             - name: web-site
             - name: web-gws
+            - name: web-blogs
       maxSurge: 1
       maxUnavailable: 0
       # web は新旧を混ぜない（混ぜると古い画面から読んだ JS のファイルが新しい Pod に無く 404 になる）。

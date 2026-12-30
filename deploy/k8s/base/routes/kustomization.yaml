@@ -9,7 +9,9 @@ resources:
   - worklocation.yaml
   - content.yaml
   - analytics.yaml
+  - analytics-blogs.yaml
   - calendarsync.yaml
   - web-site.yaml
   - web-gws.yaml
+  - web-blogs.yaml
   - redirects.yaml

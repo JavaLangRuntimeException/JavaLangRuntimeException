@@ -9,7 +9,7 @@ Cloudflare Workers で taramanji.com の前に立つ Worker。
   - 差し替えるのは人がページを開いたとき（`Sec-Fetch-Mode: navigate`、無ければ `Accept: text/html`）だけ。API・画像・POST は元の応答のまま
 - 画面は frontend と同じ見た目（暗い面・IBM Plex・背景に流れる CLI コマンド・記号から定まる見出し）。30 秒ごとに同じ URL を見に行き、戻っていたら自動で読み込み直す
 - Worker がこけたときは `passThroughOnException()` で素通しにする（サイトを止めない）
-- 対象は本番の `taramanji.com/*`・`www.taramanji.com/*`・`gws.taramanji.com/*`（`wrangler.toml` の `routes`）
+- 対象は本番の `taramanji.com/*`・`www.taramanji.com/*`・`gws.taramanji.com/*`・`blogs.taramanji.com/*`（`wrangler.toml` の `routes`）
 
 ## 入れ方・変えるとき
 

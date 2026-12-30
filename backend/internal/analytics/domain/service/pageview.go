@@ -29,11 +29,14 @@ func PageOf(path string) string {
 	return "other"
 }
 
-// SiteOf は本番のホスト（www を除く）なら taramanji.com、それ以外（確認用・ローカル）は other
+// SiteOf は本番のホスト（www を除く）なら taramanji.com、技術ブログなら blogs.taramanji.com、それ以外（確認用・ローカル）は other
 func SiteOf(host string) string {
 	host, _, _ = strings.Cut(host, ":")
 	if strings.TrimPrefix(host, "www.") == "taramanji.com" {
 		return "taramanji.com"
+	}
+	if host == "blogs.taramanji.com" {
+		return host
 	}
 	return "other"
 }

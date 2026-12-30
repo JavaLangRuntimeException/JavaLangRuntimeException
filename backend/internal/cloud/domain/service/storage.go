@@ -142,6 +142,7 @@ const MaxAliases = 5
 var reservedAliases = map[string]bool{
 	"www": true, "gws": true, "stg": true, "stg-gws": true, "dev": true, "staging": true, "prod": true,
 	"dev01": true, "dev02": true, "dev03": true, "dev01-gws": true, "dev02-gws": true, "dev03-gws": true,
+	"blogs": true, "stg-blogs": true, "dev01-blogs": true, "dev02-blogs": true, "dev03-blogs": true,
 	"rollouts": true, "argocd": true, "grafana": true, "datadog": true, "status": true, "admin": true, "api": true, "auth": true, "login": true,
 	"mail": true, "smtp": true, "imap": true, "mx": true, "ns1": true, "ns2": true, "autoconfig": true, "autodiscover": true,
 	"cloud": true, "cloud-stg": true, "cloud-dev": true,

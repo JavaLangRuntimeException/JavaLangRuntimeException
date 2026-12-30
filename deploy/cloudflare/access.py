@@ -33,10 +33,10 @@ CLOUD_APP = "taramanji-cloud"
 ALLOWED = "shuta.tanahashi@taramanji.com"
 
 APPS = {
-    "taramanji-dev01": ["dev01.taramanji.com", "dev01-gws.taramanji.com"],
-    "taramanji-dev02": ["dev02.taramanji.com", "dev02-gws.taramanji.com"],
-    "taramanji-dev03": ["dev03.taramanji.com", "dev03-gws.taramanji.com"],
-    "taramanji-stg": ["stg.taramanji.com", "stg-gws.taramanji.com"],
+    "taramanji-dev01": ["dev01.taramanji.com", "dev01-gws.taramanji.com", "dev01-blogs.taramanji.com"],
+    "taramanji-dev02": ["dev02.taramanji.com", "dev02-gws.taramanji.com", "dev02-blogs.taramanji.com"],
+    "taramanji-dev03": ["dev03.taramanji.com", "dev03-gws.taramanji.com", "dev03-blogs.taramanji.com"],
+    "taramanji-stg": ["stg.taramanji.com", "stg-gws.taramanji.com", "stg-blogs.taramanji.com"],
     # 本番の管理画面。画面のログインの前に Cloudflare で止める（/admin 配下と、gws の管理画面）
     # /api/auth/signin/access は管理画面のログイン（Access のトークンをアプリのセッションに替える口）。Access を通してトークンを付けさせる
     "taramanji-admin": ["taramanji.com/admin", "taramanji.com/admin/*", "www.taramanji.com/admin", "www.taramanji.com/admin/*",

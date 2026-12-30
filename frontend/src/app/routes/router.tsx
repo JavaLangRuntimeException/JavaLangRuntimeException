@@ -1,6 +1,6 @@
 import { createBrowserRouter, Navigate } from "react-router";
 import { SiteLayout } from "@/app/layouts/SiteLayout";
-import { isCalendarHost } from "@/shared/config/site";
+import { isBlogHost, isCalendarHost } from "@/shared/config/site";
 import { NotFoundPage } from "@/pages/not-found";
 import { loadChunk } from "@/shared/lib/stale-chunk";
 
@@ -12,6 +12,12 @@ const calendarHostRoutes = [
   { path: "/admin", lazy: page(() => import("@/pages/admin-calendar-sync")) },
   { path: "/admin/login", lazy: page(() => import("@/pages/admin-login")) },
   { path: "/admin/*", element: <Navigate to="/admin" replace /> },
+];
+
+// blogs.taramanji.com は技術ブログ専用（記事は content/blog/*.md）
+const blogRoutes = [
+  { path: "/", lazy: page(() => import("@/pages/blog-home")) },
+  { path: "/:slug", lazy: page(() => import("@/pages/blog-post")) },
 ];
 
 const siteRoutes = [
@@ -35,6 +41,6 @@ const siteRoutes = [
 export const router = createBrowserRouter([
   {
     element: <SiteLayout />,
-    children: [...(isCalendarHost() ? calendarHostRoutes : siteRoutes), { path: "*", element: <NotFoundPage /> }],
+    children: [...(isCalendarHost() ? calendarHostRoutes : isBlogHost() ? blogRoutes : siteRoutes), { path: "*", element: <NotFoundPage /> }],
   },
 ]);

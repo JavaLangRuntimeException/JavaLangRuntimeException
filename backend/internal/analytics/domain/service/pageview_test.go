@@ -18,7 +18,8 @@ func TestCounted(t *testing.T) {
 	if !Counted("Mozilla/5.0 (Macintosh)", "/blogs") {
 		t.Fatal("should count")
 	}
-	if SiteOf("www.taramanji.com") != "taramanji.com" || SiteOf("next.taramanji.com") != "other" || SiteOf("taramanji.com:443") != "taramanji.com" {
+	if SiteOf("www.taramanji.com") != "taramanji.com" || SiteOf("next.taramanji.com") != "other" || SiteOf("taramanji.com:443") != "taramanji.com" ||
+		SiteOf("blogs.taramanji.com") != "blogs.taramanji.com" || SiteOf("stg-blogs.taramanji.com") != "other" {
 		t.Fatal("site")
 	}
 }
