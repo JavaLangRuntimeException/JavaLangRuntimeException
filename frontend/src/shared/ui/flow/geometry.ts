@@ -143,6 +143,35 @@ export function pathData(points: Point[], radius = 8): string {
   return d;
 }
 
+/**
+ * pathData と同じ形（角を丸めた折れ線）を、細かい折れ線にする。点を線の上に沿って動かすのに使う
+ * （丸めた角を steps 個の短い線で近似する。折れ線の角のままだと、点が角で線の外へはみ出す）
+ */
+export function trackPoints(points: Point[], radius = 8, steps = 6): Point[] {
+  if (points.length < 3) return points.slice();
+  const out: Point[] = [points[0]];
+  for (let i = 1; i < points.length - 1; i++) {
+    const prev = points[i - 1];
+    const p = points[i];
+    const next = points[i + 1];
+    const r = Math.min(radius, dist(prev, p) / 2, dist(p, next) / 2);
+    const inLen = dist(prev, p) || 1;
+    const outLen = dist(p, next) || 1;
+    const s = { x: p.x - ((p.x - prev.x) / inLen) * r, y: p.y - ((p.y - prev.y) / inLen) * r };
+    const e = { x: p.x + ((next.x - p.x) / outLen) * r, y: p.y + ((next.y - p.y) / outLen) * r };
+    out.push(s);
+    for (let k = 1; k <= steps; k++) {
+      const u = k / steps;
+      const a = (1 - u) * (1 - u);
+      const b = 2 * (1 - u) * u;
+      const c = u * u;
+      out.push({ x: a * s.x + b * p.x + c * e.x, y: a * s.y + b * p.y + c * e.y });
+    }
+  }
+  out.push(points[points.length - 1]);
+  return simplify(out);
+}
+
 export function cumulativeLengths(points: Point[]): number[] {
   const out = [0];
   for (let i = 1; i < points.length; i++) out.push(out[i - 1] + dist(points[i - 1], points[i]));
@@ -211,6 +240,7 @@ export function wireGeometry(
 ): WireGeometry {
   const points = routePoints(edge, spec, rects);
   const cumulative = cumulativeLengths(points);
+  const track = trackPoints(points, radius);
   const text = label === null ? undefined : (label ?? (edge.label ? { text: edge.label } : undefined));
   return {
     id: edge.id,
@@ -218,6 +248,8 @@ export function wireGeometry(
     d: pathData(points, radius),
     length: cumulative[cumulative.length - 1] ?? 0,
     cumulative,
+    track,
+    trackLengths: cumulativeLengths(track),
     label: text ? labelPosition(points, text) : undefined,
   };
 }

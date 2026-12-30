@@ -8,6 +8,7 @@ import {
   pointAt,
   routePoints,
   simplify,
+  trackPoints,
   wireGeometry,
   zoneGeometry,
   zonePath,
@@ -145,6 +146,29 @@ describe("simplify・pathData・長さ", () => {
     expect(pointAt(pts, cum, 999)).toEqual({ x: 100, y: 50 });
     expect(pointAt(pts, cum, -1)).toEqual({ x: 0, y: 0 });
   });
+
+  it("描いた形に沿う折れ線: 角は丸めた曲線をなぞり、まっすぐな線はそのまま", () => {
+    const straight = [
+      { x: 0, y: 0 },
+      { x: 80, y: 0 },
+    ];
+    expect(trackPoints(straight)).toEqual(straight);
+    const corner = [
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+      { x: 100, y: 100 },
+    ];
+    const track = trackPoints(corner, 8);
+    expect(track[0]).toEqual({ x: 0, y: 0 });
+    expect(track[track.length - 1]).toEqual({ x: 100, y: 100 });
+    // 角の点は通らず、丸めた曲線の真ん中（二次ベジェの u = 0.5）を通る
+    expect(track).not.toContainEqual({ x: 100, y: 0 });
+    expect(track).toContainEqual({ x: 98, y: 2 });
+    // 角を丸めたぶん、折れ線より少し短い
+    const total = cumulativeLengths(track).at(-1) ?? 0;
+    expect(total).toBeGreaterThan(195);
+    expect(total).toBeLessThan(200);
+  });
 });
 
 describe("labelPosition", () => {
@@ -171,6 +195,13 @@ describe("wireGeometry", () => {
     expect(wireGeometry(edge, undefined, rects, null).label).toBeUndefined();
     expect(wireGeometry(edge, undefined, rects, { text: "HTTP/2" }).label?.text).toBe("HTTP/2");
     expect(wireGeometry(edge, undefined, rects, undefined).length).toBe(100);
+  });
+  it("点を動かすための折れ線（track）と、その累積の長さを持つ", () => {
+    const wire = wireGeometry({ id: "e", from: "a", to: "d" }, undefined, rects, undefined);
+    expect(wire.track[0]).toEqual(wire.points[0]);
+    expect(wire.track.at(-1)).toEqual(wire.points.at(-1));
+    expect(wire.trackLengths).toHaveLength(wire.track.length);
+    expect(wire.trackLengths.at(-1)).toBeLessThan(wire.length);
   });
 });
 

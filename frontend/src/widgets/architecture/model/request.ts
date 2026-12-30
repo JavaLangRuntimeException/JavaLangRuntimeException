@@ -2,20 +2,10 @@ import type { FlowCall, FlowEdge, FlowLayout, FlowScenario, RouteSpec } from "@/
 import type { ArchNode, ArchScene } from "./types";
 
 // リクエストの通り道: ブラウザ → Cloudflare → cloudflared → Envoy Gateway → 各サービス → Redis・外部 API
-// 箱の中身・版・ルートは deploy/k8s と backend の実装から写したもの
+// 箱の中身・版は deploy/k8s と backend の実装から写したもの
 
+/** Envoy が振り分ける先 */
 const ROUTED = ["web", "identity", "content", "reservation", "worklocation", "inquiry", "calendarsync", "analytics"] as const;
-
-const ROUTE_LINES: Record<(typeof ROUTED)[number], string[]> = {
-  web: ["/"],
-  identity: ["/api/auth/", "IdentityService/"],
-  content: ["ContentService/"],
-  reservation: ["ReservationService/"],
-  worklocation: ["WorkLocationService/"],
-  inquiry: ["InquiryService/"],
-  calendarsync: ["gws.taramanji.com", "CalendarSyncService/"],
-  analytics: ["/api/metrics/pageview"],
-};
 
 const GO_IMAGE: [string, string] = ["image", "distroless/static-debian12:nonroot"];
 const GO_BASE: [string, string] = ["runtime", "Go 1.27 · connect-go 1.21"];
@@ -83,7 +73,6 @@ const nodes: ArchNode[] = [
       ["log", "JSON access log"],
     ],
   },
-  ...ROUTED.map((id): ArchNode => ({ id: `route:${id}`, name: ROUTE_LINES[id].join(" "), variant: "route", lines: ROUTE_LINES[id] })),
   {
     id: "web",
     name: "web",
@@ -229,7 +218,6 @@ const nodes: ArchNode[] = [
       id,
       name: "redis-0",
       meta: db,
-      trace: `redis-0 ${db}`,
       logo: "redis",
       details: [
         ["client", owner],
@@ -362,6 +350,19 @@ const across = (from: string, to: string): RouteSpec => ({
   from: { node: from, side: "right", align: to },
   to: { node: to, side: "left" },
 });
+/** 広い画面の Envoy の板の幅と、列の間（px） */
+const ENVOY_W = 176;
+const GAP = 44;
+/**
+ * Envoy の板の中を通って行き先へ: 入口（cloudflared の高さ）から板の真ん中の幹まで進み、行き先の高さで曲がって右へ
+ * （mid は板の左端から行き先の左端までに対する割合）
+ */
+const fabric = (to: string): RouteSpec => ({
+  shape: "hvh",
+  from: { node: "envoy", side: "left", align: "cloudflared" },
+  to: { node: to, side: "left" },
+  mid: ENVOY_W / 2 / (ENVOY_W + GAP),
+});
 /** 上の箱の下辺から、下の箱の上辺へまっすぐ */
 const down = (from: string, to: string, at = 0.72): RouteSpec => ({
   shape: "v",
@@ -382,14 +383,14 @@ const deps: [string, string][] = [
   ["analytics", "agent"],
 ];
 
-// 広い画面: 左から 端末・Cloudflare | Envoy | サービス | クラスター内のデータ | インターネット
+// 広い画面: 左から 端末・Cloudflare | Envoy（線が板の中で行き先へ分かれる）| サービス | クラスター内のデータ | インターネット
 //   行: 1 見出し / 2 web / 3 identity / 4-5 content / 6 reservation / 7 間 / 8 worklocation / 9 inquiry / 10 間
 //       11 notification / 12 CronJob / 13 間 / 14-16 calendarsync / 17 analytics
 const wide: FlowLayout = {
   id: "wide",
   minWidth: 960,
   className: "pt-11 pb-3",
-  columns: "136px 236px minmax(132px,1fr) minmax(120px,0.9fr) minmax(150px,1.15fr)",
+  columns: `136px ${ENVOY_W}px minmax(132px,1fr) minmax(120px,0.9fr) minmax(150px,1.15fr)`,
   rows: [
     "56px",
     "repeat(5, minmax(46px, auto))",
@@ -400,21 +401,13 @@ const wide: FlowLayout = {
     "24px",
     "repeat(4, minmax(46px, auto))",
   ].join(" "),
-  columnGap: 44,
+  columnGap: GAP,
   rowGap: 8,
   place: {
     browser: { col: "1", row: "1" },
     cloudflare: { col: "1", row: "3 / 6" },
     cloudflared: { col: "1", row: "8" },
     envoy: { col: "2", row: "1 / -1" },
-    "route:web": { col: "2", row: "2" },
-    "route:identity": { col: "2", row: "3" },
-    "route:content": { col: "2", row: "4" },
-    "route:reservation": { col: "2", row: "6" },
-    "route:worklocation": { col: "2", row: "8" },
-    "route:inquiry": { col: "2", row: "9" },
-    "route:calendarsync": { col: "2", row: "14" },
-    "route:analytics": { col: "2", row: "17" },
     web: { col: "3", row: "2" },
     identity: { col: "3", row: "3" },
     content: { col: "3", row: "4 / 6" },
@@ -438,9 +431,7 @@ const wide: FlowLayout = {
     "ext-datadog": { col: "5", row: "17" },
   },
   routes: {
-    ...Object.fromEntries(
-      ROUTED.map((id) => [`envoy>${id}`, { shape: "straight", from: { node: `route:${id}`, side: "right" }, to: { node: id, side: "left" } } satisfies RouteSpec]),
-    ),
+    ...Object.fromEntries(ROUTED.map((id) => [`envoy>${id}`, fabric(id)])),
     ...Object.fromEntries(deps.map(([a, b]) => [`${a}>${b}`, across(a, b)])),
     "agent>ext-datadog": across("agent", "ext-datadog"),
     "reservation>worklocation": down("reservation", "worklocation"),
@@ -480,7 +471,6 @@ const narrow: FlowLayout = {
     "minmax(44px, auto)",
   ].join(" "),
   rowGap: 8,
-  hidden: ROUTED.map((id) => `route:${id}`),
   place: {
     browser: { col: "1 / -1", row: "1" },
     cloudflare: { col: "1 / -1", row: "3" },
@@ -523,7 +513,7 @@ const narrow: FlowLayout = {
 };
 
 /** ブラウザから Envoy を通ってサービスに届くまで（Cloudflare・cloudflared・Envoy の区間を含む） */
-function viaEdge(service: (typeof ROUTED)[number], match: string, call: Omit<FlowCall, "edge">, access = false): FlowCall {
+function viaEdge(service: (typeof ROUTED)[number], call: Omit<FlowCall, "edge">, access = false): FlowCall {
   return {
     edge: "browser>cloudflare",
     op: access ? "Access · CF_Authorization" : "TLS · proxy",
@@ -538,8 +528,7 @@ function viaEdge(service: (typeof ROUTED)[number], match: string, call: Omit<Flo
         calls: [
           {
             edge: "cloudflared>envoy",
-            op: `HTTPRoute ${match}`,
-            highlight: [`route:${service}`],
+            op: `HTTPRoute → ${service}`,
             work: 100,
             calls: [{ edge: `envoy>${service}`, ...call }],
           },
@@ -556,7 +545,7 @@ const scenarios: FlowScenario[] = [
     root: "browser",
     op: "GET /",
     focus: "web",
-    calls: [viaEdge("web", "PathPrefix /", { op: "try_files → /index.html", work: 220 })],
+    calls: [viaEdge("web", { op: "try_files → /index.html", work: 220 })],
   },
   {
     id: "qiita",
@@ -565,7 +554,7 @@ const scenarios: FlowScenario[] = [
     op: "POST ContentService/ListQiitaItems",
     focus: "content",
     calls: [
-      viaEdge("content", "PathPrefix ContentService/", {
+      viaEdge("content", {
         op: "ListQiitaItems",
         calls: [{ edge: "content>ext-sources", op: "GET qiita.com/api/v2/users/{id}/items", highlight: ["src:qiita"], work: 420 }],
       }),
@@ -578,7 +567,7 @@ const scenarios: FlowScenario[] = [
     op: "POST ContentService/ListOrcidWorks",
     focus: "redis-db1",
     calls: [
-      viaEdge("content", "PathPrefix ContentService/", {
+      viaEdge("content", {
         op: "ListOrcidWorks",
         calls: [
           { edge: "content>redis-db1", op: "GET content:orcid:{id} → nil", work: 60 },
@@ -595,7 +584,7 @@ const scenarios: FlowScenario[] = [
     op: "POST ReservationService/CreateReservation",
     focus: "reservation",
     calls: [
-      viaEdge("reservation", "PathPrefix ReservationService/", {
+      viaEdge("reservation", {
         op: "CreateReservation",
         after: 120,
         calls: [
@@ -616,7 +605,7 @@ const scenarios: FlowScenario[] = [
     op: "POST WorkLocationService/ListWorkLocations",
     focus: "worklocation",
     calls: [
-      viaEdge("worklocation", "PathPrefix WorkLocationService/", {
+      viaEdge("worklocation", {
         op: "ListWorkLocations",
         calls: [{ edge: "worklocation>redis-db0", op: "SCAN workLocations:rec:* · MGET", work: 120 }],
       }),
@@ -629,7 +618,7 @@ const scenarios: FlowScenario[] = [
     op: "POST InquiryService/SubmitContact",
     focus: "notification",
     calls: [
-      viaEdge("inquiry", "PathPrefix InquiryService/", {
+      viaEdge("inquiry", {
         op: "SubmitContact · rate limit",
         calls: [
           {
@@ -653,7 +642,7 @@ const scenarios: FlowScenario[] = [
     op: "sendBeacon /api/metrics/pageview",
     focus: "analytics",
     calls: [
-      viaEdge("analytics", "Exact /api/metrics/pageview", {
+      viaEdge("analytics", {
         op: "count web.pageviews",
         work: 90,
         calls: [
@@ -677,7 +666,6 @@ const scenarios: FlowScenario[] = [
     calls: [
       viaEdge(
         "identity",
-        "PathPrefix /api/auth/",
         {
           op: "verify RS256 → taramanji_session",
           after: 100,

@@ -68,7 +68,6 @@ const nodes: ArchNode[] = [
   {
     id: "domain",
     name: "domain/service",
-    trace: "domain",
     meta: "errs.DomainError",
     logo: "go",
     details: [
@@ -79,7 +78,6 @@ const nodes: ArchNode[] = [
   {
     id: "repository",
     name: "infra/repository",
-    trace: "repository",
     meta: "go-redis v9",
     logo: "redis",
     details: [
@@ -90,7 +88,6 @@ const nodes: ArchNode[] = [
   {
     id: "gateway",
     name: "infra/gateway",
-    trace: "gateway",
     meta: "x/oauth2 · gRPC",
     logo: "go",
     details: [
@@ -112,7 +109,6 @@ const nodes: ArchNode[] = [
   {
     id: "external",
     name: "peer · Google API",
-    trace: "upstream",
     meta: "gRPC · HTTPS",
     external: true,
     details: [
@@ -241,7 +237,7 @@ const scenarios: FlowScenario[] = [
     id: "reserve",
     label: "CreateReservation",
     root: "envoy",
-    op: "POST /taramanji.reservation.v1.ReservationService/CreateReservation",
+    op: "POST · h2c",
     focus: "gateway",
     calls: [
       through("CreateReservation", ["ratelimit", "auth"], {
@@ -258,7 +254,7 @@ const scenarios: FlowScenario[] = [
     id: "set",
     label: "SetWorkLocations",
     root: "envoy",
-    op: "POST /taramanji.worklocation.v1.WorkLocationService/SetWorkLocations",
+    op: "POST · h2c",
     focus: "repository",
     calls: [
       through("SetWorkLocations", ["auth"], {
@@ -274,7 +270,7 @@ const scenarios: FlowScenario[] = [
     id: "invalid",
     label: "lead_time_violation",
     root: "envoy",
-    op: "POST /taramanji.reservation.v1.ReservationService/CreateReservation",
+    op: "POST · h2c",
     focus: "domain",
     calls: [
       through("CreateReservation", ["ratelimit", "auth"], {
@@ -290,7 +286,7 @@ const scenarios: FlowScenario[] = [
     id: "limited",
     label: "rate_limited",
     root: "envoy",
-    op: "POST /taramanji.inquiry.v1.InquiryService/SubmitContact",
+    op: "POST · h2c",
     focus: "interceptors",
     calls: [through("SubmitContact", [], null, { row: "ic:ratelimit", op: "ResourceExhausted · x-error-code: rate_limited" })],
   },
@@ -298,7 +294,7 @@ const scenarios: FlowScenario[] = [
     id: "unauth",
     label: "unauthorized",
     root: "envoy",
-    op: "POST /taramanji.worklocation.v1.WorkLocationService/SetWorkLocations",
+    op: "POST · h2c",
     focus: "interceptors",
     calls: [through("SetWorkLocations", [], null, { row: "ic:auth", op: "Unauthenticated · x-error-code: unauthorized" })],
   },

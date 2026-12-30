@@ -33,19 +33,10 @@ export function NodeCard({
   onSelect: (id: string) => void;
   onHover: (id: string | null) => void;
 }) {
-  if (node.variant === "route") {
-    return (
-      <span className="mx-2 flex min-w-0 flex-1 flex-col self-center rounded-md px-2 py-0.5 font-mono text-[13px] leading-[18px] text-text-tertiary transition-colors duration-200 group-data-[path=true]/flow:text-text-secondary group-data-[active=true]/flow:bg-accent-400/15 group-data-[active=true]/flow:text-accent-300">
-        {(node.lines ?? [node.name]).map((line) => (
-          <span key={line} className="[overflow-wrap:anywhere]">
-            {line}
-          </span>
-        ))}
-      </span>
-    );
-  }
   // 狭い画面では行を横に詰める（入るだけ並べ、語の途中では折らない）
   const columns = node.rows && node.rows.length > 2 && layout !== "wide" ? "grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]" : "grid-cols-1";
+  // 板（panel）は線が上を通るので背景を透かす（面は図の側で線の下に描く）。選んだときも線が見える濃さにとどめる
+  const panel = node.variant === "panel";
   return (
     <button
       type="button"
@@ -54,11 +45,12 @@ export function NodeCard({
       onPointerEnter={() => onHover(node.id)}
       onPointerLeave={() => onHover(null)}
       className={cx(
-        "group/card flex w-full min-w-0 flex-col justify-center gap-0.5 rounded-lg border bg-background-primary-default px-2.5 py-1.5 text-left outline-none transition-colors duration-200",
+        "group/card flex w-full min-w-0 flex-col justify-center gap-0.5 rounded-lg border px-2.5 py-1.5 text-left outline-none transition-colors duration-200",
         "border-separator-border hover:border-border-button-hover group-data-[path=true]/flow:border-border-button-hover group-data-[active=true]/flow:border-accent-400",
-        "focus-visible:ring-2 focus-visible:ring-border-focus-ring aria-pressed:bg-background-tertiary-default",
+        "focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+        panel ? "bg-transparent aria-pressed:bg-background-tertiary-default/40" : "bg-background-primary-default aria-pressed:bg-background-tertiary-default",
         node.external && "border-dashed",
-        node.variant === "panel" && layout === "wide" && "justify-start pt-3",
+        panel && layout === "wide" && "justify-start pt-3",
       )}
     >
       <span className="flex min-w-0 items-center gap-2">

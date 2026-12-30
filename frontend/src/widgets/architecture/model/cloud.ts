@@ -5,15 +5,9 @@ import type { ArchNode, ArchScene } from "./types";
 //   コンソール（cloud-api）は YAML をアプリ用のリポジトリにコミットするだけで、cloud-ctl のデプロイヤーが 15 秒ごとに入れる。
 //   関数は cloud-gw（API Gateway）が受け、0 台なら 1 台にしてから渡す。CDN は cloud-gw がバケット（読むだけのポート）から返す
 
-type Routed = "console" | "api" | "cdn" | "apigw" | "bucket";
-
-const ROUTE_LINES: Record<Routed, string[]> = {
-  console: ["cloud.taramanji.com /"],
-  api: ["ConsoleService/", "/_objects/"],
-  cdn: ["<name>-cdn-cloud"],
-  apigw: ["<name>-apigw-cloud"],
-  bucket: ["<bucket>-storage-cloud"],
-};
+/** Envoy が振り分ける先（表示の名前） */
+const ROUTED = { console: "console", api: "cloud-api", gw: "cloud-gw" } as const;
+type Routed = keyof typeof ROUTED;
 
 const nodes: ArchNode[] = [
   {
@@ -69,7 +63,6 @@ const nodes: ArchNode[] = [
       ["isolation", "from-cloud-gateway"],
     ],
   },
-  ...(Object.keys(ROUTE_LINES) as Routed[]).map((id): ArchNode => ({ id: `route:${id}`, name: ROUTE_LINES[id].join(" "), variant: "route", lines: ROUTE_LINES[id] })),
   {
     id: "console",
     name: "console",
@@ -216,9 +209,7 @@ const edges: FlowEdge[] = [
   { id: "cloudflared>envoy", from: "cloudflared", to: "envoy" },
   { id: "envoy>console", from: "envoy", to: "console" },
   { id: "envoy>api", from: "envoy", to: "api" },
-  { id: "envoy>gw:cdn", from: "envoy", to: "gw" },
-  { id: "envoy>gw:apigw", from: "envoy", to: "gw" },
-  { id: "envoy>gw:bucket", from: "envoy", to: "gw" },
+  { id: "envoy>gw", from: "envoy", to: "gw" },
   { id: "api>cfapi", from: "api", to: "cfapi", label: "HTTPS" },
   { id: "api>repo", from: "api", to: "repo", label: "commit" },
   { id: "api>storage", from: "api", to: "storage" },
@@ -232,6 +223,19 @@ const edges: FlowEdge[] = [
 
 const across = (from: string, to: string): RouteSpec => ({ shape: "straight", from: { node: from, side: "right", align: to }, to: { node: to, side: "left" } });
 const toLeft = (from: string, to: string): RouteSpec => ({ shape: "straight", from: { node: from, side: "left", align: to }, to: { node: to, side: "right" } });
+/** 広い画面の Envoy の板の幅と、列の間（px） */
+const ENVOY_W = 212;
+const GAP = 44;
+/**
+ * Envoy の板の中を通って行き先へ: 入口（cloudflared の高さ）から板の真ん中の幹まで進み、行き先の高さで曲がって右へ
+ * （mid は板の左端から行き先の左端までに対する割合）
+ */
+const fabric = (to: string): RouteSpec => ({
+  shape: "hvh",
+  from: { node: "envoy", side: "left", align: "cloudflared" },
+  to: { node: to, side: "left" },
+  mid: ENVOY_W / 2 / (ENVOY_W + GAP),
+});
 /** 高さのずれた箱どうしを、列の間の段差でつなぐ（行き先は箱の中の行の高さ） */
 const lane = (from: string, at: number, to: string, row: string): RouteSpec => ({
   shape: "hvh",
@@ -240,25 +244,20 @@ const lane = (from: string, at: number, to: string, row: string): RouteSpec => (
   mid: 0.5,
 });
 
-// 広い画面: 左から Client・Cloudflare・cloudflared → Envoy（HTTPRoute の行）→ console・cloud-api・cloud-gw → ストレージ・関数・DB → 外と cloud-ctl
+// 広い画面: 左から Client・Cloudflare・cloudflared → Envoy（線が板の中で行き先へ分かれる）→ console・cloud-api・cloud-gw → ストレージ・関数・DB → 外と cloud-ctl
 const wide: FlowLayout = {
   id: "wide",
   minWidth: 960,
   className: "pt-11 pb-3",
-  columns: "136px 236px minmax(132px,1fr) minmax(120px,0.9fr) minmax(150px,1.15fr)",
+  columns: `136px ${ENVOY_W}px minmax(132px,1fr) minmax(120px,0.9fr) minmax(150px,1.15fr)`,
   rows: "56px repeat(8, minmax(46px, auto)) 18px repeat(2, minmax(46px, auto))",
-  columnGap: 44,
+  columnGap: GAP,
   rowGap: 8,
   place: {
     client: { col: "1", row: "1" },
     cloudflare: { col: "1", row: "3 / 6" },
     cloudflared: { col: "1", row: "7" },
     envoy: { col: "2", row: "1 / 10" },
-    "route:console": { col: "2", row: "2" },
-    "route:api": { col: "2", row: "3" },
-    "route:cdn": { col: "2", row: "7" },
-    "route:apigw": { col: "2", row: "8" },
-    "route:bucket": { col: "2", row: "9" },
     console: { col: "3", row: "2" },
     api: { col: "3", row: "3 / 6" },
     gw: { col: "3", row: "7 / 10" },
@@ -274,11 +273,9 @@ const wide: FlowLayout = {
     "client>cloudflare": { shape: "v", from: { node: "client", side: "bottom", at: 0.5 }, to: { node: "cloudflare", side: "top", at: 0.5 } },
     "cloudflare>cloudflared": { shape: "v", from: { node: "cloudflare", side: "bottom", at: 0.5 }, to: { node: "cloudflared", side: "top", at: 0.5 } },
     "cloudflared>envoy": { shape: "straight", from: { node: "cloudflared", side: "right" }, to: { node: "envoy", side: "left", align: "cloudflared" } },
-    "envoy>console": { shape: "straight", from: { node: "route:console", side: "right" }, to: { node: "console", side: "left" } },
-    "envoy>api": { shape: "straight", from: { node: "route:api", side: "right" }, to: { node: "api", side: "left", align: "route:api" } },
-    "envoy>gw:cdn": { shape: "straight", from: { node: "route:cdn", side: "right" }, to: { node: "gw", side: "left", align: "route:cdn" } },
-    "envoy>gw:apigw": { shape: "straight", from: { node: "route:apigw", side: "right" }, to: { node: "gw", side: "left", align: "route:apigw" } },
-    "envoy>gw:bucket": { shape: "straight", from: { node: "route:bucket", side: "right" }, to: { node: "gw", side: "left", align: "route:bucket" } },
+    "envoy>console": fabric("console"),
+    "envoy>api": fabric("api"),
+    "envoy>gw": fabric("gw"),
     "api>cfapi": across("api", "cfapi"),
     "api>repo": across("api", "repo"),
     "api>storage": lane("api", 0.88, "storage", "st:rw"),
@@ -303,7 +300,7 @@ const wide: FlowLayout = {
   ],
 };
 
-// 狭い画面: 入口を縦に並べ、Envoy の下の線（左の余白）から console・cloud-api・cloud-gw へ。つながる先は右の列。
+// 狭い画面: 入口を縦に並べ、Envoy の左辺から左の余白を下る線で console・cloud-api・cloud-gw へ。つながる先は右の列。
 //   cloud-ctl は右の列の下で、リポジトリへは右の余白を通す
 const narrow: FlowLayout = {
   id: "narrow",
@@ -312,7 +309,6 @@ const narrow: FlowLayout = {
   columns: "18px minmax(0,1fr) 24px minmax(0,1.15fr) 14px",
   rows: "auto 24px auto 24px auto 24px auto 24px auto 10px auto auto auto auto auto auto 24px auto auto",
   rowGap: 8,
-  hidden: ["route:console", "route:api", "route:cdn", "route:apigw", "route:bucket"],
   place: {
     client: { col: "2 / span 3", row: "1" },
     cloudflare: { col: "2 / span 3", row: "3" },
@@ -333,11 +329,10 @@ const narrow: FlowLayout = {
     "client>cloudflare": { shape: "v", from: { node: "client", side: "bottom", at: 0.3 }, to: { node: "cloudflare", side: "top", at: 0.3 } },
     "cloudflare>cloudflared": { shape: "v", from: { node: "cloudflare", side: "bottom", at: 0.3 }, to: { node: "cloudflared", side: "top", at: 0.3 } },
     "cloudflared>envoy": { shape: "v", from: { node: "cloudflared", side: "bottom", at: 0.3 }, to: { node: "envoy", side: "top", at: 0.3 } },
-    "envoy>console": { shape: "vh", from: { node: "envoy", side: "bottom", px: 9 }, to: { node: "console", side: "left" } },
-    "envoy>api": { shape: "vh", from: { node: "envoy", side: "bottom", px: 9 }, to: { node: "api", side: "left", at: 0.2 } },
-    "envoy>gw:cdn": { shape: "vh", from: { node: "envoy", side: "bottom", px: 9 }, to: { node: "gw", side: "left", at: 0.25 } },
-    "envoy>gw:apigw": { shape: "vh", from: { node: "envoy", side: "bottom", px: 9 }, to: { node: "gw", side: "left", at: 0.5 } },
-    "envoy>gw:bucket": { shape: "vh", from: { node: "envoy", side: "bottom", px: 9 }, to: { node: "gw", side: "left", at: 0.75 } },
+    // Envoy の左辺から左の余白へ出て下り、行き先の左辺へ（箱の下を通らない）
+    "envoy>console": { shape: "bracket", from: { node: "envoy", side: "left", px: -12 }, to: { node: "console", side: "left" }, offset: 9 },
+    "envoy>api": { shape: "bracket", from: { node: "envoy", side: "left", px: -12 }, to: { node: "api", side: "left", at: 0.2 }, offset: 9 },
+    "envoy>gw": { shape: "bracket", from: { node: "envoy", side: "left", px: -12 }, to: { node: "gw", side: "left", at: 0.3 }, offset: 9 },
     "api>cfapi": across("api", "cfapi"),
     "api>repo": across("api", "repo"),
     "api>storage": lane("api", 0.9, "storage", "st:rw"),
@@ -364,7 +359,7 @@ const narrow: FlowLayout = {
 };
 
 /** Client → Cloudflare → cloudflared → cloud の Envoy → 渡し先 */
-function via(route: Routed, edge: string, call: Omit<FlowCall, "edge">, access = true): FlowCall {
+function via(to: Routed, call: Omit<FlowCall, "edge">, access = true): FlowCall {
   return {
     edge: "client>cloudflare",
     op: access ? "Access · CF_Authorization" : "proxy",
@@ -376,7 +371,7 @@ function via(route: Routed, edge: string, call: Omit<FlowCall, "edge">, access =
         op: "Tunnel taramanji-cloud",
         highlight: ["cf:tunnel"],
         work: 80,
-        calls: [{ edge: "cloudflared>envoy", op: `HTTPRoute ${ROUTE_LINES[route][0]}`, highlight: [`route:${route}`], work: 100, calls: [{ edge, ...call }] }],
+        calls: [{ edge: "cloudflared>envoy", op: `HTTPRoute → ${ROUTED[to]}`, work: 100, calls: [{ edge: `envoy>${to}`, ...call }] }],
       },
     ],
   };
@@ -390,7 +385,7 @@ const scenarios: FlowScenario[] = [
     op: "POST /taramanji.cloud.v1.ConsoleService/ApplyApi",
     focus: "api",
     calls: [
-      via("api", "envoy>api", {
+      via("api", {
         op: "Cf-Access-Jwt-Assertion · RS256",
         work: 160,
         calls: [
@@ -418,7 +413,7 @@ const scenarios: FlowScenario[] = [
     op: "POST https://<name>-apigw-cloud.taramanji.com/",
     focus: "gw",
     calls: [
-      via("apigw", "envoy>gw:apigw", {
+      via("gw", {
         op: "X-Cloud-Function: <name>",
         highlight: ["gw:key", "gw:rate", "gw:cors"],
         work: 140,
@@ -435,7 +430,7 @@ const scenarios: FlowScenario[] = [
     root: "client",
     op: "POST https://<name>-apigw-cloud.taramanji.com/ × 61",
     focus: "gw",
-    calls: [via("apigw", "envoy>gw:apigw", { op: "429 · Retry-After: 1", highlight: ["gw:rate"], error: true, work: 160 })],
+    calls: [via("gw", { op: "429 · Retry-After: 1", highlight: ["gw:rate"], error: true, work: 160 })],
   },
   {
     id: "cdn",
@@ -444,7 +439,7 @@ const scenarios: FlowScenario[] = [
     op: "GET https://<name>-cdn-cloud.taramanji.com/index.html",
     focus: "storage",
     calls: [
-      via("cdn", "envoy>gw:cdn", {
+      via("gw", {
         op: "X-Cloud-Bucket · cache",
         highlight: ["cf:cache"],
         work: 120,
@@ -460,7 +455,7 @@ const scenarios: FlowScenario[] = [
     op: "PUT /_objects/<bucket>/<key>",
     focus: "storage",
     calls: [
-      via("api", "envoy>api", {
+      via("api", {
         op: "Cf-Access-Jwt-Assertion · RS256",
         work: 140,
         calls: [{ edge: "api>storage", op: "PUT :8080/b/<bucket>/<key> · Bearer", highlight: ["st:rw"], work: 320 }],

@@ -142,6 +142,9 @@ export type WireGeometry = {
   length: number;
   /** 各点までの累積の長さ */
   cumulative: number[];
+  /** 描いた形（角を丸めたもの）に沿う細かい折れ線と、各点までの累積の長さ。背景の流れの点を動かすのに使う */
+  track: Point[];
+  trackLengths: number[];
   label?: { text: string; x: number; y: number; anchor: "start" | "middle" | "end" };
 };
 
