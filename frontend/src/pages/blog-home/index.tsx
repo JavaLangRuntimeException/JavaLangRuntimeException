@@ -1,16 +1,20 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { posts } from "@/entities/post";
+import { fetchPosts } from "@/entities/post";
 import { withEnvTitle } from "@/shared/config/site";
 import { useT } from "@/shared/lib/i18n";
-import { PageContainer, PageHeader } from "@/shared/ui/layout";
+import { PageContainer, PageHeader, Skeleton } from "@/shared/ui/layout";
 
 export default function BlogHomePage() {
   const t = useT();
+  const { data: posts, isError } = useQuery({ queryKey: ["posts"], queryFn: fetchPosts });
   return (
     <PageContainer width="narrow">
       <title>{withEnvTitle("taramanji blog")}</title>
       <PageHeader title="Blog" />
-      {posts.length === 0 ? (
+      {!posts ? (
+        isError ? <p role="alert" className="prose-ja">{t({ ja: "記事を読み込めませんでした。", en: "Could not load posts." })}</p> : <Skeleton className="h-40" />
+      ) : posts.length === 0 ? (
         <p className="prose-ja">{t({ ja: "記事はまだありません。", en: "No posts yet." })}</p>
       ) : (
         <ul className="border-t border-separator-border">
@@ -19,7 +23,6 @@ export default function BlogHomePage() {
               <Link to={`/${post.slug}`} className="group flex flex-col gap-2 rounded-lg py-6 outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring">
                 <p className="meta">
                   <time dateTime={post.date}>{post.date}</time>
-                  {post.draft && <span className="ms-3 text-accent-300">{t({ ja: "下書き", en: "Draft" })}</span>}
                 </p>
                 <h2 className="text-[1.25rem] font-semibold leading-normal text-text-primary group-hover:text-accent-300">{post.title}</h2>
                 <p className="prose-ja">{post.description}</p>

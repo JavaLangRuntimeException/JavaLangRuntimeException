@@ -16,6 +16,7 @@ export default defineConfig({
   server: {
     proxy: {
       "^/taramanji\\.cloud\\.": { target: gateway, changeOrigin: false },
+      "/_objects": { target: gateway, changeOrigin: false },
     },
   },
   build: {

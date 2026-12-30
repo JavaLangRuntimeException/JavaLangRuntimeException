@@ -14,7 +14,7 @@ const calendarHostRoutes = [
   { path: "/admin/*", element: <Navigate to="/admin" replace /> },
 ];
 
-// blogs.taramanji.com は技術ブログ専用（記事は content/blog/*.md）
+// blogs.taramanji.com は技術ブログ専用（記事は taramanji cloud のコンソールで書き、公開バケットから読む）
 const blogRoutes = [
   { path: "/", lazy: page(() => import("@/pages/blog-home")) },
   { path: "/:slug", lazy: page(() => import("@/pages/blog-post")) },

@@ -24,7 +24,6 @@ check "identity"               backend/internal/identity/domain/service/login.go
 check "calendarsync"           backend/cmd/calendarsync/main.go
 check "web"                    frontend/src/main.tsx
 check "web"                    frontend/package.json
-check "web"                    frontend/content/blog/example.md
 check "cloud"                  backend/internal/cloud/usecase/console_usecase.go
 check "cloud"                  backend/pkg/util/cfaccess/cfaccess.go
 check "console"                console/src/main.tsx

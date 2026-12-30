@@ -1,0 +1,17 @@
+/* ブログの見た目（post.css）が使う色を、ブログのダークテーマと同じ値で用意する（frontend/src/app/theme.css） */
+.post-preview {
+  color-scheme: dark;
+  background: #0e0e10;
+  --color-background-primary-default: #17171a;
+  --color-background-tertiary-default: #1f1f23;
+  --color-text-primary: #f3f2ee;
+  --color-text-secondary: #bdbcb6;
+  --color-text-tertiary: #9a9993;
+  --color-separator-border: #2a2a2e;
+  --color-separator-border-strong: #34343a;
+  --color-accent-300: #8ec5ff;
+  --color-accent-400: #51a2ff;
+  --color-border-focus-ring: #51a2ff;
+  --color-chart-8: #f0b100;
+  --color-text-error-primary: #ff6467;
+}

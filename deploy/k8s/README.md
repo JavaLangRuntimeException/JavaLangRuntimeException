@@ -9,7 +9,7 @@
                                                    ├─ /api/auth/*            → identity
                                                    ├─ /api/metrics/pageview  → analytics
                                                    └─ /                      → web（nginx + React）
-     HTTPRoute blogs: blogs.taramanji.com         ─── 技術ブログ（web。記事は frontend/content/blog/）
+     HTTPRoute blogs: blogs.taramanji.com         ─── 技術ブログ（web。記事は taramanji cloud の公開バケット blog から取る）
      HTTPRoute gws: gws.taramanji.com             ─── /admin・ログイン・カレンダー同期だけ。他は taramanji.com へ 308
 ns: taramanji  Go サービス 8 つ（各 2 Pod・PDB・ゾーン分散）+ web + CronJob（5 分ごとの同期・予定の Discord 通知）
                inquiry ─gRPC→ notification（内部専用） / reservation ─gRPC→ worklocation
