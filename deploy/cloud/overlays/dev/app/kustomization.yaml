@@ -13,7 +13,7 @@ components:
 
 # set-version.sh が書き換える（CI の deploy-dev ジョブ）
 images:
-  - { name: taramanji/cloud, newName: ghcr.io/javalangruntimeexception/taramanji-cloud, newTag: sha-3002a5b }
+  - { name: taramanji/cloud, newName: ghcr.io/javalangruntimeexception/taramanji-cloud, newTag: sha-bf73c7a }
   - { name: taramanji/console, newName: ghcr.io/javalangruntimeexception/taramanji-console, newTag: sha-80831fe }
 
 patches:
