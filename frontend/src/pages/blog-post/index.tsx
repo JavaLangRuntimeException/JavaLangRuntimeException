@@ -1,35 +1,28 @@
-import { lazy, Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
-import { NotFoundPage } from "@/shared/ui/not-found";
-import { findPost, loadPostBody } from "@/entities/post";
+import { fetchPost } from "@/entities/post";
 import { PostArticle } from "@/widgets/post-article";
 import { withEnvTitle } from "@/shared/config/site";
-import { loadChunk } from "@/shared/lib/stale-chunk";
-import { Skeleton } from "@/shared/ui/layout";
-
-// 画像のドロップは開発サーバーだけ（本番のビルドには入らない）
-const PostImageDrop = import.meta.env.DEV ? lazy(() => import("@/features/post-image-drop").then((m) => ({ default: m.PostImageDrop }))) : null;
+import { useT } from "@/shared/lib/i18n";
+import { PageContainer, Skeleton } from "@/shared/ui/layout";
+import { NotFoundPage } from "@/shared/ui/not-found";
 
 export default function BlogPostPage() {
-  const { slug } = useParams();
-  const post = findPost(slug);
-  const { data: body } = useQuery({
-    queryKey: ["post", slug],
-    queryFn: () => loadChunk(() => loadPostBody(slug!)),
-    enabled: post !== undefined,
-    staleTime: Infinity,
-  });
+  const t = useT();
+  const { slug = "" } = useParams();
+  const { data: post, isPending, isError } = useQuery({ queryKey: ["post", slug], queryFn: () => fetchPost(slug) });
+  if (isPending || isError) {
+    return (
+      <PageContainer>
+        {isPending ? <Skeleton className="h-96" /> : <p role="alert" className="prose-ja">{t({ ja: "記事を読み込めませんでした。", en: "Could not load this post." })}</p>}
+      </PageContainer>
+    );
+  }
   if (!post) return <NotFoundPage />;
   return (
     <>
       <title>{withEnvTitle(`${post.title} | taramanji blog`)}</title>
-      {PostImageDrop && body?.revision && (
-        <Suspense>
-          <PostImageDrop slug={post.slug} revision={body.revision} />
-        </Suspense>
-      )}
-      <PostArticle post={post} body={body ?? null} fallback={<Skeleton className="h-96" />} />
+      <PostArticle post={post} />
     </>
   );
 }

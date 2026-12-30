@@ -1,2 +1,2 @@
-export { findPost, loadPostBody, posts } from "./api/posts";
-export type { PostBody, PostMeta, TocItem } from "./model/types";
+export { fetchPost, fetchPosts } from "./api/posts";
+export type { Post, PostMeta, TocItem } from "./model/types";
