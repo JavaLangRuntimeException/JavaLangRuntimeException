@@ -9,6 +9,7 @@
                                                    ├─ /api/auth/*            → identity
                                                    ├─ /api/metrics/pageview  → analytics
                                                    └─ /                      → web（nginx + React）
+     HTTPRoute blogs: blogs.taramanji.com         ─── 技術ブログ（web。記事は frontend/content/blog/）
      HTTPRoute gws: gws.taramanji.com             ─── /admin・ログイン・カレンダー同期だけ。他は taramanji.com へ 308
 ns: taramanji  Go サービス 8 つ（各 2 Pod・PDB・ゾーン分散）+ web + CronJob（5 分ごとの同期・予定の Discord 通知）
                inquiry ─gRPC→ notification（内部専用） / reservation ─gRPC→ worklocation
@@ -41,9 +42,9 @@ Cloudflare Workers（taramanji-uptime。kind の外）
 
 | 環境 | 反映のきっかけ | URL |
 | --- | --- | --- |
-| dev01〜03 | main への PR（同じリポジトリのブランチ）／手動実行 | dev01.taramanji.com・dev01-gws.taramanji.com（02・03 も同じ形） |
-| stg | main への push（マージ）／手動実行 | stg.taramanji.com・stg-gws.taramanji.com |
-| prod | タグ `v*` の push | taramanji.com・gws.taramanji.com |
+| dev01〜03 | main への PR（同じリポジトリのブランチ）／手動実行 | dev01.taramanji.com・dev01-gws・dev01-blogs（02・03 も同じ形） |
+| stg | main への push（マージ）／手動実行 | stg.taramanji.com・stg-gws・stg-blogs |
+| prod | タグ `v*` の push | taramanji.com・gws.taramanji.com・blogs.taramanji.com |
 
 ```
 PR を出す・更新する ──▶ CI: lint（書式・静的解析・生成コード・マニフェスト）/ test（単体テスト）/ security（gitleaks）
@@ -183,6 +184,8 @@ flowchart TD
 ```bash
 # DNS（staging トンネルへ向ける）
 cloudflared tunnel route dns taramanji-kind dev01.taramanji.com
+# 本番のトンネルへ向ける
+cloudflared tunnel route dns taramanji-onprem blogs.taramanji.com
 # Access（管理者だけ。Google ログイン。Google が使えないときは --otp でワンタイム PIN、両方なら --with-otp）
 python3 deploy/cloudflare/access.py <API トークンのファイル>
 ```

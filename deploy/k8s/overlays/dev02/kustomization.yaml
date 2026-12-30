@@ -70,6 +70,11 @@ patches:
       - op: replace
         path: /spec/hostnames
         value: ["dev02-gws.taramanji.com"]
+  - target: { kind: HTTPRoute, labelSelector: "taramanji.com/host-group=blogs" }
+    patch: |-
+      - op: replace
+        path: /spec/hostnames
+        value: ["dev02-blogs.taramanji.com"]
   - target: { kind: HTTPRoute, name: site-redirects }
     patch: |-
       - op: replace

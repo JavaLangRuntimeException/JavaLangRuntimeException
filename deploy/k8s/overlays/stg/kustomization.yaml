@@ -61,6 +61,11 @@ patches:
       - op: replace
         path: /spec/hostnames
         value: ["stg-gws.taramanji.com"]
+  - target: { kind: HTTPRoute, labelSelector: "taramanji.com/host-group=blogs" }
+    patch: |-
+      - op: replace
+        path: /spec/hostnames
+        value: ["stg-blogs.taramanji.com"]
   - target: { kind: HTTPRoute, name: site-redirects }
     patch: |-
       - op: replace

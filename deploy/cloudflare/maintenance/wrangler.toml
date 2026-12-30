@@ -11,4 +11,5 @@ routes = [
   { pattern = "taramanji.com/*", zone_name = "taramanji.com" },
   { pattern = "www.taramanji.com/*", zone_name = "taramanji.com" },
   { pattern = "gws.taramanji.com/*", zone_name = "taramanji.com" },
+  { pattern = "blogs.taramanji.com/*", zone_name = "taramanji.com" },
 ]
