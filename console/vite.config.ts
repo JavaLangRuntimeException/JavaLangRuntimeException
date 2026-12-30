@@ -21,5 +21,7 @@ export default defineConfig({
   },
   build: {
     sourcemap: true,
+    // 小さいフォントも data: にしない（CSP の font-src が 'self' だけのため）
+    assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined),
   },
 });

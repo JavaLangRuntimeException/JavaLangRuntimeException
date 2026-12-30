@@ -4,6 +4,7 @@ import { saveDraft, uploadImage, useBlogMutations, useDraft, usePosts, type Post
 import { useBuckets, useHostingOptions, useStorageMutations } from "@/api/console";
 import { describeMutationError } from "@/api/errors";
 import { MarkdownEditor } from "@/components/blog/MarkdownEditor";
+import { OgpPreview } from "@/components/blog/OgpPreview";
 import { Preview } from "@/components/blog/Preview";
 import { btn, btnDanger, btnPrimary, Field, input, Status } from "@/components/Form";
 import { EmptyState, Mono, PageHeader, Panel, Skeleton } from "@/components/Page";
@@ -494,6 +495,9 @@ function EditorForm({ slug, source, publishedRevision }: { slug: string; source:
           <Field label="更新日" hint="書き直したときだけ">
             <input type="date" className={input} value={draft.updated} onChange={(e) => set({ updated: e.target.value })} />
           </Field>
+        </div>
+        <div className="px-4 pb-4">
+          <OgpPreview title={draft.title} date={draft.date} tags={draft.tags} />
         </div>
       </Panel>
 

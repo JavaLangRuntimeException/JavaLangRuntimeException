@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DRAFT_BUCKET, imageUrl, parseDraft, PUBLIC_BUCKET, renderPost, serializeDraft, toMeta, type Draft } from "@/lib/blog/markdown";
 import { mapImages, type Imported } from "@/lib/blog/import";
+import logo from "@/components/blog/logo-mark.svg";
+import { ogpFile } from "@/lib/blog/ogp";
 import { imageName, indexFiles, postFiles, sha256, type IndexEntry, type PublishedFile } from "@/lib/blog/publish";
 import { consoleApi, objectUrl, uploadObject } from "./console";
 
@@ -102,8 +104,11 @@ export async function importPost(slug: string, { draft, images }: Imported): Pro
 /** 記事のファイル → 一覧の順に書く（一覧にあるのに記事がない、とならないように）。返り値は公開した版 */
 export async function publish(slug: string, source: string): Promise<string> {
   const draft = parseDraft(source);
-  const meta = toMeta(slug, draft);
-  const files = postFiles(meta, renderPost(slug, draft.markdown));
+  const base = toMeta(slug, draft);
+  const body = renderPost(slug, draft.markdown);
+  // 名前に中身のハッシュが付くので、題名を変えると URL も変わり、SNS に古い画像が残らない
+  const meta = { ...base, image: imageUrl(slug, await uploadImage(slug, await ogpFile(logo, base))) };
+  const files = postFiles(meta, body);
   const revision = await sha256(source);
   const index = await readIndex();
   await Promise.all(files.map((f) => write(PUBLIC_BUCKET, f)));
