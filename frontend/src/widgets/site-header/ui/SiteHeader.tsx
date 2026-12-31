@@ -53,69 +53,66 @@ function NavLabel({ label, isActive }: { label: string; isActive: boolean }) {
   );
 }
 
-/** 技術ブログ（blogs.taramanji.com）のヘッダー。左は記事の一覧へ、ナビはサイト本体のページへ。スマホではナビを下の段に置く */
-function BlogHeader() {
-  const t = useT();
-  const { site, blogs } = siteOrigins();
+const Mark = ({ className }: { className?: string }) => <img src="/logo-mark.svg" alt="" width={45} height={28} className={cx("h-7 w-auto", className)} />;
+
+/** ロゴ。技術ブログは名前が長いので、スマホではマークを省く。そのときも場所の幅はサイト本体のロゴと同じにする（ナビの位置をそろえるため） */
+function Logo({ isBlog }: { isBlog: boolean }) {
+  if (!isBlog) {
+    return (
+      <>
+        <Mark />
+        taramanji
+      </>
+    );
+  }
   return (
-    <header className={BAR}>
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-2 px-3 sm:h-14 sm:flex-nowrap sm:gap-x-4 sm:px-4">
-        <Link to="/" className={cx(LOGO, "me-auto")}>
-          <img src="/logo-mark.svg" alt="" width={45} height={28} className="hidden h-7 w-auto sm:block" />
-          {BLOG_NAME}
-        </Link>
-        <nav
-          aria-label={t({ ja: "メイン", en: "Main" })}
-          className="order-last flex w-full items-center justify-between gap-0.5 border-t border-separator-border py-1 whitespace-nowrap sm:order-none sm:w-auto sm:gap-1 sm:border-t-0 sm:py-0"
-        >
-          {NAV.map((item) => {
-            const isActive = item.to === BLOG;
-            return (
-              <a key={item.to} href={isActive ? blogs : site + item.to} aria-current={isActive ? "true" : undefined} className={itemClass(item, isActive)}>
-                <NavLabel label={item.label} isActive={isActive} />
-              </a>
-            );
-          })}
-        </nav>
-        <a href={site} className="rounded-lg px-2 py-2 text-body-2-medium text-text-secondary outline-none press hover:text-text-primary focus-visible:ring-2 focus-visible:ring-border-focus-ring">
-          taramanji.com
-        </a>
-        <div className="flex h-14 items-center gap-2">
-          <LocaleToggle />
-          {isAccessProtectedEnv() && <AccessLogoutButton className="hidden sm:inline-flex" />}
-        </div>
-      </div>
-    </header>
+    <span className="grid items-center">
+      <span aria-hidden="true" className="invisible col-start-1 row-start-1 flex items-center gap-2 sm:hidden">
+        <Mark />
+        taramanji
+      </span>
+      <span className="col-start-1 row-start-1 flex items-center gap-2">
+        <Mark className="hidden sm:block" />
+        {BLOG_NAME}
+      </span>
+    </span>
   );
 }
 
-function MainHeader() {
+/**
+ * サイト本体と技術ブログ（blogs.taramanji.com）で同じヘッダー。行き来してもボタンの位置が動かないよう、並びと幅を変えない。
+ * 技術ブログで変わるのは、ロゴの名前と、ナビがサイト本体への URL になることと、相談枠の案内を出さないこと（予約の API はサイト本体だけ）
+ */
+export function SiteHeader() {
   const locked = useAtomValue(navLockedAtom);
   const t = useT();
+  const isBlog = isBlogHost();
+  const { site, blogs } = siteOrigins();
   // stg・dev01〜03 は Cloudflare Access の後ろなので、別のアカウントで入り直せるようログアウトを出す
   const accessLogout = isAccessProtectedEnv();
+  const lock = { "aria-disabled": locked, tabIndex: locked ? -1 : undefined };
+  const lockClass = locked && "pointer-events-none opacity-50";
   return (
     <header className={BAR}>
       <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-4">
         <Link to="/" className={LOGO}>
-          <img src="/logo-mark.svg" alt="" width={45} height={28} className="h-7 w-auto" />
-          taramanji
+          <Logo isBlog={isBlog} />
         </Link>
-        <div className="hidden min-w-0 flex-1 overflow-hidden sm:block">
-          <HeaderMarquee />
-        </div>
+        <div className="hidden min-w-0 flex-1 overflow-hidden sm:block">{!isBlog && <HeaderMarquee />}</div>
         <nav aria-label={t({ ja: "メイン", en: "Main" })} className="flex min-w-0 items-center gap-0.5 whitespace-nowrap sm:gap-1">
           {NAV.map((item) => {
-            const lock = { "aria-disabled": locked, tabIndex: locked ? -1 : undefined };
-            const lockClass = locked && "pointer-events-none opacity-50";
-            return item.to === BLOG ? (
-              <a key={item.to} href={siteOrigins().blogs} {...lock} className={cx(itemClass(item, false), lockClass)}>
-                <NavLabel label={item.label} isActive={false} />
+            if (!isBlog && item.to !== BLOG) {
+              return (
+                <NavLink key={item.to} to={item.to} {...lock} className={({ isActive }) => cx(itemClass(item, isActive), lockClass)}>
+                  {({ isActive }) => <NavLabel label={item.label} isActive={isActive} />}
+                </NavLink>
+              );
+            }
+            const isActive = isBlog && item.to === BLOG;
+            return (
+              <a key={item.to} href={item.to === BLOG ? blogs : site + item.to} aria-current={isActive ? "true" : undefined} {...lock} className={cx(itemClass(item, isActive), lockClass)}>
+                <NavLabel label={item.label} isActive={isActive} />
               </a>
-            ) : (
-              <NavLink key={item.to} to={item.to} {...lock} className={({ isActive }) => cx(itemClass(item, isActive), lockClass)}>
-                {({ isActive }) => <NavLabel label={item.label} isActive={isActive} />}
-              </NavLink>
             );
           })}
         </nav>
@@ -125,17 +122,11 @@ function MainHeader() {
       </div>
       <div className="h-8 overflow-hidden border-t border-separator-border sm:hidden">
         <div className="flex h-full items-center gap-2 pe-3">
-          <div className="min-w-0 flex-1 overflow-hidden">
-            <HeaderMarquee />
-          </div>
+          <div className="min-w-0 flex-1 overflow-hidden">{!isBlog && <HeaderMarquee />}</div>
           <LocaleToggle />
           {accessLogout && <AccessLogoutButton />}
         </div>
       </div>
     </header>
   );
-}
-
-export function SiteHeader() {
-  return isBlogHost() ? <BlogHeader /> : <MainHeader />;
 }
