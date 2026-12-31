@@ -2,7 +2,7 @@ import { NavLink, Link } from "react-router";
 import { useAtomValue } from "jotai";
 import { AccessLogoutButton } from "@/features/access-logout";
 import { LocaleToggle } from "@/features/locale-switch";
-import { BLOG_NAME, isAccessProtectedEnv, isBlogHost, siteOrigins } from "@/shared/config/site";
+import { isAccessProtectedEnv, isBlogHost, siteOrigins } from "@/shared/config/site";
 import { useT } from "@/shared/lib/i18n";
 import { navLockedAtom } from "@/shared/model/nav-lock";
 import { cx } from "@/utils/cx";
@@ -53,35 +53,9 @@ function NavLabel({ label, isActive }: { label: string; isActive: boolean }) {
   );
 }
 
-const Mark = ({ className }: { className?: string }) => <img src="/logo-mark.svg" alt="" width={45} height={28} className={cx("h-7 w-auto", className)} />;
-
-/** ロゴ。技術ブログは名前が長いので、スマホではマークを省く。そのときも場所の幅はサイト本体のロゴと同じにする（ナビの位置をそろえるため） */
-function Logo({ isBlog }: { isBlog: boolean }) {
-  if (!isBlog) {
-    return (
-      <>
-        <Mark />
-        taramanji
-      </>
-    );
-  }
-  return (
-    <span className="grid items-center">
-      <span aria-hidden="true" className="invisible col-start-1 row-start-1 flex items-center gap-2 sm:hidden">
-        <Mark />
-        taramanji
-      </span>
-      <span className="col-start-1 row-start-1 flex items-center gap-2">
-        <Mark className="hidden sm:block" />
-        {BLOG_NAME}
-      </span>
-    </span>
-  );
-}
-
 /**
  * サイト本体と技術ブログ（blogs.taramanji.com）で同じヘッダー。行き来してもボタンの位置が動かないよう、並びと幅を変えない。
- * 技術ブログで変わるのは、ロゴの名前と、ナビがサイト本体への URL になることと、相談枠の案内を出さないこと（予約の API はサイト本体だけ）
+ * 技術ブログで変わるのは、ロゴがブログのトップへ戻ることと、ナビがサイト本体への URL になることと、相談枠の案内を出さないこと（予約の API はサイト本体だけ）
  */
 export function SiteHeader() {
   const locked = useAtomValue(navLockedAtom);
@@ -96,7 +70,8 @@ export function SiteHeader() {
     <header className={BAR}>
       <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-4">
         <Link to="/" className={LOGO}>
-          <Logo isBlog={isBlog} />
+          <img src="/logo-mark.svg" alt="" width={45} height={28} className="h-7 w-auto" />
+          taramanji
         </Link>
         <div className="hidden min-w-0 flex-1 overflow-hidden sm:block">{!isBlog && <HeaderMarquee />}</div>
         <nav aria-label={t({ ja: "メイン", en: "Main" })} className="flex min-w-0 items-center gap-0.5 whitespace-nowrap sm:gap-1">
