@@ -1,3 +1,4 @@
+export { blogScene } from "./model/blog";
 export { cloudScene } from "./model/cloud";
 export { deliveryScene } from "./model/delivery";
 export { observabilityScene } from "./model/observability";
