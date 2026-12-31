@@ -111,7 +111,7 @@ DISCORD_WEBHOOK_URL='https://discord.com/api/webhooks/…' deploy/k8s/scripts/ma
 技術ブログの管理画面（blogs.taramanji.com/admin）が使うバケットのトークンを作る（本番だけ。taramanji cloud のストレージの鍵から導く。`seal.sh prod` も最後に同じことをする）:
 
 ```bash
-deploy/k8s/scripts/seal-blog.sh   # overlays/prod/sealed/blog-storage.yaml → コミット
+deploy/k8s/scripts/seal-blog.sh [SSH の接続先]   # クラスターのあるマシンなら引数なし。overlays/prod/sealed/blog-storage.yaml → コミット
 ```
 
 Secret を変えたら Pod を作り直す（`kubectl rollout restart` / Rollout は `kubectl argo rollouts restart`）。
