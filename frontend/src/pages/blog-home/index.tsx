@@ -12,15 +12,14 @@ export default function BlogHomePage() {
   return (
     <PageContainer width="narrow">
       <title>{withEnvTitle("taramanji Times")}</title>
-      {/* 新聞の題字のように、上下の線のあいだに名前を置く */}
-      <header className="mb-4 flex items-end justify-between gap-6 border-t-4 border-text-primary pt-6">
-        <div className="flex flex-col gap-3 pb-6">
+      <header className="mb-8 flex items-center justify-between gap-6">
+        <div className="flex flex-col gap-3">
           <h1 className="text-[2rem] font-semibold leading-[1.15] tracking-[-0.02em] text-text-primary sm:text-[3.25rem]">
             <DecodeText text="taramanji Times" delay={80} />
           </h1>
           <p className="prose-ja">{t({ ja: "技術と、好きなことを書くブログ", en: "Notes on tech and the things I love" })}</p>
         </div>
-        <img src="/times-reader.svg" alt={t({ ja: "めがねをかけた葉っぱが、新聞を読んでいるイラスト", en: "A leaf in glasses reading a newspaper" })} width={280} height={276} className="h-auto w-24 shrink-0 sm:w-44" />
+        <img src="/times-leaf.svg" alt={t({ ja: "葉っぱに、手書きの文章とコードの記号とハートが書いてあるイラスト", en: "A leaf with handwriting, a code symbol and a heart on it" })} width={240} height={300} className="h-auto w-24 shrink-0 sm:w-40" />
       </header>
       {!posts ? (
         isError ? <p role="alert" className="prose-ja">{t({ ja: "記事を読み込めませんでした。", en: "Could not load posts." })}</p> : <Skeleton className="h-40" />

@@ -7,7 +7,7 @@ import type { PostBody, PostMeta } from "@/entities/post";
 const ORIGIN = "https://blogs.taramanji.com";
 const SITE_NAME = "taramanji Times";
 const SITE_DESCRIPTION = "棚橋 柊太（taramanji）が、技術と好きなことを書くブログ";
-/** 一覧の画像（frontend/public/ogp-blog.png）。題字とイラスト（times-reader.svg）を並べたもの */
+/** 一覧の画像（frontend/public/ogp-blog.png）。名前とイラスト（times-leaf.svg）を並べたもの */
 const DEFAULT_IMAGE = "https://taramanji.com/ogp-blog.png";
 
 /** 一覧の 1 件。revision は公開したときの下書きのハッシュ（公開のあとに書き換えたかを見分ける） */
