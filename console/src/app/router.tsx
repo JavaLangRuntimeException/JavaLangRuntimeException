@@ -25,9 +25,6 @@ export const router = createBrowserRouter([
       { path: "cdn", element: <CdnPage /> },
       { path: "databases", element: <DatabasesPage /> },
       { path: "secrets", element: <SecretsPage /> },
-      // エディタと Markdown の変換は重いので、開いたときに読む
-      { path: "blog", lazy: async () => ({ Component: (await import("@/pages/BlogPage")).BlogPage }) },
-      { path: "blog/:slug", lazy: async () => ({ Component: (await import("@/pages/BlogPage")).BlogPage }) },
       { path: "guide", element: <GuidePage /> },
       { path: "guide/:slug", element: <GuidePage /> },
       { path: "*", element: <NotFoundPage /> },

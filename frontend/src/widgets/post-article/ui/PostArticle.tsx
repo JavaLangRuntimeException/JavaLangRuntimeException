@@ -1,8 +1,7 @@
 import { Link } from "react-router";
-import type { Post } from "@/entities/post";
+import { PostContent, type Post } from "@/entities/post";
 import { useT } from "@/shared/lib/i18n";
 import { cx } from "@/utils/cx";
-import "./post.css";
 
 /** 記事 1 本。広い画面では右に目次が付いてくる */
 export function PostArticle({ post }: { post: Post }) {
@@ -22,8 +21,7 @@ export function PostArticle({ post }: { post: Post }) {
           <h1 className="text-[1.625rem] font-semibold leading-[1.45] text-text-primary sm:text-[2rem]">{post.title}</h1>
           {post.tags.length > 0 && <p className="meta">{post.tags.join(" · ")}</p>}
         </header>
-        {/* 中身は自分で書いた Markdown をコンソールのエディタが変換したもの（生の HTML は通さない） */}
-        <div className="post" dangerouslySetInnerHTML={{ __html: post.html }} />
+        <PostContent html={post.html} />
         <p className="mt-14 border-t border-separator-border pt-6">
           <Link to="/" className="rounded text-body-medium text-accent-300 underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-border-focus-ring">
             {t({ ja: "記事の一覧へ", en: "All posts" })}

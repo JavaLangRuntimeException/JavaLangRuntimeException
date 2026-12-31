@@ -16,6 +16,8 @@ export default defineConfig({
   server: {
     proxy: {
       "^/taramanji\\.": proxy,
+      // 技術ブログの管理画面の読み書き。ブログのホストにだけある
+      "/api/blog": { ...proxy, headers: { host: "dev01-blogs.taramanji.com" } },
       "/api": proxy,
       // 技術ブログの記事（本番の公開バケット）。別の置き場所で試すときは BLOG_BUCKET_URL
       "/_data": { target: process.env.BLOG_BUCKET_URL ?? "https://blog-storage-cloud.taramanji.com", changeOrigin: true, rewrite: (path) => path.replace("/_data/", "/posts/") },

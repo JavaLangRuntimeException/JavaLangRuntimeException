@@ -1,4 +1,4 @@
-import type { PostBody, PostMeta } from "./markdown";
+import type { PostBody, PostMeta } from "@/entities/post";
 
 // 公開したときにバケットの posts/ に置くファイル。ブログの nginx（frontend/nginx.conf）がここから取って返す。
 // HTML は記事ごとの <head>（検索と SNS の共有のため）と、JavaScript が動かないときの本文だけを持つ。
