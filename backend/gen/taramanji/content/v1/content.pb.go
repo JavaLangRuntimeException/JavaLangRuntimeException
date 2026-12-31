@@ -142,11 +142,13 @@ func (x *QiitaTag) GetVersions() []string {
 }
 
 type QiitaItem struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
-	Title         string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	Body          string                 `protobuf:"bytes,3,opt,name=body,proto3" json:"body,omitempty"`
-	Tags          []*QiitaTag            `protobuf:"bytes,4,rep,name=tags,proto3" json:"tags,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Url   string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	Title string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Body  string                 `protobuf:"bytes,3,opt,name=body,proto3" json:"body,omitempty"`
+	Tags  []*QiitaTag            `protobuf:"bytes,4,rep,name=tags,proto3" json:"tags,omitempty"`
+	// 投稿した日時（RFC 3339）
+	CreatedAt     string `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -207,6 +209,13 @@ func (x *QiitaItem) GetTags() []*QiitaTag {
 		return x.Tags
 	}
 	return nil
+}
+
+func (x *QiitaItem) GetCreatedAt() string {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return ""
 }
 
 type ListQiitaItemsResponse struct {
@@ -1200,12 +1209,14 @@ const file_taramanji_content_v1_content_proto_rawDesc = "" +
 	"\bper_page\x18\x04 \x01(\x05R\aperPage\":\n" +
 	"\bQiitaTag\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
-	"\bversions\x18\x02 \x03(\tR\bversions\"{\n" +
+	"\bversions\x18\x02 \x03(\tR\bversions\"\x9a\x01\n" +
 	"\tQiitaItem\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
 	"\x04body\x18\x03 \x01(\tR\x04body\x122\n" +
-	"\x04tags\x18\x04 \x03(\v2\x1e.taramanji.content.v1.QiitaTagR\x04tags\"c\n" +
+	"\x04tags\x18\x04 \x03(\v2\x1e.taramanji.content.v1.QiitaTagR\x04tags\x12\x1d\n" +
+	"\n" +
+	"created_at\x18\x05 \x01(\tR\tcreatedAt\"c\n" +
 	"\x16ListQiitaItemsResponse\x12\x12\n" +
 	"\x04urls\x18\x01 \x03(\tR\x04urls\x125\n" +
 	"\x05items\x18\x02 \x03(\v2\x1f.taramanji.content.v1.QiitaItemR\x05items\"\x1b\n" +

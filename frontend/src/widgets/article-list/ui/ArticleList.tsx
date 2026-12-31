@@ -17,7 +17,7 @@ function Status({ children, pulse }: { children: string; pulse?: boolean }) {
   );
 }
 
-/** Qiita の記事一覧（検索・シリーズ・ページ送り） */
+/** ブログと Qiita の記事一覧（新しい順。検索・シリーズ・ページ送り） */
 export function ArticleList() {
   const t = useT();
   const s = useBlogArticles();
@@ -50,7 +50,7 @@ export function ArticleList() {
       {articles.length > 0 && (
         <div className={cx("grid gap-5", isCheatSheet ? "grid-cols-1" : "grid-cols-1 lg:grid-cols-2")}>
           {articles.map((a) => (
-            <BlogArticleCard key={a.url} title={a.title} description={a.description} url={a.url} image={a.images?.[0]} tags={a.tags} />
+            <BlogArticleCard key={a.url} title={a.title} description={a.description} url={a.url} image={a.images?.[0]} tags={a.tags} date={a.date} source={a.source} />
           ))}
         </div>
       )}

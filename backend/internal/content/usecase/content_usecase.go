@@ -47,7 +47,7 @@ func (u *ContentUsecaseImpl) ListQiitaItems(ctx context.Context, in ListQiitaIte
 			out.Urls = append(out.Urls, it.URL)
 			continue
 		}
-		qi := &QiitaItem{URL: it.URL, Title: it.Title, Body: it.Body, Tags: []*QiitaTag{}}
+		qi := &QiitaItem{URL: it.URL, Title: it.Title, Body: it.Body, Tags: []*QiitaTag{}, CreatedAt: it.CreatedAt}
 		for _, t := range it.Tags {
 			qi.Tags = append(qi.Tags, &QiitaTag{Name: t.Name, Versions: t.Versions})
 		}

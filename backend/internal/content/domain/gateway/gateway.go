@@ -12,10 +12,11 @@ type QiitaTag struct {
 }
 
 type QiitaItem struct {
-	URL   string
-	Title string
-	Body  string
-	Tags  []QiitaTag
+	URL       string
+	Title     string
+	Body      string
+	Tags      []QiitaTag
+	CreatedAt string // RFC 3339
 }
 
 // ProfileArticle は Qiita のプロフィールに並ぶ記事（出現順）。Stocked はストック済み = ピックアップ
