@@ -17,7 +17,7 @@ const nodes: ArchNode[] = [
     ],
     details: [
       ["blog", "blogs.taramanji.com"],
-      ["articles", "taramanji.com/blogs · 6 / page"],
+      ["articles", "blogs.taramanji.com · 6 / page"],
       ["editor", "cloud.taramanji.com/blog"],
       ["ogp", "Canvas · 1200×630 · PNG"],
     ],

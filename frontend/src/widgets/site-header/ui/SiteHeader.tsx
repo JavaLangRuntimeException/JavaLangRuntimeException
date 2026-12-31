@@ -9,9 +9,10 @@ import { cx } from "@/utils/cx";
 import { HeaderMarquee } from "./HeaderMarquee";
 
 // 選択中のページの色（Links 青・Blog 橙・Contact 緑・Ask Me 紫）。ナビの識別色はトークンの例外（CLAUDE.md）
+const BLOG = "blog"; // ページではなく、技術ブログのホスト（blogs.taramanji.com）へ
 const NAV = [
   { to: "/link", label: "Links", active: "bg-blue-600 shadow-blue-500/30" },
-  { to: "/blogs", label: "Blog", active: "bg-orange-700 shadow-orange-700/30" },
+  { to: BLOG, label: "Blog", active: "bg-orange-700 shadow-orange-700/30" },
   { to: "/contact", label: "Contact", active: "bg-emerald-700 shadow-emerald-700/30" },
   { to: "/reserve", label: "Ask Me", active: "bg-violet-600 shadow-violet-500/30" },
 ] as const;
@@ -55,7 +56,7 @@ function NavLabel({ label, isActive }: { label: string; isActive: boolean }) {
 /** 技術ブログ（blogs.taramanji.com）のヘッダー。左は記事の一覧へ、ナビはサイト本体のページへ。スマホではナビを下の段に置く */
 function BlogHeader() {
   const t = useT();
-  const { site } = siteOrigins();
+  const { site, blogs } = siteOrigins();
   return (
     <header className={BAR}>
       <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-2 px-3 sm:h-14 sm:flex-nowrap sm:gap-x-4 sm:px-4">
@@ -68,9 +69,9 @@ function BlogHeader() {
           className="order-last flex w-full items-center justify-between gap-0.5 border-t border-separator-border py-1 whitespace-nowrap sm:order-none sm:w-auto sm:gap-1 sm:border-t-0 sm:py-0"
         >
           {NAV.map((item) => {
-            const isActive = item.to === "/blogs";
+            const isActive = item.to === BLOG;
             return (
-              <a key={item.to} href={site + item.to} aria-current={isActive ? "true" : undefined} className={itemClass(item, isActive)}>
+              <a key={item.to} href={isActive ? blogs : site + item.to} aria-current={isActive ? "true" : undefined} className={itemClass(item, isActive)}>
                 <NavLabel label={item.label} isActive={isActive} />
               </a>
             );
@@ -104,17 +105,19 @@ function MainHeader() {
           <HeaderMarquee />
         </div>
         <nav aria-label={t({ ja: "メイン", en: "Main" })} className="flex min-w-0 items-center gap-0.5 whitespace-nowrap sm:gap-1">
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              aria-disabled={locked}
-              tabIndex={locked ? -1 : undefined}
-              className={({ isActive }) => cx(itemClass(item, isActive), locked && "pointer-events-none opacity-50")}
-            >
-              {({ isActive }) => <NavLabel label={item.label} isActive={isActive} />}
-            </NavLink>
-          ))}
+          {NAV.map((item) => {
+            const lock = { "aria-disabled": locked, tabIndex: locked ? -1 : undefined };
+            const lockClass = locked && "pointer-events-none opacity-50";
+            return item.to === BLOG ? (
+              <a key={item.to} href={siteOrigins().blogs} {...lock} className={cx(itemClass(item, false), lockClass)}>
+                <NavLabel label={item.label} isActive={false} />
+              </a>
+            ) : (
+              <NavLink key={item.to} to={item.to} {...lock} className={({ isActive }) => cx(itemClass(item, isActive), lockClass)}>
+                {({ isActive }) => <NavLabel label={item.label} isActive={isActive} />}
+              </NavLink>
+            );
+          })}
         </nav>
         {/* スマホではナビで横幅が埋まるので、言語の切り替えは下の段に置く */}
         <LocaleToggle className="hidden sm:inline-flex" />

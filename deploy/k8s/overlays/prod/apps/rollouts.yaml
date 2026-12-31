@@ -259,6 +259,7 @@ spec:
             namespace: taramanji
             httpRoutes:
             - name: content
+            - name: content-blogs
       maxSurge: 1
       maxUnavailable: 0
       analysis:

@@ -17,7 +17,7 @@ const NO_HEADER = ["/questionnaire"];
 // ヘッダーも管理画面の上部バーもないページ。言語の切り替えを右上に浮かせて置く
 const FLOATING_LOCALE = ["/questionnaire", "/admin/login"];
 // 背景に CLI のコマンドが流れるページ（旧 HeroBackground を使っていたページ）
-const TERMINAL_PAGES = ["/", "/link", "/blogs", "/portfolio", "/contact", "/location", "/reserve"];
+const TERMINAL_PAGES = ["/", "/link", "/portfolio", "/contact", "/location", "/reserve"];
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 

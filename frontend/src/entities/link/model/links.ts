@@ -1,3 +1,4 @@
+import { siteOrigins } from "@/shared/config/site";
 import type { L10n } from "@/shared/lib/i18n";
 
 /** 言語で変わらない文字（ハンドル名など）は文字列のまま */
@@ -79,7 +80,7 @@ export const linkCards: LinkCard[] = [
   },
   // Qiita
   {
-    href: "/blogs",
+    href: siteOrigins().blogs,
     imgSrc: "/qiita.png",
     title: "Published Articles",
     description: { ja: "ブログと Qiita の記事", en: "My blog and Qiita articles" },
