@@ -12,7 +12,7 @@ export function BlogHeader() {
       <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
         <Link to="/" className={`flex items-center gap-2 text-headline-semibold whitespace-nowrap text-text-primary press ${focus}`}>
           <img src="/logo-mark.svg" alt="" width={45} height={28} className="hidden h-7 w-auto sm:block" />
-          taramanji blog
+          taramanji Times
         </Link>
         <div className="flex items-center gap-2">
           <a href={siteOrigins().site} className={`px-2 py-2 text-body-2-medium text-text-secondary press hover:text-text-primary ${focus}`}>

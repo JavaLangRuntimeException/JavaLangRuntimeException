@@ -18,7 +18,7 @@ export function blogShell(template: string): { head: string; body: string; index
   if (!own.test(template)) throw new Error("index.html の <title> から構造化データまでが見つかりません（plugins/blog-shell.ts）");
   const head = part(/<head>([\s\S]*)<\/head>/).replace(own, "").trim();
   const body = part(/<body>([\s\S]*)<\/body>/).replace(/<noscript>[\s\S]*?<\/noscript>/, "").trim();
-  const index = `<!doctype html>\n<html lang="ja" class="dark" style="color-scheme: dark">\n  <head>\n    ${head}\n    <title>taramanji blog</title>\n    <meta name="robots" content="noindex" />\n  </head>\n  <body>\n    ${body}\n  </body>\n</html>\n`;
+  const index = `<!doctype html>\n<html lang="ja" class="dark" style="color-scheme: dark">\n  <head>\n    ${head}\n    <title>taramanji Times</title>\n    <meta name="robots" content="noindex" />\n  </head>\n  <body>\n    ${body}\n  </body>\n</html>\n`;
   return { head, body, index };
 }
 

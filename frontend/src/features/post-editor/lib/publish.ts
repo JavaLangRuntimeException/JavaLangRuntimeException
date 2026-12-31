@@ -5,9 +5,9 @@ import type { PostBody, PostMeta } from "@/entities/post";
 // フォントや JS・CSS は版ごとに変わるので、nginx の SSI で今の版のもの（/_blogs/head.html・body.html）を差し込む
 
 const ORIGIN = "https://blogs.taramanji.com";
-const SITE_NAME = "taramanji blog";
-const SITE_DESCRIPTION = "棚橋 柊太（taramanji）の技術ブログ";
-/** 一覧の画像（frontend/public/ogp-blog.png）。記事と同じ描き方で作ったもの */
+const SITE_NAME = "taramanji Times";
+const SITE_DESCRIPTION = "棚橋 柊太（taramanji）が、技術と好きなことを書くブログ";
+/** 一覧の画像（frontend/public/ogp-blog.png）。題字とイラスト（times-reader.svg）を並べたもの */
 const DEFAULT_IMAGE = "https://taramanji.com/ogp-blog.png";
 
 /** 一覧の 1 件。revision は公開したときの下書きのハッシュ（公開のあとに書き換えたかを見分ける） */
