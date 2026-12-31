@@ -1,4 +1,4 @@
-import { siteOrigins } from "@/shared/config/site";
+import { isBlogHost, siteOrigins } from "@/shared/config/site";
 import type { ArticleOgp } from "./types";
 
 type BlogPost = { slug: string; title: string; description: string; tags: string[]; date: string; image?: string };
@@ -7,7 +7,7 @@ type BlogPost = { slug: string; title: string; description: string; tags: string
 export const fromPost = (post: BlogPost): ArticleOgp => ({
   title: post.title,
   description: post.description,
-  url: `${siteOrigins().blogs}/${post.slug}`,
+  url: `${isBlogHost() ? "" : siteOrigins().blogs}/${post.slug}`,
   images: post.image ? [post.image] : [],
   tags: post.tags,
   date: post.date,
