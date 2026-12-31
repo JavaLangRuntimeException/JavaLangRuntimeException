@@ -53,9 +53,16 @@ function NavLabel({ label, isActive }: { label: string; isActive: boolean }) {
   );
 }
 
+const Logo = () => (
+  <>
+    <img src="/logo-mark.svg" alt="" width={45} height={28} className="h-7 w-auto" />
+    taramanji
+  </>
+);
+
 /**
  * サイト本体と技術ブログ（blogs.taramanji.com）で同じヘッダー。行き来してもボタンの位置が動かないよう、並びと幅を変えない。
- * 技術ブログで変わるのは、ロゴがブログのトップへ戻ることと、ナビがサイト本体への URL になることと、相談枠の案内を出さないこと（予約の API はサイト本体だけ）
+ * ロゴはどちらでもサイト本体のトップへ行く。技術ブログで変わるのは、ロゴとナビがサイト本体への URL になることと、相談枠の案内を出さないこと（予約の API はサイト本体だけ）
  */
 export function SiteHeader() {
   const locked = useAtomValue(navLockedAtom);
@@ -69,10 +76,15 @@ export function SiteHeader() {
   return (
     <header className={BAR}>
       <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-4">
-        <Link to="/" className={LOGO}>
-          <img src="/logo-mark.svg" alt="" width={45} height={28} className="h-7 w-auto" />
-          taramanji
-        </Link>
+        {isBlog ? (
+          <a href={site} className={LOGO}>
+            <Logo />
+          </a>
+        ) : (
+          <Link to="/" className={LOGO}>
+            <Logo />
+          </Link>
+        )}
         <div className="hidden min-w-0 flex-1 overflow-hidden sm:block">{!isBlog && <HeaderMarquee />}</div>
         <nav aria-label={t({ ja: "メイン", en: "Main" })} className="flex min-w-0 items-center gap-0.5 whitespace-nowrap sm:gap-1">
           {NAV.map((item) => {
