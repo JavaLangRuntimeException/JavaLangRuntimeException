@@ -42,6 +42,8 @@ if [ "$ENV" = "prod" ]; then
     seal datadog argo-rollouts --from-literal=address=https://api.us5.datadoghq.com \
       --from-file=api-key="$SRC/datadog-api-key" --from-file=app-key="$SRC/datadog-app-key"
   fi
+  # 技術ブログのバケットのトークン（taramanji cloud の鍵から作る。平文は置かない）
+  scripts/seal-blog.sh
 fi
 
 {

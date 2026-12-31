@@ -1,0 +1,16 @@
+# 技術ブログ（blogs.taramanji.com/admin）: taramanji の content から、ストレージの読み書きのポートへ。本番だけ。
+# 使えるのは、渡したトークンのバケット（blog・blog-drafts）だけ（deploy/k8s/scripts/seal-blog.sh）
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: to-cloud-storage-from-blog
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: cloud-storage }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: taramanji } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: content } }
+      ports:
+        - { port: 8080 }

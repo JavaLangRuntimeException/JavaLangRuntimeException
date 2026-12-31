@@ -6,6 +6,7 @@ resources:
   - ../../../base
   - rollouts.yaml
   - argoview.yaml
+  - blog.yaml
 
 # set-version.sh が書き換える（タグ v* の push で CI の deploy-prod ジョブ）。初回のリリースまでイメージはない
 images:

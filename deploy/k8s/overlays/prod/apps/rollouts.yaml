@@ -32,6 +32,7 @@ spec:
             httpRoutes:
             - name: identity-site
             - name: identity-gws
+            - name: identity-blogs
       maxSurge: 1
       maxUnavailable: 0
       analysis:
@@ -259,6 +260,7 @@ spec:
             namespace: taramanji
             httpRoutes:
             - name: content
+            - name: content-blogs
       maxSurge: 1
       maxUnavailable: 0
       analysis:

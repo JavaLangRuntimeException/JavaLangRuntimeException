@@ -4,10 +4,12 @@ kind: Kustomization
 resources:
   - identity-site.yaml
   - identity-gws.yaml
+  - identity-blogs.yaml
   - inquiry.yaml
   - reservation.yaml
   - worklocation.yaml
   - content.yaml
+  - content-blogs.yaml
   - analytics.yaml
   - analytics-blogs.yaml
   - calendarsync.yaml

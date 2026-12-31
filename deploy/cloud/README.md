@@ -81,13 +81,16 @@ VM のメモリを増やしたら `overlays/prod/workloads` の枠を広げる�
 
 ### 技術ブログ（blogs.taramanji.com）
 
-記事は、本番のコンソールの「Blog」（`/blog`）で書いて公開する。リリースは要らない。cloud-api に専用の API はなく、画面がバケットのファイルを読み書きする。
+記事は https://blogs.taramanji.com/admin で書いて公開する（taramanji.com 側の機能。リリースは要らない）。taramanji cloud が受け持つのはバケットだけで、ブログ用の画面や API は置かない。
 
 | バケット | 中身 |
 |---|---|
-| `blog-drafts`（非公開。最初に開いたときに画面から作る） | 下書き `<スラッグ>.md`。これが正。1.5 秒ごとに自動で保存する |
+| `blog-drafts`（非公開。Storage の画面で作る） | 下書き `<スラッグ>.md`。これが正。1.5 秒ごとに自動で保存する |
 | `blog`（公開） | 画像 `<スラッグ>/<名前>-<ハッシュ>.png` と、公開した記事 `posts/`（記事ごとの HTML・JSON、一覧、サイトマップ、RSS） |
 
+- 経路: ブラウザ → taramanji の content（`/api/blog/objects/`。管理者のセッションを確かめる）→ `cloud-storage:8080`。
+  content が持つのはこの 2 つのバケットのトークンだけ（`deploy/k8s/scripts/seal-blog.sh` が作る）。NetworkPolicy `to-cloud-storage-from-blog` が、本番の content からだけ通す。stg・dev の管理画面からは書けない
+- `blog-drafts` は公開にしない（下書きが誰でも読めるようになる）
 - 公開すると、画面が Markdown を HTML にして `posts/` に書き出す。taramanji.com の web の nginx がそれを取って返す（写しを 15 秒持つので、反映まで 15 秒ほど。バケットにつながらない間は前の写しを返す）
 - 画像はドロップした時点で公開バケットに入る（下書きのうちでも、URL を知っていれば見える）
 - 変更の履歴は残らない。消した記事は戻せない
@@ -188,7 +191,7 @@ S3 と CloudFront にあたるもの。
 
 - **ストレージ**（`cloud-storage`。cloud のイメージを `CLOUD_MODE=storage` で動かす StatefulSet）: バケットは PVC の上のディレクトリ。
   ラベル付きの ConfigMap を 15 秒ごとに見て、バケットを作る。ConfigMap が消えても、中身のあるバケットは消さない
-  - 8080（読み書き）: Bearer のトークンが要る。トークンはマスターキー（`cloud-storage-key`）から導く。届くのは cloud-api だけ
+  - 8080（読み書き）: Bearer のトークンが要る。トークンはマスターキー（`cloud-storage-key`）から導く。届くのは cloud-api と、バケットをつないだ関数、技術ブログの content だけ
   - 8081（読むだけ）: トークンなし。届くのは CDN（cloud-gw）だけ
 - **ファイルの出し入れ**: コンソールのストレージの画面から。`PUT / GET /_objects/<バケット>/<キー>` を cloud-api がストレージに渡す（Access の JWT を確かめる）。
   ダウンロードは必ずファイルとして保存させる（置いた HTML がコンソールのオリジンで動かないように）。1 つ 1 GiB まで
