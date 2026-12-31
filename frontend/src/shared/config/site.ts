@@ -24,10 +24,13 @@ export const isCalendarHost = () => CALENDAR_HOSTS.includes(window.location.host
 const BLOG_HOSTS = [PROD.blogs, ...ENVS.map((e) => e.blogs), "blogs.localhost"];
 export const isBlogHost = () => BLOG_HOSTS.includes(window.location.hostname);
 
-/** いまの環境のサイトと管理画面の URL */
+/** 技術ブログの名前（ヘッダー・記事の一覧に出す） */
+export const BLOG_NAME = "taramanji blog";
+
+/** いまの環境のサイト・管理画面・技術ブログの URL */
 export function siteOrigins() {
   const e = current();
-  return { site: `https://${e.site}`, calendar: `https://${e.calendar}` };
+  return { site: `https://${e.site}`, calendar: `https://${e.calendar}`, blogs: `https://${e.blogs}` };
 }
 
 /** Datadog の env タグ（RUM） */

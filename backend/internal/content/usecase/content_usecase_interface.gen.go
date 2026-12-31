@@ -104,10 +104,11 @@ type OrcidWork struct {
 }
 
 type QiitaItem struct {
-	URL   string      `json:"url"`
-	Title string      `json:"title"`
-	Body  string      `json:"body"`
-	Tags  []*QiitaTag `json:"tags"`
+	URL       string      `json:"url"`
+	Title     string      `json:"title"`
+	Body      string      `json:"body"`
+	Tags      []*QiitaTag `json:"tags"`
+	CreatedAt string      `json:"created_at"`
 }
 
 type QiitaTag struct {

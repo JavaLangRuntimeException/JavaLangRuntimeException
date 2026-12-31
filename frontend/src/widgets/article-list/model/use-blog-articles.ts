@@ -1,7 +1,8 @@
 import { useEffect, useMemo } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useAtom } from "jotai";
-import { BLOG_PER_PAGE, fetchBlogPage, fetchCheatSheetArticles } from "@/entities/article";
+import { BLOG_PER_PAGE, fetchBlogPage, fetchCheatSheetArticles, fromPost } from "@/entities/article";
+import { fetchPosts } from "@/entities/post";
 import { CHEAT_SHEET_SERIES } from "@/features/blog-series";
 import { selectArticles, type LoadedPages } from "./select";
 import { currentPageAtom, prefetchUpToAtom, searchTextAtom, selectedSeriesAtom } from "./state";
@@ -38,6 +39,10 @@ export function useBlogArticles() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pageQueries.map((q) => q.dataUpdatedAt).join(","), pageNumbers]);
 
+  // ブログの記事（取れなければ Qiita だけを出す）
+  const { data: blogPosts } = useQuery({ queryKey: ["posts"], queryFn: fetchPosts });
+  const posts = useMemo(() => (blogPosts ?? []).map(fromPost), [blogPosts]);
+
   // 6 件取れたページの次を、1 秒おいて裏で取りに行く（記事がなくなるまで）
   const lastLoaded = pages.get(prefetchUpTo);
   useEffect(() => {
@@ -55,10 +60,10 @@ export function useBlogArticles() {
     staleTime: DAY,
   });
 
-  const view = selectArticles({ pages, cheatSheet: cheat.data ?? [], series, search, currentPage, perPage });
+  const view = selectArticles({ pages, posts, cheatSheet: cheat.data ?? [], series, search, currentPage, perPage });
 
   const currentIndex = currentPage - 1;
-  const pageLoading = !series && !search.trim() && (pageQueries[currentIndex]?.isPending ?? true);
+  const pageLoading = !series && !search.trim() && pageQueries.slice(0, currentPage).some((q) => q.isPending);
   const backgroundFetching = pageQueries.some((q, i) => i !== currentIndex && q.isFetching);
 
   // 絞り込みを変えたら 1 ページ目へ

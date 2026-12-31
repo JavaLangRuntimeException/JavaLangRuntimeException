@@ -81,8 +81,8 @@ export const linkCards: LinkCard[] = [
   {
     href: "/blogs",
     imgSrc: "/qiita.png",
-    title: "Published Articles(Qiita)",
-    description: "@JavaLangRuntimeException",
+    title: "Published Articles",
+    description: { ja: "ブログと Qiita の記事", en: "My blog and Qiita articles" },
   },
   // Speaker Deck
   {

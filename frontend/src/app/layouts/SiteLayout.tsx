@@ -5,7 +5,6 @@ import { useAtomValue } from "jotai";
 import { AccessLogoutButton } from "@/features/access-logout";
 import { LocaleToggle } from "@/features/locale-switch";
 import { isAccessProtectedEnv, isBlogHost } from "@/shared/config/site";
-import { BlogHeader } from "@/widgets/blog-header";
 import { IntroSplash } from "@/widgets/intro";
 import { SiteHeader } from "@/widgets/site-header";
 import { localeAtom } from "@/shared/lib/i18n";
@@ -66,7 +65,7 @@ export function SiteLayout() {
       {enteredAtHome && <IntroSplash />}
       {!isAdmin && !reduced && <ScrollProgress />}
       {TERMINAL_PAGES.includes(pathname) && <TerminalBackground />}
-      {!isAdmin && !NO_HEADER.includes(pathname) && (isBlog ? <BlogHeader /> : <SiteHeader />)}
+      {!isAdmin && !NO_HEADER.includes(pathname) && <SiteHeader />}
       {FLOATING_LOCALE.includes(pathname) && (
         <div className="fixed end-3 top-3 z-50 flex items-center gap-2 rounded-lg bg-background-full/80 backdrop-blur-md">
           <LocaleToggle />

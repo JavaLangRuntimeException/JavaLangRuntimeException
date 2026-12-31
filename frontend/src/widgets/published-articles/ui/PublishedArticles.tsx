@@ -23,7 +23,7 @@ function Group({ title, articles }: { title: string; articles: ArticleOgp[] }) {
   );
 }
 
-/** Qiita の記事（ピックアップ・最新） */
+/** ブログと Qiita の記事（最新・ピックアップ） */
 export function PublishedArticles() {
   const t = useT();
   const { data, isPending } = usePublishedArticles();
@@ -44,9 +44,9 @@ export function PublishedArticles() {
       {!isPending && empty && <p className="text-body-2-regular text-text-tertiary">{t({ ja: "記事がまだありません", en: "No articles yet." })}</p>}
       {!isPending && data && !empty && (
         <div className="flex flex-col gap-8">
+          <Group title="Latest Articles" articles={data.latestArticles} />
           <Group title="Pickup Articles" articles={data.pickupArticles} />
           <Group title="PickUp Articles" articles={data.latestArticlesFromScrape} />
-          <Group title="Latest Articles" articles={data.latestArticles} />
         </div>
       )}
       {!isPending && (
