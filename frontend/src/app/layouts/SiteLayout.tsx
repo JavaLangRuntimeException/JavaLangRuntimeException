@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useAtomValue } from "jotai";
 import { AccessLogoutButton } from "@/features/access-logout";
 import { LocaleToggle } from "@/features/locale-switch";
-import { isAccessProtectedEnv } from "@/shared/config/site";
+import { isAccessProtectedEnv, isBlogHost } from "@/shared/config/site";
 import { IntroSplash } from "@/widgets/intro";
 import { SiteHeader } from "@/widgets/site-header";
 import { localeAtom } from "@/shared/lib/i18n";
@@ -17,7 +17,7 @@ const NO_HEADER = ["/questionnaire"];
 // ヘッダーも管理画面の上部バーもないページ。言語の切り替えを右上に浮かせて置く
 const FLOATING_LOCALE = ["/questionnaire", "/admin/login"];
 // 背景に CLI のコマンドが流れるページ（旧 HeroBackground を使っていたページ）
-const TERMINAL_PAGES = ["/", "/link", "/blogs", "/portfolio", "/contact", "/location", "/reserve"];
+const TERMINAL_PAGES = ["/", "/link", "/portfolio", "/contact", "/location", "/reserve"];
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 
@@ -25,9 +25,10 @@ export function SiteLayout() {
   const { pathname, hash } = useLocation();
   const outlet = useOutlet();
   const reduced = useReducedMotion();
+  const isBlog = isBlogHost();
   const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
   // 入り口の演出はトップから入ったときだけ（途中でトップへ移っても出さない）
-  const [enteredAtHome] = useState(() => pathname === "/");
+  const [enteredAtHome] = useState(() => pathname === "/" && !isBlog);
 
   const locale = useAtomValue(localeAtom);
 

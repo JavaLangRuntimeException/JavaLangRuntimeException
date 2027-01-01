@@ -15,9 +15,19 @@ export const socialLinks: SocialLink[] = [
     label: "X",
   },
   {
-    href: "https://www.instagram.com/manjiin773tara/",
+    href: "https://www.instagram.com/tarasanstin3233/",
     imgSrc: "/instagram_home.png",
     label: "Instagram",
+  },
+  {
+    href: "https://vrchat.com/home/user/usr_856b3044-ab9e-4ca2-afea-6819749edc2d",
+    imgSrc: "/vrchat_home.svg",
+    label: "VRChat",
+  },
+  {
+    href: "https://acafe.msc.sony.jp/20699558/",
+    imgSrc: "/acafe_home.svg",
+    label: "αcafe",
   },
   {
     href: "https://github.com/javalangruntimeexception",
@@ -40,6 +50,27 @@ export const socialLinks: SocialLink[] = [
     label: "ORCID",
   },
 ];
+
+// 検索・AI が「誰で、何をしている人か」を引用するための表記。
+// 英語はトップに出している肩書き、日本語はその同じ肩書き。
+// 日本語名の漢字は「柊太」（柊は U+67CA）。llms.txt と index.html も同じ字にする。
+export const personName = {
+  en: "Shuta Tanahashi",
+  ja: "棚橋 柊太",
+  handle: "taramanji",
+} as const;
+
+export const personRoles: { en: string; ja: string }[] = [
+  { en: "Software Engineer", ja: "ソフトウェアエンジニア・開発者" },
+  { en: "XR(HCI) Researcher", ja: "XR(HCI)研究者" },
+  { en: "Photographer", ja: "フォトグラファー" },
+  { en: "Community / Event Manager", ja: "コミュニティ / イベントマネージャー" },
+];
+
+export const personTitle = "taramanji";
+
+export const personDescription =
+  "Shuta Tanahashi (taramanji, 棚橋 柊太) is a software engineer and developer, photographer, XR researcher, and community manager. Papers: VRST '26 “Embodying a Quadrupedal Avatar Through Posture- and Hand-Gesture-Congruent Locomotion”; AHs 2026 “Experiencing Walking‑in‑Place Locomotion in Virtual Reality with Quadrupedal Animal Avatars”.";
 
 export type TaglineLine = {
   text: string;

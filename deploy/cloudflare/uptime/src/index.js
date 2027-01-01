@@ -78,9 +78,12 @@ async function datadog(req, env, to) {
   const body = await req.json().catch(() => ({}));
   const title = String(body.title || "Datadog のアラート").slice(0, 200);
   const text = [body.message, body.link && `[Datadog で開く](${body.link})`].filter(Boolean).join("\n\n");
-  await notify(env, `【taramanji】${title}`, text || title);
+  if (to && !CHANNELS.includes(to)) return new Response("unknown channel", { status: 400 });
+  await notify(env, `【taramanji】${title}`, text || title, undefined, to);
   return new Response("ok");
 }
+
+const CHANNELS = ["mail", "discord"];
 
 // Datadog の $EVENT_MSG は %%% で囲んだ Markdown で、末尾に「- - -」と [[Monitor Status](url)] · [[Edit Monitor](url)] … が付く。
 // メール（text/plain）と Discord ではそのままだと崩れる（「- - -」は Discord では箇条書きになる）ので、送り先ごとに直す
@@ -105,10 +108,13 @@ export function discordText(md) {
     .replace(/\[([^\]]+)\]\((?!<)([^)]+)\)/g, "[$1](<$2>)"));
 }
 
-// メールと Discord に送る。どちらかに届けば成功とする（失敗した側のために送り直すと、届いた側に同じ通知が重なる）
-export async function notify(env, subject, text, senders = { mail: sendMail, discord: sendDiscord }) {
-  const channels = [["mail", senders.mail, plainText]];
+// メールと Discord に送る。どちらかに届けば成功とする（失敗した側のために送り直すと、届いた側に同じ通知が重なる）。
+// only（"mail" / "discord"）があれば、その送り先だけに送る
+export async function notify(env, subject, text, senders = { mail: sendMail, discord: sendDiscord }, only = null) {
+  let channels = [["mail", senders.mail, plainText]];
   if (env.DISCORD_WEBHOOK_ALERT_URL) channels.push(["discord", senders.discord, discordText]);
+  if (only) channels = channels.filter(([name]) => name === only);
+  if (channels.length === 0) throw new Error(`${only} の送り先が設定されていない`);
   const results = await Promise.allSettled(channels.map(([, send, format]) => send(env, subject, format(text))));
   const failed = results.flatMap((r, i) => (r.status === "rejected" ? [`${channels[i][0]}: ${r.reason?.message || r.reason}`] : []));
   if (failed.length === channels.length) throw new Error(failed.join(" / "));

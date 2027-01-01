@@ -8,8 +8,11 @@ resources:
   - reservation.yaml
   - worklocation.yaml
   - content.yaml
+  - content-blogs.yaml
   - analytics.yaml
+  - analytics-blogs.yaml
   - calendarsync.yaml
   - web-site.yaml
   - web-gws.yaml
+  - web-blogs.yaml
   - redirects.yaml

@@ -49,10 +49,11 @@ func (q *qiitaClient) ListItems(ctx context.Context, page, perPage int, timeout 
 		return nil, fmt.Errorf("qiita api: HTTP %d", res.StatusCode)
 	}
 	var raw []struct {
-		URL   string `json:"url"`
-		Title string `json:"title"`
-		Body  string `json:"body"`
-		Tags  []struct {
+		URL       string `json:"url"`
+		Title     string `json:"title"`
+		Body      string `json:"body"`
+		CreatedAt string `json:"created_at"`
+		Tags      []struct {
 			Name     string   `json:"name"`
 			Versions []string `json:"versions"`
 		} `json:"tags"`
@@ -62,7 +63,7 @@ func (q *qiitaClient) ListItems(ctx context.Context, page, perPage int, timeout 
 	}
 	items := make([]gateway.QiitaItem, 0, len(raw))
 	for _, r := range raw {
-		it := gateway.QiitaItem{URL: r.URL, Title: r.Title, Body: r.Body}
+		it := gateway.QiitaItem{URL: r.URL, Title: r.Title, Body: r.Body, CreatedAt: r.CreatedAt}
 		for _, t := range r.Tags {
 			it.Tags = append(it.Tags, gateway.QiitaTag{Name: t.Name, Versions: t.Versions})
 		}
@@ -72,8 +73,13 @@ func (q *qiitaClient) ListItems(ctx context.Context, page, perPage int, timeout 
 }
 
 func fetchDocument(ctx context.Context, client *http.Client, url string) (*goquery.Document, error) {
+	return fetchDocumentAs(ctx, client, url, httpx.ChromeUA)
+}
+
+// fetchDocumentAs は User-Agent を指定して HTML を取得する
+func fetchDocumentAs(ctx context.Context, client *http.Client, url, userAgent string) (*goquery.Document, error) {
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	req.Header.Set("User-Agent", httpx.ChromeUA)
+	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Accept", acceptHTML)
 	req.Header.Set("Accept-Language", acceptLanguage)
 	res, err := client.Do(req)

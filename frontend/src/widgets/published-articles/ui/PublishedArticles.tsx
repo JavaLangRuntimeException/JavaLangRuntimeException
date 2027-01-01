@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { siteOrigins } from "@/shared/config/site";
 import type { ArticleOgp } from "@/entities/article";
 import { ArticleListCard } from "@/entities/article";
 import { useT } from "@/shared/lib/i18n";
@@ -23,7 +23,7 @@ function Group({ title, articles }: { title: string; articles: ArticleOgp[] }) {
   );
 }
 
-/** Qiita の記事（ピックアップ・最新） */
+/** ブログと Qiita の記事（最新・ピックアップ） */
 export function PublishedArticles() {
   const t = useT();
   const { data, isPending } = usePublishedArticles();
@@ -44,19 +44,19 @@ export function PublishedArticles() {
       {!isPending && empty && <p className="text-body-2-regular text-text-tertiary">{t({ ja: "記事がまだありません", en: "No articles yet." })}</p>}
       {!isPending && data && !empty && (
         <div className="flex flex-col gap-8">
+          <Group title="Latest Articles" articles={data.latestArticles} />
           <Group title="Pickup Articles" articles={data.pickupArticles} />
           <Group title="PickUp Articles" articles={data.latestArticlesFromScrape} />
-          <Group title="Latest Articles" articles={data.latestArticles} />
         </div>
       )}
       {!isPending && (
         <div className="flex justify-center pt-2">
-          <Link
-            to="/blogs"
+          <a
+            href={siteOrigins().blogs}
             className="inline-flex items-center gap-1 rounded-xl border border-border-button-default bg-background-primary-default px-4 py-2.5 text-body-medium text-text-primary shadow-xs outline-none press hover:border-border-button-hover hover:bg-background-primary-hover focus-visible:ring-2 focus-visible:ring-border-focus-ring"
           >
             {t({ ja: "すべての記事を見る", en: "View all articles" })}
-            </Link>
+            </a>
         </div>
       )}
     </Section>

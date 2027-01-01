@@ -15,9 +15,41 @@ export type Certification = {
   achieved?: L10n;
   /** カードの背景に薄く敷くバッジの画像（public 配下） */
   badge?: string;
+  /** Credly のバッジのページ */
+  credly?: string;
+  /** 認定証の画像（PDF から書き出したもの。public 配下） */
+  certificate?: string;
 };
 
 export const certifications: Certification[] = [
+  {
+    name: { ja: "AWS 認定デベロッパー – アソシエイト(DVA-C03)", en: "AWS Certified Developer – Associate (DVA-C03)" },
+    issuer: { ja: "Amazon Web Services", en: "Amazon Web Services" },
+    description: {
+      ja: "アプリケーションの開発・最適化・パッケージ化・デプロイ、CI/CD ワークフローの使用、アプリケーションの問題の特定と解決ができることを認定する資格。",
+      en: "Validates the ability to develop, optimize, package, and deploy applications, use CI/CD workflows, and identify and resolve application issues.",
+    },
+    href: "https://aws.amazon.com/certification/certified-developer-associate/",
+    achieved: { ja: "2026年12月18日 取得", en: "Earned Dec 18, 2026" },
+    credly: "https://www.credly.com/badges/0805c402-7fc9-4d0a-878d-45c204b7d134/public_url",
+    certificate: "/certificates/aws_dva.webp",
+    color: "bg-indigo-700",
+    badge: "/badge_aws_dva.png",
+  },
+  {
+    name: { ja: "Google Cloud 認定 Associate Google Workspace Administrator", en: "Google Cloud Certified Associate Google Workspace Administrator" },
+    issuer: { ja: "Google Cloud", en: "Google Cloud" },
+    description: {
+      ja: "Google Workspace のユーザー・グループ・セキュリティ・データ・アプリの設定を、組織の要件に合わせて管理・運用できることを認定する資格。",
+      en: "Validates the ability to manage and operate Google Workspace users, groups, security, data, and app settings to meet an organization's requirements.",
+    },
+    href: "https://cloud.google.com/learn/certification/associate-google-workspace-administrator",
+    credly: "https://www.credly.com/badges/fed269c8-0814-4dfd-9d1e-f556bf789c7f/public_url",
+    certificate: "/certificates/gcp_workspace_admin.webp",
+    achieved: { ja: "2026年11月26日 取得", en: "Earned Nov 26, 2026" },
+    color: "bg-blue-700",
+    badge: "/badge_gcp_workspace_admin.png",
+  },
   {
     name: { ja: "AWS 認定ソリューションアーキテクト – アソシエイト(SAA-C03)", en: "AWS Certified Solutions Architect – Associate (SAA-C03)" },
     issuer: { ja: "Amazon Web Services", en: "Amazon Web Services" },
@@ -26,6 +58,8 @@ export const certifications: Certification[] = [
       en: "Validates the ability to design available, high-performing, cost-efficient, and secure systems on AWS.",
     },
     href: "https://aws.amazon.com/certification/certified-solutions-architect-associate/",
+    credly: "https://www.credly.com/badges/181146d0-ac68-44dd-bfa4-00b13510629e/public_url",
+    certificate: "/certificates/aws_saa.webp",
     achieved: { ja: "2026年11月6日 取得", en: "Earned Nov 6, 2026" },
     color: "bg-amber-700",
     badge: "/badge_aws_saa.png",

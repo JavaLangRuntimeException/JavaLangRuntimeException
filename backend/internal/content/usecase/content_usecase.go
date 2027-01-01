@@ -47,7 +47,7 @@ func (u *ContentUsecaseImpl) ListQiitaItems(ctx context.Context, in ListQiitaIte
 			out.Urls = append(out.Urls, it.URL)
 			continue
 		}
-		qi := &QiitaItem{URL: it.URL, Title: it.Title, Body: it.Body, Tags: []*QiitaTag{}}
+		qi := &QiitaItem{URL: it.URL, Title: it.Title, Body: it.Body, Tags: []*QiitaTag{}, CreatedAt: it.CreatedAt}
 		for _, t := range it.Tags {
 			qi.Tags = append(qi.Tags, &QiitaTag{Name: t.Name, Versions: t.Versions})
 		}
@@ -94,7 +94,11 @@ func (u *ContentUsecaseImpl) ScrapeQiitaArticleLinks(ctx context.Context, in Scr
 
 func (u *ContentUsecaseImpl) ListConnpassEvents(ctx context.Context, in ListConnpassEventsInput) (*ListConnpassEventsOutput, error) {
 	start := time.Now()
-	events, err := u.service.UpcomingOwnedEvents(ctx, in.Nickname)
+	list := u.service.UpcomingOwnedEvents
+	if in.Past {
+		list = u.service.PastOwnedEvents
+	}
+	events, err := list(ctx, in.Nickname)
 	u.track("connpass", start, err)
 	out := &ListConnpassEventsOutput{Events: []*ConnpassEvent{}}
 	for _, e := range events {

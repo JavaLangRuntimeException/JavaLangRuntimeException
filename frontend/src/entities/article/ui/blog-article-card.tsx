@@ -1,5 +1,7 @@
 import { useT } from "@/shared/lib/i18n";
 import { cx } from "@/utils/cx";
+import type { ArticleOgp } from "../model/types";
+import { ArticleMeta, linkTarget } from "./ArticleMeta";
 
 export interface BlogArticleCardProps {
   title: string;
@@ -7,16 +9,17 @@ export interface BlogArticleCardProps {
   url: string;
   image?: string;
   tags?: string[];
+  date?: string;
+  source?: ArticleOgp["source"];
 }
 
-/** 記事のカード（Qiita へのリンク）。画像・タイトル・説明・タグ（最大 8 個）・「記事を読む →」 */
-export function BlogArticleCard({ title, description, url, image, tags = [] }: BlogArticleCardProps) {
+/** 記事のカード。画像・置き場所と日付・タイトル・説明・タグ（最大 8 個）・「記事を読む →」 */
+export function BlogArticleCard({ title, description, url, image, tags = [], date, source }: BlogArticleCardProps) {
   const t = useT();
   return (
     <a
       href={url}
-      target="_blank"
-      rel="noopener noreferrer"
+      {...linkTarget(source)}
       className={cx(
         "group flex flex-col overflow-hidden rounded-xl border border-border-button-default bg-background-primary-default",
         "lift hover:bg-background-primary-hover",
@@ -29,6 +32,7 @@ export function BlogArticleCard({ title, description, url, image, tags = [] }: B
         </div>
       )}
       <div className="flex flex-1 flex-col gap-3 p-5">
+        <ArticleMeta source={source} date={date} />
         <h2 className="line-clamp-2 text-headline-semibold text-text-primary group-hover:text-accent-300">{title}</h2>
         {description && <p className="line-clamp-4 text-body-2-regular text-text-secondary">{description}</p>}
         {tags.length > 0 && (

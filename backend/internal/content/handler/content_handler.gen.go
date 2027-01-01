@@ -95,6 +95,7 @@ func (h *ContentHandler) ScrapeQiitaArticleLinks(ctx context.Context, req *conne
 func (h *ContentHandler) ListConnpassEvents(ctx context.Context, req *connect.Request[contentv1.ListConnpassEventsRequest]) (*connect.Response[contentv1.ListConnpassEventsResponse], error) {
 	out, err := h.usecase.ListConnpassEvents(ctx, usecase.ListConnpassEventsInput{
 		Nickname: req.Msg.GetNickname(),
+		Past:     req.Msg.GetPast(),
 	})
 	if err != nil {
 		return nil, errs.ToConnect(ctx, err)
@@ -186,6 +187,7 @@ func contentPbToQiitaItem(p *contentv1.QiitaItem) *usecase.QiitaItem {
 			}
 			return out
 		}(p.GetTags()),
+		CreatedAt: p.GetCreatedAt(),
 	}
 }
 
@@ -207,6 +209,7 @@ func contentQiitaItemToPb(u *usecase.QiitaItem) *contentv1.QiitaItem {
 			}
 			return out
 		}(u.Tags),
+		CreatedAt: u.CreatedAt,
 	}
 }
 

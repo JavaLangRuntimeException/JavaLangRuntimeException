@@ -1,6 +1,6 @@
 import { createBrowserRouter, Navigate } from "react-router";
 import { SiteLayout } from "@/app/layouts/SiteLayout";
-import { isCalendarHost } from "@/shared/config/site";
+import { isBlogHost, isCalendarHost } from "@/shared/config/site";
 import { NotFoundPage } from "@/pages/not-found";
 import { loadChunk } from "@/shared/lib/stale-chunk";
 
@@ -14,18 +14,25 @@ const calendarHostRoutes = [
   { path: "/admin/*", element: <Navigate to="/admin" replace /> },
 ];
 
+// blogs.taramanji.com は技術ブログ専用（記事は taramanji cloud のコンソールで書き、公開バケットから読む）
+const blogRoutes = [
+  { path: "/", lazy: page(() => import("@/pages/blog-home")) },
+  { path: "/:slug", lazy: page(() => import("@/pages/blog-post")) },
+];
+
 const siteRoutes = [
   { path: "/", lazy: page(() => import("@/pages/home")) },
   { path: "/link", lazy: page(() => import("@/pages/link")) },
-  { path: "/blogs", lazy: page(() => import("@/pages/blogs")) },
   { path: "/portfolio", lazy: page(() => import("@/pages/portfolio")) },
   { path: "/research/quadrupedal-avatar", lazy: page(() => import("@/pages/research-quadrupedal-avatar")) },
+  { path: "/research/walking-in-place", lazy: page(() => import("@/pages/research-walking-in-place")) },
   { path: "/contact", lazy: page(() => import("@/pages/contact")) },
   { path: "/reserve", lazy: page(() => import("@/pages/reserve")) },
   { path: "/location", lazy: page(() => import("@/pages/location")) },
   { path: "/questionnaire", lazy: page(() => import("@/pages/questionnaire")) },
   { path: "/privacy", lazy: page(() => import("@/pages/privacy")) },
   { path: "/calendar-sync", lazy: page(() => import("@/pages/calendar-sync")) },
+  { path: "/architecture", lazy: page(() => import("@/pages/architecture")) },
   { path: "/admin", lazy: page(() => import("@/pages/admin")) },
   { path: "/admin/login", lazy: page(() => import("@/pages/admin-login")) },
 ];
@@ -33,6 +40,6 @@ const siteRoutes = [
 export const router = createBrowserRouter([
   {
     element: <SiteLayout />,
-    children: [...(isCalendarHost() ? calendarHostRoutes : siteRoutes), { path: "*", element: <NotFoundPage /> }],
+    children: [...(isCalendarHost() ? calendarHostRoutes : isBlogHost() ? blogRoutes : siteRoutes), { path: "*", element: <NotFoundPage /> }],
   },
 ]);

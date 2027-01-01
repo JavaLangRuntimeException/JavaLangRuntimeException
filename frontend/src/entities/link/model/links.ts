@@ -1,3 +1,4 @@
+import { siteOrigins } from "@/shared/config/site";
 import type { L10n } from "@/shared/lib/i18n";
 
 /** 言語で変わらない文字（ハンドル名など）は文字列のまま */
@@ -24,10 +25,10 @@ export const linkCards: LinkCard[] = [
   },
   // Instagram
   {
-    href: "https://www.instagram.com/manjiin773tara/",
+    href: "https://www.instagram.com/tarasanstin3233/",
     imgSrc: "/instagram.jpeg",
     title: "Instagram",
-    description: "@manjiin773tara",
+    description: "@tarasanstin3233",
   },
   // MIXI2
   {
@@ -38,6 +39,20 @@ export const linkCards: LinkCard[] = [
       ja: "@JavaLangRuntime — 日々のつぶやきやコミュニティでの交流",
       en: "@JavaLangRuntime — everyday posts and community chat",
     },
+  },
+  // VRChat
+  {
+    href: "https://vrchat.com/home/user/usr_856b3044-ab9e-4ca2-afea-6819749edc2d",
+    imgSrc: "/vrchat.svg",
+    title: "VRChat",
+    description: "Profile",
+  },
+  // αcafe
+  {
+    href: "https://acafe.msc.sony.jp/20699558/",
+    imgSrc: "/acafe.svg",
+    title: "αcafe",
+    description: "Profile",
   },
   // GitHub
   {
@@ -65,10 +80,10 @@ export const linkCards: LinkCard[] = [
   },
   // Qiita
   {
-    href: "/blogs",
+    href: siteOrigins().blogs,
     imgSrc: "/qiita.png",
-    title: "Published Articles(Qiita)",
-    description: "@JavaLangRuntimeException",
+    title: "Published Articles",
+    description: { ja: "ブログと Qiita の記事", en: "My blog and Qiita articles" },
   },
   // Speaker Deck
   {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAtomValue } from "jotai";
 import { motion, useReducedMotion, useScroll, useTransform } from "motion/react";
-import { socialLinks, tagline } from "@/entities/profile";
+import { personName, personRoles, socialLinks, tagline } from "@/entities/profile";
 import { useT } from "@/shared/lib/i18n";
 import { introPlayingAtom } from "@/shared/model/intro";
 import { CURTAIN_EASE, DecodeText, EASE } from "@/shared/ui/motion";
@@ -51,12 +51,20 @@ export function ProfileHero() {
           animate={reduced ? undefined : ready ? { clipPath: "inset(0% 0% 0% 0%)", transitionEnd: { clipPath: "none" } } : { clipPath: "inset(100% 0% 0% 0%)" }}
           transition={ready ? { duration: 0.9, ease: CURTAIN_EASE, delay: 0.15 } : { duration: 0 }}
         >
-          <img src="/profile_taramanji.png" alt={t({ ja: "棚橋 柊太", en: "Shuta Tanahashi" })} className="size-32 rounded-full object-cover ring-1 ring-separator-border sm:size-44" />
+          <img src="/profile_taramanji.png" alt="taramanji" className="size-32 rounded-full object-cover ring-1 ring-separator-border sm:size-44" />
         </motion.div>
         <div className="flex min-w-0 flex-col gap-3">
           <h1 className="text-[3rem] font-semibold leading-none tracking-[-0.02em] text-text-primary sm:text-[4rem]">
             <DecodeText text="taramanji" ready={ready} delay={200} timing={{ stagger: 55, settle: 280 }} />
           </h1>
+          <p className="flex items-center justify-center gap-2 text-[0.9375rem] leading-none text-text-primary sm:justify-start">
+            <img src="/logo-mark.svg" alt="" width={36} height={22} className="h-5 w-auto" />
+            <span className="flex items-baseline gap-1.5">
+              <span className="font-semibold">taramanji</span>
+              {/* code の緑は logo-mark.svg と同じ #5BD69A */}
+              <span className="text-[#5BD69A]">code</span>
+            </span>
+          </p>
           <div className="relative mt-4 flex flex-col gap-2 ps-4 text-start">
             {/* 左の線は上から伸びる */}
             <motion.span
@@ -76,23 +84,21 @@ export function ProfileHero() {
             </motion.p>
           </div>
           <motion.div {...fade(1.9)} className="mt-3 flex flex-col gap-1">
-            <p className="text-[1.125rem] font-semibold text-text-primary">Shuta Tanahashi</p>
-            <p className="text-[0.9375rem] leading-[1.9] text-text-secondary">
-              Software Engineer
-              <br />
-              Backend Engineer
-              <br />
-              Photographer
-              <br />
-              XR Researcher
-              <br />
-              Community Manager
+            <p className="text-[1.125rem] font-semibold text-text-primary">
+              <span lang="en">{personName.handle}</span>
             </p>
+            <ul className="text-[0.9375rem] leading-[1.9] text-text-secondary">
+              {personRoles.map((role) => (
+                <li key={role.en}>
+                  <span lang="en">{role.en}</span>
+                </li>
+              ))}
+            </ul>
           </motion.div>
         </div>
       </div>
       {/* SNS は写真の下の左端から、同じ幅の列に並べる（マークが等間隔にそろう） */}
-      <motion.ul {...fade(2.1)} className="grid w-full grid-cols-3 gap-x-3 gap-y-4 lg:grid-cols-6" aria-label="SNS">
+      <motion.ul {...fade(2.1)} className="grid w-full grid-cols-3 gap-x-3 gap-y-4 lg:grid-cols-4" aria-label="SNS">
         {socialLinks.map((s) => (
           <li key={s.label}>
             <a

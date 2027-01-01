@@ -36,7 +36,7 @@ func TestDistributionAliases(t *testing.T) {
 	}
 
 	for _, bad := range []string{
-		"taramanji.com", "www.taramanji.com", "gws.taramanji.com", "rollouts.taramanji.com", "cloud.taramanji.com", "cloud-x.taramanji.com",
+		"taramanji.com", "www.taramanji.com", "gws.taramanji.com", "blogs.taramanji.com", "rollouts.taramanji.com", "cloud.taramanji.com", "cloud-x.taramanji.com",
 		"x-cdn-cloud.taramanji.com", "x-apigw-cloud.taramanji.com", "a.b.taramanji.com", "*.taramanji.com", "evil.example.com", "qa.taramanji.com.evil.example",
 		"UPPER_case.taramanji.com", "dev01.taramanji.com", "api.taramanji.com",
 	} {

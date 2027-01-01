@@ -14,13 +14,19 @@ import (
 )
 
 const (
-	OrcidID          = "0009-0005-4751-648X"
-	DefaultConnpass  = "tarakokko3233"
-	maxOwnedEvents   = 10
+	OrcidID         = "0009-0005-4751-648X"
+	DefaultConnpass = "tarakokko3233"
+	// 主催イベントの一覧を読むページ数の上限（1 ページ 10 件）。これからのイベントがこれより多いことは考えない
+	maxConnpassPages = 5
+	pastOwnedEvents  = 5
 	articlesPerGroup = 3
 	ogpTTL           = 365 * 24 * time.Hour // 旧実装と同じ 1 年
 	orcidTTL         = time.Hour            // 旧実装の revalidate: 3600
-	ogpConcurrency   = 8
+	// connpass は前段の WAF が続けて読むとチャレンジ（HTTP 202 など）を返して読めなくなるので、
+	// 読めた一覧を短くキャッシュし、読めなかったときは最後に読めた一覧を返す
+	connpassTTL     = 10 * time.Minute
+	connpassLastTTL = 30 * 24 * time.Hour
+	ogpConcurrency  = 8
 )
 
 type ContentService struct {
@@ -114,29 +120,125 @@ func (s *ContentService) CheatSheetLinks(ctx context.Context, articleURL string)
 	return s.qiita.CheatSheetLinks(ctx, articleURL)
 }
 
-// UpcomingOwnedEvents は今日（JST）以降の主催イベントを最大 10 件、開始が近い順に返す。
+// UpcomingOwnedEvents は今日（JST）以降の主催イベントをすべて、開始が近い順に返す。
 func (s *ContentService) UpcomingOwnedEvents(ctx context.Context, nickname string) ([]gateway.ConnpassEvent, error) {
-	if nickname == "" {
-		nickname = DefaultConnpass
-	}
-	events, err := s.connpass.OwnedEvents(ctx, nickname)
+	upcoming, _, err := s.ownedEvents(ctx, nickname, 0)
 	if err != nil {
 		return nil, err
 	}
-	today := s.clock().In(jst.Location)
-	today = time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, jst.Location)
-	var out []gateway.ConnpassEvent
+	sort.SliceStable(upcoming, func(i, j int) bool { return upcoming[i].StartedAt.Before(upcoming[j].StartedAt) })
+	return upcoming, nil
+}
+
+// PastOwnedEvents は昨日（JST）までに開催した主催イベントを、新しい順に 5 件返す。
+func (s *ContentService) PastOwnedEvents(ctx context.Context, nickname string) ([]gateway.ConnpassEvent, error) {
+	_, past, err := s.ownedEvents(ctx, nickname, pastOwnedEvents)
+	if err != nil {
+		return nil, err
+	}
+	sort.SliceStable(past, func(i, j int) bool { return past[i].StartedAt.After(past[j].StartedAt) })
+	if len(past) > pastOwnedEvents {
+		past = past[:pastOwnedEvents]
+	}
+	return past, nil
+}
+
+// ownedEvents は主催イベントを今日以降と過去に分ける。一覧はキャッシュを通して読む（cachedOwnedEvents）。
+func (s *ContentService) ownedEvents(ctx context.Context, nickname string, pastWant int) (upcoming, past []gateway.ConnpassEvent, err error) {
+	if nickname == "" {
+		nickname = DefaultConnpass
+	}
+	today := s.today()
+	events, err := s.cachedOwnedEvents(ctx, nickname, pastWant, today)
+	if err != nil {
+		return nil, nil, err
+	}
 	for _, e := range events {
-		if len(out) >= maxOwnedEvents {
+		if e.StartedAt.Before(today) {
+			past = append(past, e)
+		} else {
+			upcoming = append(upcoming, e)
+		}
+	}
+	return upcoming, past, nil
+}
+
+func (s *ContentService) today() time.Time {
+	t := s.clock().In(jst.Location)
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, jst.Location)
+}
+
+// cachedOwnedEvents は読めた一覧を connpassTTL のあいだ使い回す。読めなかったとき（途中のページまでしか読めなかったときも）は、
+// 最後に最後まで読めた一覧（connpassLastTTL のあいだ残す）があればそれを返す。
+func (s *ContentService) cachedOwnedEvents(ctx context.Context, nickname string, pastWant int, today time.Time) ([]gateway.ConnpassEvent, error) {
+	key := fmt.Sprintf("content:connpass:%s:%d", nickname, pastWant)
+	var cached []gateway.ConnpassEvent
+	if s.cacheGet(ctx, key, &cached) {
+		return cached, nil
+	}
+	events, complete, err := s.scrapeOwnedEvents(ctx, nickname, pastWant, today)
+	if err == nil && complete {
+		s.cacheSet(ctx, key, events, connpassTTL)
+		s.cacheSet(ctx, key+":last", events, connpassLastTTL)
+		return events, nil
+	}
+	var last []gateway.ConnpassEvent
+	if s.cacheGet(ctx, key+":last", &last) {
+		return last, nil
+	}
+	return events, err
+}
+
+func (s *ContentService) cacheGet(ctx context.Context, key string, v any) bool {
+	if s.cache == nil {
+		return false
+	}
+	ok, err := s.cache.Get(ctx, key, v)
+	return ok && err == nil
+}
+
+func (s *ContentService) cacheSet(ctx context.Context, key string, v any, ttl time.Duration) {
+	if s.cache != nil {
+		_ = s.cache.Set(ctx, key, v, ttl)
+	}
+}
+
+// scrapeOwnedEvents は主催イベントの一覧を新しい順にページをめくって読む。
+// 一覧は開始が新しい順なので、過去のイベントが pastWant 件を超えたら（pastWant が 0 なら 1 件でも出たら）その先は読まない。
+// 2 ページ目以降が読めなければ、読めた分を complete = false で返す。
+func (s *ContentService) scrapeOwnedEvents(ctx context.Context, nickname string, pastWant int, today time.Time) (out []gateway.ConnpassEvent, complete bool, err error) {
+	seen := map[int64]bool{}
+	pastCount := 0
+	for page := 1; page <= maxConnpassPages; page++ {
+		events, err := s.connpass.OwnedEvents(ctx, nickname, page)
+		if err != nil {
+			if page == 1 {
+				return nil, false, err
+			}
+			return out, false, nil
+		}
+		if len(events) == 0 {
+			if page == 1 {
+				// 主催イベントが 1 件もないことはない。チャレンジのページなど、一覧でないものが返ってきている
+				return nil, false, fmt.Errorf("connpass: no owned events on the first page of %s", nickname)
+			}
 			break
 		}
-		if e.StartedAt.IsZero() || e.StartedAt.Before(today) || e.Title == "" || e.EventURL == "" {
-			continue
+		for _, e := range events {
+			if e.StartedAt.IsZero() || e.Title == "" || e.EventURL == "" || seen[e.EventID] {
+				continue
+			}
+			seen[e.EventID] = true
+			out = append(out, e)
+			if e.StartedAt.Before(today) {
+				pastCount++
+			}
 		}
-		out = append(out, e)
+		if pastCount > pastWant || (pastWant > 0 && pastCount == pastWant) {
+			break
+		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].StartedAt.Before(out[j].StartedAt) })
-	return out, nil
+	return out, true, nil
 }
 
 // OrcidWorks は 1 時間キャッシュする（レプリカ間で共有）。

@@ -1,10 +1,12 @@
 // 文字のコントラスト（WCAG 2.x）を全ページで確かめる。4.5:1 未満（大きい文字は 3:1 未満）を報告する
-//   node scripts/check-contrast.mjs [baseURL]   （既定は http://localhost:5173）
+//   node scripts/check-contrast.mjs [baseURL]   （既定は http://localhost:5173。技術ブログは http://blogs.localhost:5173）
 // 背景は祖先の背景色を重ねて求め、opacity も掛ける。aria-hidden の飾り・無効なボタン・見えない要素は除く
 import { chromium } from "playwright";
 
 const base = process.argv[2] ?? "http://localhost:5173";
-const pages = ["/", "/link", "/blogs", "/contact", "/reserve", "/location", "/calendar-sync", "/privacy", "/research/quadrupedal-avatar"];
+const isBlog = new URL(base).hostname.startsWith("blogs.");
+const posts = isBlog ? (await (await fetch(`${base.replace("blogs.localhost", "localhost")}/_data/index.json`)).json()).map((p) => `/${p.slug}`) : [];
+const pages = isBlog ? ["/", ...posts] : ["/", "/link", "/blogs", "/contact", "/reserve", "/location", "/calendar-sync", "/privacy", "/research/quadrupedal-avatar", "/architecture"];
 
 const browser = await chromium.launch();
 let total = 0;

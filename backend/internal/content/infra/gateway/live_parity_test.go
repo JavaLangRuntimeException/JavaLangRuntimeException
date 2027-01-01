@@ -86,36 +86,28 @@ func TestLiveCheatSheetParity(t *testing.T) {
 	t.Logf("links=%d 一致", len(links))
 }
 
-func TestLiveConnpassParity(t *testing.T) {
-	var want struct {
-		Events []struct {
-			EventID  int64  `json:"event_id"`
-			Title    string `json:"title"`
-			URL      string `json:"event_url"`
-			Started  string `json:"started_at"`
-			Limit    int32  `json:"limit"`
-			Accepted int32  `json:"accepted"`
-			Place    string `json:"place"`
-			Image    string `json:"image_url"`
-		} `json:"events"`
-	}
-	legacy(t, "/api/connpass", &want)
+// connpass は旧 API（プロフィールのトップの直近 10 件）から「主催イベント」の一覧に読み先を変えたので、
+// 旧 API とは比べず、本物のページが読めることだけを確かめる。
+func TestLiveConnpassOwnedEvents(t *testing.T) {
 	svc := service.NewContentService(nil, NewConnpass(), nil, nil, nil, time.Now)
-	got, err := svc.UpcomingOwnedEvents(context.Background(), "")
+	upcoming, err := svc.UpcomingOwnedEvents(context.Background(), "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != len(want.Events) {
-		t.Fatalf("count: go=%d old=%d", len(got), len(want.Events))
+	past, err := svc.PastOwnedEvents(context.Background(), "")
+	if err != nil {
+		t.Fatal(err)
 	}
-	for i, e := range got {
-		w := want.Events[i]
-		if e.EventID != w.EventID || e.Title != w.Title || e.EventURL != w.URL || e.StartedAt.Format("2006-01-02T15:04:05-07:00") != w.Started ||
-			e.Limit != w.Limit || e.Accepted != w.Accepted || e.Place != w.Place || e.ImageURL != w.Image {
-			t.Fatalf("event %d differs:\n go %+v\nold %+v", i, e, w)
+	if len(past) == 0 {
+		t.Fatal("過去の主催イベントが 1 件も読めない（connpass のページの形が変わった？）")
+	}
+	for _, e := range append(upcoming, past...) {
+		if e.EventID == 0 || e.Title == "" || e.EventURL == "" || e.StartedAt.IsZero() {
+			t.Fatalf("読めていない項目がある: %+v", e)
 		}
+		t.Logf("%s %s", e.StartedAt.Format("2006-01-02"), e.Title)
 	}
-	t.Logf("events=%d 一致", len(got))
+	t.Logf("upcoming=%d past=%d", len(upcoming), len(past))
 }
 
 func TestLiveOrcidParity(t *testing.T) {

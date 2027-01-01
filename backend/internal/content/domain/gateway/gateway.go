@@ -12,10 +12,11 @@ type QiitaTag struct {
 }
 
 type QiitaItem struct {
-	URL   string
-	Title string
-	Body  string
-	Tags  []QiitaTag
+	URL       string
+	Title     string
+	Body      string
+	Tags      []QiitaTag
+	CreatedAt string // RFC 3339
 }
 
 // ProfileArticle は Qiita のプロフィールに並ぶ記事（出現順）。Stocked はストック済み = ピックアップ
@@ -71,7 +72,8 @@ type Qiita interface {
 }
 
 type Connpass interface {
-	OwnedEvents(ctx context.Context, nickname string) ([]ConnpassEvent, error)
+	// OwnedEvents は主催イベント一覧の page ページ目（1 始まり。開始が新しい順）を返す。ページが尽きたら空
+	OwnedEvents(ctx context.Context, nickname string, page int) ([]ConnpassEvent, error)
 }
 
 type Orcid interface {
