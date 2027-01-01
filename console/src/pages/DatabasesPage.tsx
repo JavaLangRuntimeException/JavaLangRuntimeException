@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useDatabaseMutations, useDatabases, useHostingOptions } from "@/api/console";
+import { confirmAction } from "@/components/Confirm";
 import { describeMutationError } from "@/api/errors";
 import type { Database } from "@/api/gen/taramanji/cloud/v1/console_pb";
 import { btn, btnDanger, btnPrimary, Field, input, Legend, Status } from "@/components/Form";
@@ -206,7 +207,7 @@ function Detail({ db, onClose }: { db: Database; onClose: () => void }) {
             type="button"
             className={`${btnDanger} ml-auto`}
             disabled={remove.isPending}
-            onClick={() => window.confirm(`データベース ${db.name} を消します。`) && remove.mutate({ name: db.name, revision: db.source?.revision ?? "" }, { onSuccess: onClose })}
+            onClick={async () => (await confirmAction(`データベース ${db.name} を消します。`)) && remove.mutate({ name: db.name, revision: db.source?.revision ?? "" }, { onSuccess: onClose })}
           >
             消す
           </button>

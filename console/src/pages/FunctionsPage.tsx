@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { consoleApi, useBuckets, useComputeMutations, useDatabases, useFunctions, useHostingOptions, useQueues, useSecrets } from "@/api/console";
+import { confirmAction } from "@/components/Confirm";
 import { describeMutationError } from "@/api/errors";
 import type { Function as Fn, GetHostingOptionsResponse } from "@/api/gen/taramanji/cloud/v1/console_pb";
 import { btn, btnPrimary, Field, input, Legend, Status } from "@/components/Form";
@@ -251,8 +252,8 @@ function Editor({ fn, opt, onClose }: { fn: Fn | null; opt: GetHostingOptionsRes
           { onSuccess: (res) => !res.alertsProblem && onClose() },
         )
       }
-      onDelete={() => {
-        if (!fn?.spec || !window.confirm(`${fn.spec.name} を消します。YAML がリポジトリから消え、数分で関数がなくなります。`)) return;
+      onDelete={async () => {
+        if (!fn?.spec || !(await confirmAction(`${fn.spec.name} を消します。YAML がリポジトリから消え、数分で関数がなくなります。`))) return;
         deleteFunction.mutate({ name: fn.spec.name, revision: fn.source?.revision ?? "" }, { onSuccess: (res) => !res.alertsProblem && onClose() });
       }}
       onClose={onClose}

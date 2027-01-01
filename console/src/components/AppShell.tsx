@@ -4,6 +4,7 @@ import { useOverview } from "@/api/console";
 import { isAuthError } from "@/api/errors";
 import { appVersion, envLabel, toEnv, type Env } from "@/lib/env";
 import { filterGroups, home, serviceGroups, serviceOf } from "@/lib/nav";
+import { ConfirmHost } from "./Confirm";
 import { EnvStripe } from "./EnvBadge";
 import { QueryError } from "./QueryError";
 import { ServiceIcon } from "./ServiceIcon";
@@ -50,6 +51,7 @@ export function AppShell() {
           </div>
         </main>
       </div>
+      <ConfirmHost />
     </div>
   );
 }

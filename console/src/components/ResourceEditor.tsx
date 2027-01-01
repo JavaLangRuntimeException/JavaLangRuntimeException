@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { describeMutationError } from "@/api/errors";
+import { confirmAction } from "@/components/Confirm";
 import { btn, btnDanger, btnPrimary, Field, input } from "@/components/Form";
 import { Panel } from "@/components/Page";
 
@@ -90,9 +91,9 @@ export function ResourceEditor({
             role="tab"
             aria-selected={mode === m}
             disabled={m === "form" && !formOk}
-            onClick={() => {
+            onClick={async () => {
               if (m === "yaml") void openYaml();
-              else if (!yamlDirty || window.confirm("YAML に直接入れた変更を捨てて、フォームに戻りますか？")) {
+              else if (!yamlDirty || (await confirmAction("YAML に直接入れた変更を捨てて、フォームに戻りますか？", { action: "捨てて戻る" }))) {
                 setYamlDirty(false);
                 setMode("form");
               }

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { consoleApi, useApis, useBuckets, useComputeMutations, useFunctions, useHostingOptions } from "@/api/console";
+import { confirmAction } from "@/components/Confirm";
 import { describeMutationError } from "@/api/errors";
 import type { Api, GetHostingOptionsResponse } from "@/api/gen/taramanji/cloud/v1/console_pb";
 import { btn, btnDanger, btnPrimary, Field, input, Legend, Status } from "@/components/Form";
@@ -197,8 +198,8 @@ function Editor({
           { onSuccess: (res) => !(dnsNote(opt.dnsEnabled, res.dnsProblem, hosts) || res.cacheProblem) && onClose() },
         )
       }
-      onDelete={() => {
-        if (!api?.spec || !window.confirm(`${api.spec.name} を消します。https://${api.host} は使えなくなります（関数は残ります）。`)) return;
+      onDelete={async () => {
+        if (!api?.spec || !(await confirmAction(`${api.spec.name} を消します。https://${api.host} は使えなくなります（関数は残ります）。`))) return;
         deleteApi.mutate({ name: api.spec.name, revision: api.source?.revision ?? "" }, { onSuccess: (res) => !res.dnsProblem && onClose() });
       }}
       onClose={onClose}
@@ -382,8 +383,8 @@ function KeysPanel({ api, onChange }: { api: Api; onChange: (api: Api) => void }
                   type="button"
                   className={`${btnDanger} ml-auto`}
                   disabled={!editable || deleteApiKey.isPending}
-                  onClick={() =>
-                    window.confirm(`キー ${k.name} を消します。このキーで呼んでいるところは 401 になります。`) &&
+                  onClick={async () =>
+                    (await confirmAction(`キー ${k.name} を消します。このキーで呼んでいるところは 401 になります。`)) &&
                     deleteApiKey.mutate({ api: spec.name, name: k.name, revision: api.source?.revision ?? "" }, { onSuccess: (res) => res.api && onChange(res.api) })
                   }
                 >

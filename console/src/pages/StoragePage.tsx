@@ -1,6 +1,7 @@
 import { useRef, useState, type DragEvent } from "react";
 import { Link } from "react-router";
 import { objectUrl, useBuckets, useHostingOptions, useObjects, useStorageMutations } from "@/api/console";
+import { confirmAction } from "@/components/Confirm";
 import { describeMutationError } from "@/api/errors";
 import type { Bucket } from "@/api/gen/taramanji/cloud/v1/console_pb";
 import { btn, btnDanger, btnPrimary, Field, InfoTip, input, Status } from "@/components/Form";
@@ -374,19 +375,20 @@ function Objects({
           <EmptyState title="ここにはまだ何もありません">上の枠にドラッグ&ドロップするか、「ファイルを選ぶ」「フォルダーを選ぶ」で置けます。</EmptyState>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[560px] text-left">
+            {/* スマホでは横に動かさなくても「消す」が見えるよう、サイズと更新は名前の下に出す */}
+            <table className="w-full text-left sm:min-w-[560px]">
               <thead className="border-b border-line bg-surface-2 text-[13px] text-ink-2">
                 <tr>
                   <th className="px-4 py-2 font-semibold">名前</th>
-                  <th className="px-4 py-2 text-right font-semibold">サイズ</th>
-                  <th className="px-4 py-2 font-semibold">更新</th>
+                  <th className="hidden px-4 py-2 text-right font-semibold sm:table-cell">サイズ</th>
+                  <th className="hidden px-4 py-2 font-semibold sm:table-cell">更新</th>
                   <th className="px-4 py-2" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-line [&>tr:hover]:bg-surface-2">
                 {entries.map((e) => (
                   <tr key={e.key}>
-                    <td className="px-4 py-2 font-mono text-[13px]">
+                    <td className="px-4 py-2 font-mono text-[13px] break-all sm:break-normal">
                       {e.folder ? (
                         <button type="button" className="text-accent hover:underline" onClick={() => setPrefix(e.key)}>
                           {e.name}/
@@ -396,16 +398,19 @@ function Objects({
                           {e.name}
                         </a>
                       )}
+                      <span className="block font-sans text-xs text-muted sm:hidden">
+                        {formatBytes(e.size)}・{e.folder ? `${e.count} 個` : formatDateTime(e.modifiedMs)}
+                      </span>
                     </td>
-                    <td className="px-4 py-2 text-right text-ink-2">{formatBytes(e.size)}</td>
-                    <td className="px-4 py-2 text-ink-2">{e.folder ? `${e.count} 個` : formatDateTime(e.modifiedMs)}</td>
+                    <td className="hidden px-4 py-2 text-right text-ink-2 sm:table-cell">{formatBytes(e.size)}</td>
+                    <td className="hidden px-4 py-2 text-ink-2 sm:table-cell">{e.folder ? `${e.count} 個` : formatDateTime(e.modifiedMs)}</td>
                     <td className="px-4 py-2 text-right">
                       {!e.folder && (
                         <button
                           type="button"
-                          className="text-bad hover:underline disabled:opacity-50"
+                          className="text-bad hover:underline disabled:opacity-50 pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px]"
                           disabled={deleteObject.isPending}
-                          onClick={() => window.confirm(`${e.key} を消します。元に戻せません。`) && deleteObject.mutate({ bucket: bucket.name, key: e.key })}
+                          onClick={async () => (await confirmAction(`${e.key} を消します。元に戻せません。`)) && deleteObject.mutate({ bucket: bucket.name, key: e.key })}
                         >
                           消す
                         </button>
@@ -429,8 +434,8 @@ function Objects({
             type="button"
             className={`${btnDanger} ml-auto`}
             disabled={deleteBucket.isPending}
-            onClick={() =>
-              window.confirm(`バケット ${bucket.name} を消します。`) && deleteBucket.mutate({ name: bucket.name, revision: bucket.source?.revision ?? "" }, { onSuccess: onClose })
+            onClick={async () =>
+              (await confirmAction(`バケット ${bucket.name} を消します。`)) && deleteBucket.mutate({ name: bucket.name, revision: bucket.source?.revision ?? "" }, { onSuccess: onClose })
             }
           >
             消す
@@ -453,11 +458,11 @@ function PublicPanel({ bucket, dnsEnabled }: { bucket: Bucket; dnsEnabled: boole
   const warning = updateBucket.data
     ? [dnsNote(dnsEnabled, updateBucket.data.dnsProblem, updateBucket.data.bucket?.publicHost || host), updateBucket.data.cacheProblem].filter(Boolean).join(" ") || undefined
     : undefined;
-  const toggle = (next: boolean) => {
+  const toggle = async (next: boolean) => {
     const msg = next
       ? `バケット ${bucket.name} を公開します。置いたファイルは、URL を知っている人なら誰でもログインなしで読めます。`
       : `バケット ${bucket.name} の公開をやめます。https://${host}/ は使えなくなります（ファイルは残ります）。`;
-    if (window.confirm(msg)) updateBucket.mutate({ name: bucket.name, public: next, revision: bucket.source?.revision ?? "" });
+    if (await confirmAction(msg, { action: next ? "公開する" : "公開をやめる", danger: next })) updateBucket.mutate({ name: bucket.name, public: next, revision: bucket.source?.revision ?? "" });
   };
   return (
     <Panel title="公開（ログインなしの配信）">

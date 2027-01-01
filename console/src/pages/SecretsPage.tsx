@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useHostingOptions, useSecretMutations, useSecrets } from "@/api/console";
+import { confirmAction } from "@/components/Confirm";
 import { describeMutationError } from "@/api/errors";
 import type { Secret } from "@/api/gen/taramanji/cloud/v1/console_pb";
 import { btn, btnDanger, btnPrimary, Field, input, Status } from "@/components/Form";
@@ -253,7 +254,7 @@ function Detail({ secret, onClose }: { secret: Secret; onClose: () => void }) {
             type="button"
             className={`${btnDanger} ml-auto`}
             disabled={remove.isPending}
-            onClick={() => window.confirm(`シークレット ${secret.name} を消します。`) && remove.mutate({ name: secret.name, revision: secret.source?.revision ?? "" }, { onSuccess: onClose })}
+            onClick={async () => (await confirmAction(`シークレット ${secret.name} を消します。`)) && remove.mutate({ name: secret.name, revision: secret.source?.revision ?? "" }, { onSuccess: onClose })}
           >
             消す
           </button>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { consoleApi, useApis, useBuckets, useDistributions, useHostingOptions, useStorageMutations } from "@/api/console";
 import type { Distribution, GetHostingOptionsResponse } from "@/api/gen/taramanji/cloud/v1/console_pb";
+import { confirmAction } from "@/components/Confirm";
 import { btnPrimary, Field, InfoTip, input, Legend, Status } from "@/components/Form";
 import { EmptyState, Mono, PageHeader, Panel, Skeleton } from "@/components/Page";
 import { QueryError } from "@/components/QueryError";
@@ -215,8 +216,8 @@ function Editor({
           { onSuccess: (res) => !(dnsNote(opt.dnsEnabled, res.dnsProblem, hosts) || res.cacheProblem) && onClose() },
         )
       }
-      onDelete={() => {
-        if (!dist?.spec || !window.confirm(`${dist.spec.name} を消します。https://${dist.host} は使えなくなります（元のバケット・API は残ります）。`)) return;
+      onDelete={async () => {
+        if (!dist?.spec || !(await confirmAction(`${dist.spec.name} を消します。https://${dist.host} は使えなくなります（元のバケット・API は残ります）。`))) return;
         deleteDistribution.mutate({ name: dist.spec.name, revision: dist.source?.revision ?? "" }, { onSuccess: (res) => !(res.dnsProblem || res.cacheProblem) && onClose() });
       }}
       onClose={onClose}
