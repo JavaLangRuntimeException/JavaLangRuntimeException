@@ -60,6 +60,8 @@ type APISpec struct {
 	// CORSOrigins はブラウザから呼んでよいオリジン（https://x-storage-cloud.taramanji.com など。* はどこからでも）。
 	// 空なら API Gateway は CORS に答えない（関数が自分で答える）
 	CORSOrigins []string
+	// UserPool は Auth が AuthJWT のとき、ログインを確かめるユーザープール
+	UserPool string
 	// Public ならログインなしのホスト名（<名前>-api-cloud）でも出す。ログインの要るホスト名（-apigw-cloud）はいつもある
 	Public bool
 }
@@ -68,6 +70,8 @@ type APISpec struct {
 const (
 	AuthNone   = "none"
 	AuthAPIKey = "api_key"
+	// AuthJWT はユーザープール（Cognito にあたる）のトークン。ヘッダーの値は "jwt:<プール>"
+	AuthJWT = "jwt"
 	// MaxAPIKeys は 1 つの API に作れるキーの数（入れ替えのあいだ 2 つ以上を並べられるように）
 	MaxAPIKeys = 5
 	// MaxCORSOrigins は許すオリジンの数
@@ -170,6 +174,9 @@ func (s APISpec) Normalize() APISpec {
 	if s.Auth == "" {
 		s.Auth = AuthNone
 	}
+	if s.UserPool = strings.TrimSpace(s.UserPool); s.Auth != AuthJWT {
+		s.UserPool = ""
+	}
 	origins := []string{}
 	for _, o := range s.CORSOrigins {
 		if o = NormalizeOrigin(o); o != "" && !containsString(origins, o) {
@@ -204,8 +211,11 @@ func (s APISpec) Validate() error {
 			return fieldErr("routes", "パス %q の渡し先の関数を選んでください", r.Path)
 		}
 	}
-	if s.Auth != AuthNone && s.Auth != AuthAPIKey {
-		return fieldErr("auth", "認証は「なし」か「API キー」です")
+	if s.Auth != AuthNone && s.Auth != AuthAPIKey && s.Auth != AuthJWT {
+		return fieldErr("auth", "認証は「なし」「API キー」「ユーザープール」のどれかです")
+	}
+	if s.Auth == AuthJWT && !ValidName(s.UserPool) {
+		return fieldErr("user_pool", "ログインを確かめるユーザープールを選んでください")
 	}
 	if len(s.Keys) > MaxAPIKeys {
 		return fieldErr("keys", "API キーは %d 個までです", MaxAPIKeys)
@@ -378,6 +388,9 @@ func apiHeaders(s APISpec) (set []headerValue) {
 		}
 		set = append(set, headerValue{Name: HeaderAuth, Value: AuthAPIKey}, headerValue{Name: HeaderAPIKeys, Value: value})
 	}
+	if s.Auth == AuthJWT {
+		set = append(set, headerValue{Name: HeaderAuth, Value: AuthJWT + ":" + s.UserPool})
+	}
 	if len(s.CORSOrigins) > 0 {
 		set = append(set, headerValue{Name: HeaderCORS, Value: strings.Join(s.CORSOrigins, " ")})
 	}
@@ -464,8 +477,14 @@ func ParseAPIYAML(name, src string, t APITarget) (*ParsedAPI, error) {
 		}
 	}
 	if len(ruleAuth) > 0 {
+		pool, isJWT := strings.CutPrefix(ruleAuth[0], AuthJWT+":")
+		if isJWT {
+			ruleAuth[0] = AuthJWT
+		}
 		switch ruleAuth[0] {
 		case "":
+		case AuthJWT:
+			spec.Auth, spec.UserPool = AuthJWT, pool
 		case AuthAPIKey:
 			spec.Auth = AuthAPIKey
 			// ヘッダーのキー（API Gateway が確かめるもの）と、注釈のキー（画面に出すもの）がそろっていること
@@ -481,7 +500,7 @@ func ParseAPIYAML(name, src string, t APITarget) (*ParsedAPI, error) {
 				return nil, fieldErr("yaml", "%s と注釈 %s の API キーがそろっていません", HeaderAPIKeys, AnnotationAPIKeys)
 			}
 		default:
-			return nil, fieldErr("yaml", "%s は %s だけにしてください", HeaderAuth, AuthAPIKey)
+			return nil, fieldErr("yaml", "%s は %s か %s:<ユーザープール> だけにしてください", HeaderAuth, AuthAPIKey, AuthJWT)
 		}
 		spec.CORSOrigins = strings.Fields(ruleCORS[0])
 	}

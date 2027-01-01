@@ -1,0 +1,157 @@
+# 配信ストリーム（Data Firehose）・スケジュール（EventBridge Scheduler）・ユーザープール（Cognito）・スナップショットの決まり（RDS）の CRD。
+# 定義はアプリ用のリポジトリの <環境>/streams・schedules・userpools・snapshots/<名前>.yaml。決まりは backend/internal/cloud/domain/service と同じ。
+# Prune=false: 定義ごと消すと全部なくなるので、このファイルを消しても Argo CD には消させない
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: deliverystreams.cloud.taramanji.com
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  group: cloud.taramanji.com
+  scope: Namespaced
+  names: { kind: DeliveryStream, listKind: DeliveryStreamList, plural: deliverystreams, singular: deliverystream, categories: [taramanji] }
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      additionalPrinterColumns:
+        - { name: Bucket, type: string, jsonPath: .spec.bucket }
+        - { name: LogGroup, type: string, jsonPath: .spec.logGroup }
+        - { name: Age, type: date, jsonPath: .metadata.creationTimestamp }
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          x-kubernetes-validations:
+            - { rule: "self.metadata.name.size() <= 40", message: 名前は 40 文字までです }
+          properties:
+            spec:
+              type: object
+              required: [bucket, bufferSeconds, bufferMiB]
+              properties:
+                bucket: { type: string, maxLength: 40, pattern: "^[a-z]([a-z0-9-]*[a-z0-9])?$" }
+                prefix: { type: string, maxLength: 201, pattern: "^([A-Za-z0-9._=-]+/)*$" }
+                bufferSeconds: { type: integer, minimum: 60, maximum: 900 }
+                bufferMiB: { type: integer, minimum: 1, maximum: 16 }
+                gzip: { type: boolean }
+                logGroup: { type: string, maxLength: 200, pattern: "^[A-Za-z0-9._/#-]+$" }
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: schedules.cloud.taramanji.com
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  group: cloud.taramanji.com
+  scope: Namespaced
+  names: { kind: Schedule, listKind: ScheduleList, plural: schedules, singular: schedule, categories: [taramanji] }
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      additionalPrinterColumns:
+        - { name: Expression, type: string, jsonPath: .spec.expression }
+        - { name: Function, type: string, jsonPath: .spec.function }
+        - { name: Queue, type: string, jsonPath: .spec.queue }
+        - { name: Paused, type: boolean, jsonPath: .spec.paused }
+        - { name: Age, type: date, jsonPath: .metadata.creationTimestamp }
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          x-kubernetes-validations:
+            - { rule: "self.metadata.name.size() <= 40", message: 名前は 40 文字までです }
+          properties:
+            spec:
+              type: object
+              required: [expression, timeZone, maxRetries]
+              x-kubernetes-validations:
+                - { rule: "has(self.function) != has(self.queue)", message: 関数かキューの、どちらか 1 つにしてください }
+              properties:
+                expression: { type: string, maxLength: 200, pattern: "^(cron|rate|at)[(].+[)]$" }
+                timeZone: { type: string, maxLength: 60 }
+                function: { type: string, maxLength: 40, pattern: "^[a-z]([a-z0-9-]*[a-z0-9])?$" }
+                path: { type: string, maxLength: 1000, pattern: "^/[A-Za-z0-9._~/-]*$" }
+                queue: { type: string, maxLength: 40, pattern: "^[a-z]([a-z0-9-]*[a-z0-9])?$" }
+                input: { type: string, maxLength: 65536 }
+                maxRetries: { type: integer, minimum: 0, maximum: 10 }
+                paused: { type: boolean }
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: userpools.cloud.taramanji.com
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  group: cloud.taramanji.com
+  scope: Namespaced
+  names: { kind: UserPool, listKind: UserPoolList, plural: userpools, singular: userpool, categories: [taramanji] }
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      additionalPrinterColumns:
+        - { name: SignUp, type: boolean, jsonPath: .spec.selfSignUp }
+        - { name: Clients, type: string, jsonPath: ".spec.clients[*].id" }
+        - { name: Age, type: date, jsonPath: .metadata.creationTimestamp }
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          x-kubernetes-validations:
+            - { rule: "self.metadata.name.size() <= 40", message: 名前は 40 文字までです }
+          properties:
+            spec:
+              type: object
+              required: [selfSignUp, passwordMinLength, accessMinutes, refreshDays]
+              properties:
+                selfSignUp: { type: boolean }
+                passwordMinLength: { type: integer, minimum: 8, maximum: 64 }
+                accessMinutes: { type: integer, minimum: 5, maximum: 1440 }
+                refreshDays: { type: integer, minimum: 1, maximum: 365 }
+                groups: { type: array, maxItems: 20, items: { type: string, pattern: "^[A-Za-z0-9_-]{1,64}$" } }
+                clients:
+                  type: array
+                  maxItems: 10
+                  items:
+                    type: object
+                    required: [id, callbackUrls]
+                    properties:
+                      id: { type: string, maxLength: 40, pattern: "^[a-z]([a-z0-9-]*[a-z0-9])?$" }
+                      callbackUrls: { type: array, minItems: 1, maxItems: 10, items: { type: string, maxLength: 500, pattern: "^(https://|http://(localhost|127[.]0[.]0[.]1)[:/])" } }
+                      logoutUrls: { type: array, maxItems: 10, items: { type: string, maxLength: 500, pattern: "^(https://|http://(localhost|127[.]0[.]0[.]1)[:/])" } }
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: snapshotpolicies.cloud.taramanji.com
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  group: cloud.taramanji.com
+  scope: Namespaced
+  names: { kind: SnapshotPolicy, listKind: SnapshotPolicyList, plural: snapshotpolicies, singular: snapshotpolicy, categories: [taramanji] }
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      additionalPrinterColumns:
+        - { name: Hour, type: integer, jsonPath: .spec.hour }
+        - { name: Days, type: integer, jsonPath: .spec.retentionDays }
+        - { name: Age, type: date, jsonPath: .metadata.creationTimestamp }
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          x-kubernetes-validations:
+            - { rule: "self.metadata.name.size() <= 40", message: 名前は 40 文字までです }
+          properties:
+            spec:
+              type: object
+              required: [hour, retentionDays]
+              properties:
+                hour: { type: integer, minimum: 0, maximum: 23 }
+                retentionDays: { type: integer, minimum: 1, maximum: 35 }

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { ServiceId } from "@/lib/nav";
+import { FlowScene } from "@/components/Flow";
 import { ArchitectureDiagram, C, Code, H2, Note, P, Steps, Table, To, UL } from "@/components/Doc";
 
 export type Article = {
@@ -41,8 +42,8 @@ export const articles: Article[] = [
       <>
         <H2 id="what">何ができるか</H2>
         <P>
-          taramanji cloud は、家の Mac mini の上で動く、自分専用の小さなクラウドです。AWS の Lambda・API Gateway・S3・CloudFront・RDS / ElastiCache
-          ・Amplify Hosting・Route 53・SQS にあたるものを、このコンソールから作れます。
+          taramanji cloud は、家の Mac mini の上で動く、自分専用の小さなクラウドです。AWS の Lambda・API Gateway・S3・CloudFront・RDS・DynamoDB・ElastiCache
+          ・IAM ロール・Cognito・Amplify Hosting・Route 53・SQS・EventBridge Scheduler・CloudWatch Logs・Data Firehose にあたるものを、このコンソールから作れます。
         </P>
         <Table
           rows={[
@@ -54,12 +55,21 @@ export const articles: Article[] = [
             [<To to="/webapps">Web アプリ</To>, "Amplify Hosting", "GitHub のブランチを、push のたびにビルドして配る（SSR も）"],
             [<To to="/domains">サブドメイン</To>, "Route 53", "taramanji.com のサブドメインを、上のどれかに向ける"],
             [<To to="/queues">キュー</To>, "SQS", "メッセージをためて、関数を順番に呼ぶ"],
-            [<To to="/databases">データベース</To>, "RDS / ElastiCache", "PostgreSQL と Redis を切り出して、関数につなぐ"],
+            [<To to="/rds">RDS</To>, "RDS", "PostgreSQL のデータベースを切り出して、関数につなぐ。スナップショットも取れる"],
+            [<To to="/dynamodb">DynamoDB</To>, "DynamoDB", "キーで引くテーブル。AWS の SDK がそのまま使える"],
+            [<To to="/elasticache">ElastiCache</To>, "ElastiCache", "Redis を切り出して、関数につなぐ"],
+            [<To to="/roles">IAM Roles</To>, "IAM", "関数が、どのテーブル・バケット・データベースに何をしてよいかを決める"],
+            [<To to="/cognito">Cognito</To>, "Cognito", "アプリの利用者を登録させ、ログインさせる"],
+            [<To to="/scheduler">EventBridge Scheduler</To>, "EventBridge Scheduler", "決まった時刻や間隔で、関数を呼ぶ"],
+            [<To to="/logs">CloudWatch Logs</To>, "CloudWatch Logs", "関数の出力を集めて、さがす"],
+            [<To to="/firehose">Data Firehose</To>, "Data Firehose", "記録をためて、まとめてバケットに置く"],
           ]}
         />
         <P>1 つのアプリは、1 つのリポジトリから作るイメージを 1 つの関数で動かし、1 つのホスト名で公開する、という単位を想定しています。</P>
 
         <H2 id="flow">リクエストの流れ</H2>
+        <FlowScene name="request" />
+        <P>裏側まで含めると、次のようになっています。</P>
         <ArchitectureDiagram />
         <UL>
           <li>
@@ -271,6 +281,7 @@ CMD ["node", "server.js"]
     ],
     body: () => (
       <>
+        <FlowScene name="staticSite" />
         <H2 id="bucket">1. バケットを作る</H2>
         <Steps>
           <li>
@@ -396,6 +407,7 @@ CMD ["node", "server.js"]
           AWS の Amplify Hosting にあたります。GitHub のブランチを 30 秒ごとに見て、新しいコミットがあればビルドし、成功したら URL の中身を切り替えます。失敗したときは、前のビルドを出し続けます。
           React・Vue（Vite）・Astro・Next.js の静的書き出しなど、ファイルに書き出せるサイトと素の HTML のほか、Next.js・Nuxt・SvelteKit のようにサーバーで動かすもの（SSR）も置けます。
         </P>
+        <FlowScene name="webApp" />
 
         <H2 id="create">1. Web アプリを作る</H2>
         <Steps>
@@ -500,6 +512,7 @@ CMD ["node", "server.js"]
         <P>
           キューは、メッセージをためておく場所です。入れる側は、すぐに次のことができます。受け取る側の関数は、自分のペースで 1 つずつ処理します。関数が失敗しても、メッセージは残っているのでやり直せます。AWS の SQS にあたります。
         </P>
+        <FlowScene name="queue" />
 
         <H2 id="create">1. キューを作る</H2>
         <Steps>
@@ -546,11 +559,374 @@ CMD ["node", "server.js"]
     ),
   },
   {
+    slug: "dynamodb",
+    title: "ロールを付けて DynamoDB を使う",
+    summary: "テーブルとロールを作り、関数から AWS の SDK で読み書きするまで。鍵は使いません。",
+    minutes: 8,
+    icon: "tables",
+    kind: "tutorial",
+    toc: [
+      { id: "table", label: "1. テーブルを作る" },
+      { id: "role", label: "2. ロールを作る" },
+      { id: "attach", label: "3. 関数に付ける" },
+      { id: "code", label: "4. SDK で使う" },
+      { id: "how", label: "鍵なしで使えるしくみ" },
+      { id: "limits", label: "AWS との違い" },
+    ],
+    body: () => (
+      <>
+        <FlowScene name="role" />
+        <H2 id="table">1. テーブルを作る</H2>
+        <P>
+          <To to="/dynamodb">DynamoDB</To> で「テーブルを作る」を押し、名前（例: <C>orders</C>）とキーを決めます。キーは項目を見分ける属性です。ユーザーごとに注文を並べたいなら、パーティションキーを <C>user</C>（文字列）、ソートキーを <C>no</C>（数）にします。
+        </P>
+
+        <H2 id="role">2. ロールを作る</H2>
+        <P>
+          <To to="/roles">IAM Roles</To> で「ロールを作る」を押し、<C>orders</C> を「読む」「書く」ことを許します。書いていないことは、できません。
+        </P>
+
+        <H2 id="attach">3. 関数に付ける</H2>
+        <P>
+          <To to="/functions">関数</To>の設定の「ロール」で選んで保存します。
+        </P>
+
+        <H2 id="code">4. SDK で使う</H2>
+        <P>コードに、URL も鍵も書きません。AWS で動かすときと同じです。</P>
+        <Code lang="js">{`import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
+import { DynamoDBDocumentClient, PutCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
+
+const db = DynamoDBDocumentClient.from(new DynamoDBClient({}));
+
+await db.send(new PutCommand({ TableName: "orders", Item: { user: "a", no: 1, total: 1200 } }));
+const { Items } = await db.send(new QueryCommand({
+  TableName: "orders",
+  KeyConditionExpression: "#u = :u",
+  ExpressionAttributeNames: { "#u": "user" },
+  ExpressionAttributeValues: { ":u": "a" },
+}));`}</Code>
+
+        <H2 id="how">鍵なしで使えるしくみ</H2>
+        <UL>
+          <li>関数には、自分が誰かを示す短い期限のトークンだけが入ります。SDK はそれを、ロールの認証情報（1 時間）に自分で替えます。</li>
+          <li>リクエストのたびに、署名とロールの許可を確かめます。許可を減らす・ロールを外すと、10 秒ほどで効きます。</li>
+          <li>付いていないロールには替えられません。ほかの関数のトークンでも替えられません。</li>
+        </UL>
+
+        <H2 id="limits">AWS との違い</H2>
+        <UL>
+          <li>テーブルは、SDK からは作れません。この画面か YAML で作ります。</li>
+          <li>1 テーブル 1 GiB、1 項目 400 KB、キーの値は 1024 バイトまでです。</li>
+          <li>ストリームと PartiQL、古い書き方（KeyConditions など）はありません。</li>
+          <li>ロールを付けられるのは関数だけです（Web アプリにはまだ付けられません）。</li>
+        </UL>
+      </>
+    ),
+  },
+  {
+    slug: "roles",
+    title: "ロールで RDS・バケット・キューを使う",
+    summary: "AWS の SDK のまま、パスワードも鍵も書かずに使います。サービスごとの書き方と、AWS との違い。",
+    minutes: 8,
+    icon: "roles",
+    kind: "tutorial",
+    toc: [
+      { id: "choose", label: "「つなぐ」との違い" },
+      { id: "rds", label: "RDS につなぐ" },
+      { id: "s3", label: "バケットを使う" },
+      { id: "sqs", label: "キューに入れる" },
+      { id: "diff", label: "AWS との違い" },
+    ],
+    body: () => (
+      <>
+        <H2 id="choose">「つなぐ」との違い</H2>
+        <P>関数からデータを使う道は 2 つあります。どちらを選んでも、ほかの関数からは使えません。</P>
+        <Table
+          rows={[
+            ["", "つなぐ", "ロール"],
+            ["関数に入るもの", "接続先とパスワードの環境変数", "短い期限の名札だけ"],
+            ["細かさ", "つないだものは全部できる", "「読むだけ」「置くだけ」を選べる"],
+            ["変えたとき", "関数を入れ直す", "10 秒ほどで効く"],
+            ["向いているもの", "ふつうのライブラリで、すぐ使いたいとき", "AWS の SDK で書いたコード。あとで AWS に移すとき"],
+          ]}
+        />
+        <P>
+          ロールの作り方と付け方は、<To to="/guide/dynamodb">DynamoDB の記事</To>と同じです。許可を足すときに「サービス」を選びます。
+        </P>
+
+        <H2 id="rds">RDS につなぐ</H2>
+        <FlowScene name="rdsIam" />
+        <P>
+          ロールで RDS の「つなぐ」を許すと、関数に <C>RDS_HOST</C> が入ります。データベースの名前とユーザー名は同じで、<C>-</C> は <C>_</C> にします（<C>shop-db</C> なら <C>shop_db</C>）。
+        </P>
+        <Code lang="js">{`import { Signer } from "@aws-sdk/rds-signer";
+import pg from "pg";
+
+const signer = new Signer({ hostname: process.env.RDS_HOST, port: 5432, username: "main" });
+
+const pool = new pg.Pool({
+  host: process.env.RDS_HOST,
+  user: "main",
+  database: "main",
+  password: () => signer.getAuthToken(), // つなぐたびに、新しいトークンを作る
+  max: 3,
+});`}</Code>
+        <Note kind="warn" title="接続は少なめに">
+          この道で同時につなげるのは、全部の関数を合わせて 30 本です。関数 1 つで 3 本くらいにしてください。
+        </Note>
+
+        <H2 id="s3">バケットを使う</H2>
+        <Code lang="js">{`import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+
+const s3 = new S3Client({ forcePathStyle: true }); // ここだけ AWS と違う
+await s3.send(new PutObjectCommand({ Bucket: "photos", Key: "a.png", Body: file }));`}</Code>
+
+        <H2 id="sqs">キューに入れる</H2>
+        <Code lang="js">{`import { SQSClient, GetQueueUrlCommand, SendMessageCommand } from "@aws-sdk/client-sqs";
+
+const sqs = new SQSClient({});
+const { QueueUrl } = await sqs.send(new GetQueueUrlCommand({ QueueName: "uploads" }));
+await sqs.send(new SendMessageCommand({ QueueUrl, MessageBody: JSON.stringify({ key: "a.png" }) }));`}</Code>
+
+        <H2 id="diff">AWS との違い</H2>
+        <UL>
+          <li>S3 は <C>forcePathStyle: true</C> が要ります。大きなファイルを分けて送る方法（マルチパート）は使えないので、boto3 の <C>upload_file</C> は 8 MB を超えると失敗します。</li>
+          <li>boto3 で S3 の署名付き URL を作るときは、<C>signature_version=&quot;s3v4&quot;</C> を指定します。URL は関数の中だけで使えます。</li>
+          <li>SQS のメッセージ属性は使えません。中身（JSON）に入れてください。</li>
+          <li>RDS にはクラスターの中だけでつなぐので、TLS は使いません（<C>sslmode=require</C> だとつながりません）。</li>
+          <li>ロールを付けられるのは関数だけです。</li>
+        </UL>
+      </>
+    ),
+  },
+  {
+    slug: "logs",
+    title: "ログを読んで、ファイルに残す",
+    summary: "関数の出力を CloudWatch Logs でさがし、Data Firehose でバケットにまとめて置くまで。",
+    minutes: 6,
+    icon: "logs",
+    kind: "tutorial",
+    toc: [
+      { id: "flow", label: "全体の流れ" },
+      { id: "write", label: "1. 出力する" },
+      { id: "read", label: "2. さがす" },
+      { id: "keep", label: "3. ファイルに残す" },
+      { id: "send", label: "関数から直接送る" },
+      { id: "care", label: "気をつけること" },
+    ],
+    body: () => (
+      <>
+        <H2 id="flow">全体の流れ</H2>
+        <FlowScene name="logs" />
+
+        <H2 id="write">1. 出力する</H2>
+        <P>標準出力に書くだけです。1 行が 1 件になるので、あとでさがしやすいよう、1 行の JSON にしておくと便利です。</P>
+        <Code lang="js">{`console.log(JSON.stringify({ level: "info", event: "order_created", orderId: 42 }));`}</Code>
+
+        <H2 id="read">2. さがす</H2>
+        <P>
+          <To to="/logs">CloudWatch Logs</To> を開くと、関数は <C>/functions/&lt;名前&gt;</C>、SSR の Web アプリは <C>/web/&lt;名前&gt;</C> に分かれています。含む文字と範囲でさがせます。行を押すと、JSON を並べ直して見せます。
+        </P>
+
+        <H2 id="keep">3. ファイルに残す</H2>
+        <P>ログは 14 日で消えます。残しておきたいものは、ストリームを作ってバケットに流します。</P>
+        <Steps>
+          <li>
+            <To to="/firehose">Data Firehose</To> で「ストリームを作る」を押し、置き先のバケットを選びます。
+          </li>
+          <li>「流し込むログ」で、残したいロググループを選びます。</li>
+          <li>
+            保存すると、<C>logs/2027/01/31/09/…gz</C> のように、時間ごとのフォルダーにファイルがたまっていきます（時刻は UTC）。待てないときは「今すぐ書き出す」を押します。
+          </li>
+        </Steps>
+
+        <H2 id="send">関数から直接送る</H2>
+        <P>ロールで Data Firehose の「送る」を許すと、ログに出さずに記録だけを送れます。アクセスの記録や、分析に使う行に向いています。</P>
+        <Code lang="js">{`import { FirehoseClient, PutRecordCommand } from "@aws-sdk/client-firehose";
+
+const firehose = new FirehoseClient({});
+await firehose.send(new PutRecordCommand({
+  DeliveryStreamName: "access-log",
+  Record: { Data: Buffer.from(JSON.stringify({ path: "/", ms: 12 }) + "\\n") }, // 改行は自分で付ける
+}));`}</Code>
+
+        <H2 id="care">気をつけること</H2>
+        <UL>
+          <li>パスワードやトークンを出力しないでください。そのまま残ります。</li>
+          <li>同じ記録が 2 回ファイルに入ることがあります。数えるときは、ID で重なりを除いてください。</li>
+          <li>置けなかったときは、消さずにやり直します。理由はストリームの画面に出ます。</li>
+        </UL>
+      </>
+    ),
+  },
+  {
+    slug: "schedule",
+    title: "決まった時刻に関数を動かす",
+    summary: "毎朝の集計や、10 分ごとの見回りを作ります。失敗したときのやり直しと、試し方。",
+    minutes: 5,
+    icon: "schedules",
+    kind: "tutorial",
+    toc: [
+      { id: "flow", label: "全体の流れ" },
+      { id: "create", label: "1. 作る" },
+      { id: "receive", label: "2. 関数で受け取る" },
+      { id: "try", label: "3. 試す" },
+      { id: "when", label: "「いつ」の書き方" },
+    ],
+    body: () => (
+      <>
+        <H2 id="flow">全体の流れ</H2>
+        <FlowScene name="schedule" />
+
+        <H2 id="create">1. 作る</H2>
+        <Steps>
+          <li>
+            <To to="/scheduler">EventBridge Scheduler</To> で「スケジュールを作る」を押します。
+          </li>
+          <li>「いつ」で、一定の間隔・毎日・毎週から選びます。下に「次は…」と出るので、思ったとおりか確かめます。</li>
+          <li>「呼ぶもの」で関数とパスを選びます。時間のかかる処理なら、キューに入れるほうが安全です。</li>
+        </Steps>
+
+        <H2 id="receive">2. 関数で受け取る</H2>
+        <P>
+          決めたパスに、「渡す中身」が <C>POST</C> で届きます。2xx を返すと成功です。外から呼ばれたのと区別するには、<C>X-Cloud-Event</C> が <C>schedule</C> かを見ます（外から同じヘッダーを付けても届きません）。
+        </P>
+        <Code lang="js">{`app.post("/jobs/report", async (req, res) => {
+  if (req.get("X-Cloud-Event") !== "schedule") return res.sendStatus(404);
+  await makeReport();
+  res.sendStatus(204);
+});`}</Code>
+
+        <H2 id="try">3. 試す</H2>
+        <P>その時刻まで待たなくても、「今すぐ実行」で動かせます。結果と失敗した理由は「実行の結果」に出ます。</P>
+
+        <H2 id="when">「いつ」の書き方</H2>
+        <P>「式で書く」では、AWS と同じ式が使えます。</P>
+        <Table
+          rows={[
+            ["式", "意味"],
+            [<C>rate(10 minutes)</C>, "10 分ごと"],
+            [<C>cron(0 9 ? * MON-FRI *)</C>, "平日の 9:00"],
+            [<C>cron(0 0 1 * ? *)</C>, "毎月 1 日の 0:00"],
+            [<C>at(2027-01-31T09:00:00)</C>, "一回だけ"],
+          ]}
+        />
+        <Note>同じ回が 2 度動くこともまれにあります。2 回動いても困らない作りにしてください。</Note>
+      </>
+    ),
+  },
+  {
+    slug: "cognito",
+    title: "アプリにログインを付ける",
+    summary: "利用者の登録とログインの画面を用意し、ログインした人だけが API を呼べるようにします。",
+    minutes: 10,
+    icon: "userpools",
+    kind: "tutorial",
+    toc: [
+      { id: "flow", label: "全体の流れ" },
+      { id: "pool", label: "1. ユーザープールを作る" },
+      { id: "api", label: "2. API で確かめる" },
+      { id: "app", label: "3. アプリからログインする" },
+      { id: "fn", label: "4. 関数で、だれかを知る" },
+      { id: "care", label: "気をつけること" },
+    ],
+    body: () => (
+      <>
+        <H2 id="flow">全体の流れ</H2>
+        <FlowScene name="cognito" />
+
+        <H2 id="pool">1. ユーザープールを作る</H2>
+        <P>
+          <To to="/cognito">Cognito</To> で「ユーザープールを作る」を押し、アプリの ID（例: <C>web</C>）と、ログインのあとに戻る URL を決めます。ここに書いた URL にしか戻りません。
+        </P>
+
+        <H2 id="api">2. API で確かめる</H2>
+        <P>
+          <To to="/apis">API Gateway</To> の「認証」で「ログイン（Cognito）」を選び、ユーザープールを選びます。トークンがない・期限切れ・別のプールのものは、関数を起こさずに 401 になります。アプリが別のホスト名なら、CORS にも足してください。
+        </P>
+
+        <H2 id="app">3. アプリからログインする</H2>
+        <P>標準の OpenID Connect（PKCE）なので、ふつうのライブラリが使えます。</P>
+        <Code lang="js">{`import { UserManager } from "oidc-client-ts";
+
+const users = new UserManager({
+  authority: "https://auth-cloud.taramanji.com/members", // 画面の「発行者」
+  client_id: "web",
+  redirect_uri: location.origin + "/callback",
+  scope: "openid email",
+});
+
+await users.signinRedirect();                          // ログインのボタン
+const user = await users.signinRedirectCallback();     // /callback の画面で
+await fetch("https://shop-api-cloud.taramanji.com/me", {
+  headers: { Authorization: "Bearer " + user.access_token }, // ID トークンではない
+});`}</Code>
+
+        <H2 id="fn">4. 関数で、だれかを知る</H2>
+        <Table
+          rows={[
+            ["ヘッダー", "中身"],
+            [<C>X-User-Id</C>, "変わらない ID。データベースにはこれを保存する"],
+            [<C>X-User-Name</C>, "メールアドレス"],
+            [<C>X-User-Groups</C>, "グループ（, 区切り）。管理者だけの処理などに使う"],
+          ]}
+        />
+        <P>外から同じヘッダーを付けても、API Gateway が取り除きます。</P>
+
+        <H2 id="care">気をつけること</H2>
+        <UL>
+          <li>メールは送りません。アドレスが本人のものかは確かめられないので、知っている人だけに使わせるなら「だれでも自分で登録できる」を外し、利用者をここで足してください。</li>
+          <li>パスワードを忘れた人には、画面で仮のパスワードを作って伝えます。</li>
+          <li>止めた人・消した人も、もう渡したトークンは期限（はじめは 60 分）まで使えます。急ぐときに備えて、短めにもできます。</li>
+        </UL>
+      </>
+    ),
+  },
+  {
+    slug: "snapshots",
+    title: "データベースを、前の状態に戻す",
+    summary: "RDS のスナップショットを毎日取り、消してしまった行を取り戻すまで。",
+    minutes: 5,
+    icon: "rds",
+    kind: "tutorial",
+    toc: [
+      { id: "flow", label: "全体の流れ" },
+      { id: "take", label: "1. 取る" },
+      { id: "restore", label: "2. 戻す" },
+      { id: "care", label: "気をつけること" },
+    ],
+    body: () => (
+      <>
+        <H2 id="flow">全体の流れ</H2>
+        <FlowScene name="snapshot" />
+
+        <H2 id="take">1. 取る</H2>
+        <P>
+          <To to="/rds">RDS</To> でデータベースを開き、「スナップショット」の「毎日取る」で時刻と残す日数を決めます。大きな変更の前には、「今すぐ取る」を押しておきます。
+        </P>
+
+        <H2 id="restore">2. 戻す</H2>
+        <Steps>
+          <li>戻したい時刻の「戻す」を押し、新しいデータベースの名前を決めます。今のデータベースは変わりません。</li>
+          <li>「戻しました」と出たら、関数のつなぎ先を新しいほうに変えるか、要る行だけを写します。</li>
+          <li>使い終わったほうのデータベースを消します。</li>
+        </Steps>
+
+        <H2 id="care">気をつけること</H2>
+        <UL>
+          <li>戻せるのは、スナップショットを取った時刻の状態だけです（1 秒前、のようには戻せません）。</li>
+          <li>スナップショットは同じ Mac mini の中にあります。機械ごと壊れたときの備えにはなりません。</li>
+          <li>Redis と DynamoDB のスナップショットはありません。</li>
+        </UL>
+      </>
+    ),
+  },
+  {
     slug: "connect",
     title: "データベースとバケットをつなぐ",
     summary: "PostgreSQL・Redis・バケットを関数につなぎ、環境変数で受け取った接続先を使うまで。",
     minutes: 10,
-    icon: "databases",
+    icon: "rds",
     kind: "tutorial",
     toc: [
       { id: "create", label: "1. データベースを作る" },
@@ -566,7 +942,7 @@ CMD ["node", "server.js"]
         <H2 id="create">1. データベースを作る</H2>
         <Steps>
           <li>
-            <To to="/databases">データベース</To> を開き、「データベースを作る」を押します。
+            <To to="/rds">RDS</To>（PostgreSQL）か <To to="/elasticache">ElastiCache</To>（Redis）を開き、「作る」を押します。
           </li>
           <li>
             エンジン（PostgreSQL か Redis）を選び、名前（例: <C>main</C>）を入れて「作る」を押します。
@@ -784,7 +1160,13 @@ env:
             ["API", <C>&lt;環境&gt;/apis/&lt;名前&gt;.yaml</C>, "HTTPRoute"],
             ["バケット", <C>&lt;環境&gt;/buckets/&lt;名前&gt;.yaml</C>, "ConfigMap"],
             ["CDN", <C>&lt;環境&gt;/cdn/&lt;名前&gt;.yaml</C>, "HTTPRoute"],
-            ["データベース", <C>&lt;環境&gt;/databases/&lt;名前&gt;.yaml</C>, "ConfigMap"],
+            ["テーブル", <C>&lt;環境&gt;/tables/&lt;名前&gt;.yaml</C>, "Table（CRD）"],
+            ["ロール", <C>&lt;環境&gt;/roles/&lt;名前&gt;.yaml</C>, "IAMRole（CRD）"],
+            ["配信ストリーム", <C>&lt;環境&gt;/streams/&lt;名前&gt;.yaml</C>, "DeliveryStream（CRD）"],
+            ["スケジュール", <C>&lt;環境&gt;/schedules/&lt;名前&gt;.yaml</C>, "Schedule（CRD）"],
+            ["ユーザープール", <C>&lt;環境&gt;/userpools/&lt;名前&gt;.yaml</C>, "UserPool（CRD）"],
+            ["毎日のスナップショット", <C>&lt;環境&gt;/snapshots/&lt;名前&gt;.yaml</C>, "SnapshotPolicy（CRD）"],
+            ["RDS・ElastiCache", <C>&lt;環境&gt;/databases/&lt;名前&gt;.yaml</C>, "ConfigMap"],
             ["Web アプリ", <C>&lt;環境&gt;/webapps/&lt;名前&gt;.yaml</C>, "WebApp（taramanji cloud の CRD）"],
             ["シークレット", <C>&lt;環境&gt;/secrets/&lt;名前&gt;.yaml</C>, "SealedSecret（暗号化した値）"],
           ]}
@@ -990,10 +1372,11 @@ spec:
         <UL>
           <li>負荷に合わせて関数の台数を増やす（今は 1 台まで）</li>
           <li>自分で決める秘密の環境変数、GHCR・Docker Hub 以外の非公開のイメージ</li>
-          <li>データベースのバックアップ</li>
+          <li>データベースのスナップショットを、Mac mini の外に置くこと（今は同じ機械の中）</li>
+          <li>利用者へのメール（登録の確認・パスワードを忘れたとき）、二段階のログイン、Google などでのログイン</li>
           <li>Web アプリの、プルリクエストごとのプレビュー</li>
           <li>taramanji.com のほかのドメイン、2 階層のサブドメイン</li>
-          <li>順番を守るキュー（FIFO）、時刻を決めて関数を動かすこと</li>
+          <li>順番を守るキュー（FIFO）</li>
           <li>公開バケットの署名付き URL（期限付きで非公開のファイルを渡す）</li>
         </UL>
       </>

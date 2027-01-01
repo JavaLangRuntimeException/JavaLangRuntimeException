@@ -32,7 +32,8 @@ const (
 )
 
 // Kinds はリポジトリのディレクトリ（入れる順。シークレットは、それを読む関数より先）
-var Kinds = []string{gateway.KindDatabases, gateway.KindBuckets, gateway.KindSecrets, gateway.KindFunctions, gateway.KindAPIs, gateway.KindCDN, gateway.KindWebApps, gateway.KindQueues, gateway.KindDomains}
+var Kinds = []string{gateway.KindDatabases, gateway.KindBuckets, gateway.KindSecrets, gateway.KindTables, gateway.KindRoles, gateway.KindFunctions, gateway.KindAPIs, gateway.KindCDN, gateway.KindWebApps, gateway.KindQueues, gateway.KindDomains,
+	gateway.KindStreams, gateway.KindSchedules, gateway.KindUserPools, gateway.KindSnapshots}
 
 type (
 	Status = service.DeployStatus
@@ -257,10 +258,18 @@ func (d *Deployer) objects(kind string, f gateway.ResourceFile) ([]object, error
 		_, err = service.ParseWebAppYAML(f.Name, f.YAML)
 	case gateway.KindQueues:
 		_, err = service.ParseQueueYAML(f.Name, f.YAML)
+	case gateway.KindTables:
+		_, err = service.ParseTableYAML(f.Name, f.YAML)
+	case gateway.KindRoles:
+		_, err = service.ParseRoleYAML(f.Name, f.YAML)
 	case gateway.KindDomains:
 		_, err = service.ParseDomainYAML(f.Name, f.YAML, d.c.Target)
 	default:
-		err = fmt.Errorf("知らない種類 %q", kind)
+		if k, ok := service.CustomKinds[kind]; ok {
+			_, err = service.ParseCustomYAML(k, f.Name, f.YAML)
+		} else {
+			err = fmt.Errorf("知らない種類 %q", kind)
+		}
 	}
 	if err != nil {
 		return nil, err

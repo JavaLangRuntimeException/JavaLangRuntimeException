@@ -121,6 +121,60 @@
   --color-env-dev-ink: var(--env-dev-ink);
 }
 
+/* ガイドの動く絵（components/Flow.tsx）。transform と opacity だけを動かす */
+.flow-ride {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  transform: translateX(var(--to));
+  animation: flow-ride 0.9s cubic-bezier(0.45, 0, 0.3, 1) backwards;
+}
+.flow-ride--stay {
+  animation-name: flow-stay;
+}
+.flow-hop {
+  animation: flow-hop 0.4s 0.8s;
+}
+.flow-no {
+  animation: flow-no 0.4s 0.8s;
+}
+.flow-mark {
+  animation: flow-mark 0.25s 0.85s backwards;
+}
+@keyframes flow-ride {
+  from {
+    transform: translateX(var(--from));
+  }
+}
+@keyframes flow-stay {
+  from {
+    opacity: 0;
+    transform: translateX(var(--to)) scale(0.6);
+  }
+}
+@keyframes flow-hop {
+  40% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes flow-no {
+  25%,
+  75% {
+    transform: translateX(-4px);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+}
+@keyframes flow-mark {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+}
+
 @layer base {
   html {
     background: var(--page);

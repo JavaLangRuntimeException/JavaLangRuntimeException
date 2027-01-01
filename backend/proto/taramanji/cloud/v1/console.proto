@@ -114,6 +114,33 @@ service ConsoleService {
   // メッセージを全部消す（dead なら、失敗したものだけ）
   rpc PurgeQueue(PurgeQueueRequest) returns (PurgeQueueResponse) {}
 
+  // ---- ロール（AWS の IAM ロールにあたる）----
+  // 何を・どれにしてよいか（<環境>/roles/<名前>.yaml の IAMRole。CRD）。関数に付けると、AWS の SDK がそのまま使える
+  rpc ListRoles(ListRolesRequest) returns (ListRolesResponse) {}
+  rpc PreviewRole(PreviewRoleRequest) returns (PreviewRoleResponse) {}
+  rpc ApplyRole(ApplyRoleRequest) returns (ApplyRoleResponse) {}
+  rpc DeleteRole(DeleteRoleRequest) returns (DeleteRoleResponse) {}
+
+  // ---- テーブル（AWS の DynamoDB にあたる）----
+  // キーで引くデータベース（<環境>/tables/<名前>.yaml の Table。CRD）。項目は cloud-core が持つ
+  rpc ListTables(ListTablesRequest) returns (ListTablesResponse) {}
+  rpc PreviewTable(PreviewTableRequest) returns (PreviewTableResponse) {}
+  rpc ApplyTable(ApplyTableRequest) returns (ApplyTableResponse) {}
+  rpc DeleteTable(DeleteTableRequest) returns (DeleteTableResponse) {}
+  // DynamoDB の操作を 1 つする（画面から項目を見る・置く・消すため）
+  rpc RunTable(RunTableRequest) returns (RunTableResponse) {}
+  // 項目を全部消す
+  rpc PurgeTable(PurgeTableRequest) returns (PurgeTableResponse) {}
+
+  // ---- 配信ストリーム（Data Firehose）・スケジュール（EventBridge Scheduler）・ユーザープール（Cognito）・スナップショットの決まり（RDS）----
+  // 定義はどれも CRD 1 つ（<環境>/<kind>/<名前>.yaml）。kind は streams / schedules / userpools / snapshots。中身（spec）は JSON で受け渡す
+  rpc ListResources(ListResourcesRequest) returns (ListResourcesResponse) {}
+  rpc PreviewResource(PreviewResourceRequest) returns (PreviewResourceResponse) {}
+  rpc ApplyResource(ApplyResourceRequest) returns (ApplyResourceResponse) {}
+  rpc DeleteResource(DeleteResourceRequest) returns (DeleteResourceResponse) {}
+  // サービスに問い合わせる・操作する（ログをさがす、今すぐ動かす、利用者を作る、スナップショットをとる・戻すなど）
+  rpc RunService(RunServiceRequest) returns (RunServiceResponse) {}
+
   // ---- デプロイの様子 ----
   // コントローラー（デプロイヤー）が、リポジトリの YAML をクラスターに入れた結果と履歴（Argo CD は使わない）
   rpc ListDeployments(ListDeploymentsRequest) returns (ListDeploymentsResponse) {}
@@ -312,6 +339,8 @@ message GetHostingOptionsResponse {
   // SSR の Web アプリに選べるインスタンスタイプと、その既定
   repeated string server_types = 33;
   string default_server_type = 34;
+  // ロールとテーブルを使えるか（cloud-core が動いているか）
+  bool core_enabled = 35;
 }
 
 message EnvVar {
@@ -362,6 +391,8 @@ message FunctionSpec {
   repeated SecretEnv secrets = 12;
   // つなぐキューの名前。環境変数 QUEUE_<名前>_URL と QUEUE_<名前>_TOKEN が入る
   repeated string queues = 13;
+  // 付けるロールの名前（空なら付けない）
+  string role = 14;
 }
 
 message Function {
@@ -428,7 +459,7 @@ message ApiSpec {
   // ホスト名の先頭（<名前>-apigw-cloud.taramanji.com）。CDN と合わせて、環境の中で重複できない
   string name = 1;
   repeated ApiRoute routes = 2;
-  // 認証: none（だれでも）/ api_key（x-api-key ヘッダーのキーを API Gateway が確かめる）
+  // 認証: none（だれでも）/ api_key（x-api-key ヘッダーのキーを API Gateway が確かめる）/ jwt（user_pool のログインのトークンを確かめる）
   string auth = 3;
   // ブラウザから呼んでよいオリジン（https://x-storage-cloud.taramanji.com など。* はどこからでも）。空なら CORS は関数まかせ
   repeated string cors_origins = 4;
@@ -436,6 +467,8 @@ message ApiSpec {
   repeated ApiKey keys = 5;
   // ログインなしのホスト名（<名前>-api-cloud）でも出す（既定はオフ = 自分だけ）
   bool public = 6;
+  // auth が jwt のときのユーザープール
+  string user_pool = 7;
 }
 
 // API キー（キーそのものは持たない）
@@ -788,7 +821,7 @@ message DeploymentEvent {
 
 // 1 つのリソース（関数・API・CDN・バケット・データベース）のデプロイの様子
 message Deployment {
-  // functions / apis / cdn / buckets / databases / secrets / webapps / queues / domains
+  // functions / apis / cdn / buckets / databases / secrets / webapps / queues / tables / roles / domains
   string kind = 1;
   string name = 2;
   string state = 3;
@@ -1133,4 +1166,207 @@ message PurgeQueueRequest {
 
 message PurgeQueueResponse {
   int64 count = 1;
+}
+
+// ---- ロール ----
+
+message RoleStatement {
+  // Allow / Deny
+  string effect = 1;
+  // dynamodb:GetItem・dynamodb:* など
+  repeated string actions = 2;
+  // table/orders・* など
+  repeated string resources = 3;
+}
+
+message RoleSpec {
+  string name = 1;
+  string description = 2;
+  repeated RoleStatement statements = 3;
+}
+
+message Role {
+  RoleSpec spec = 1;
+  Source source = 2;
+  string arn = 3;
+  // このロールを付けた関数
+  repeated string functions = 4;
+}
+
+message ListRolesRequest {}
+
+message ListRolesResponse {
+  repeated Role roles = 1;
+}
+
+message PreviewRoleRequest {
+  RoleSpec spec = 1;
+}
+
+message PreviewRoleResponse {
+  string yaml = 1;
+}
+
+message ApplyRoleRequest {
+  RoleSpec spec = 1;
+  string yaml = 2;
+  string revision = 3;
+}
+
+message ApplyRoleResponse {
+  Role role = 1;
+}
+
+message DeleteRoleRequest {
+  string name = 1;
+  string revision = 2;
+}
+
+message DeleteRoleResponse {}
+
+// ---- テーブル ----
+
+message TableKey {
+  string name = 1;
+  // S（文字列）/ N（数）/ B（バイト列）
+  string type = 2;
+}
+
+message TableIndex {
+  string name = 1;
+  TableKey partition_key = 2;
+  // なければソートキーなし
+  TableKey sort_key = 3;
+}
+
+message TableSpec {
+  string name = 1;
+  TableKey partition_key = 2;
+  TableKey sort_key = 3;
+  // 消す時刻（UNIX 秒）を入れる属性。空なら自動では消さない
+  string ttl_attribute = 4;
+  repeated TableIndex indexes = 5;
+}
+
+message Table {
+  TableSpec spec = 1;
+  Source source = 2;
+  // 項目の数と大きさ（stats_ready が false なら読めていない）
+  int64 items = 3;
+  int64 bytes = 4;
+  bool stats_ready = 5;
+}
+
+message ListTablesRequest {}
+
+message ListTablesResponse {
+  repeated Table tables = 1;
+  // 1 つのテーブルに置ける量
+  int64 max_bytes = 2;
+}
+
+message PreviewTableRequest {
+  TableSpec spec = 1;
+}
+
+message PreviewTableResponse {
+  string yaml = 1;
+}
+
+message ApplyTableRequest {
+  TableSpec spec = 1;
+  string yaml = 2;
+  string revision = 3;
+}
+
+message ApplyTableResponse {
+  Table table = 1;
+}
+
+message DeleteTableRequest {
+  string name = 1;
+  string revision = 2;
+}
+
+message DeleteTableResponse {}
+
+message RunTableRequest {
+  string name = 1;
+  // Query / Scan / GetItem / PutItem / UpdateItem / DeleteItem
+  string operation = 2;
+  // DynamoDB の JSON（TableName は書かなくてよい）
+  string body = 3;
+}
+
+message RunTableResponse {
+  string body = 1;
+}
+
+message PurgeTableRequest {
+  string name = 1;
+}
+
+message PurgeTableResponse {
+  int64 count = 1;
+}
+
+// 定義が CRD 1 つのリソース
+message CustomResource {
+  string name = 1;
+  // 中身（spec）の JSON。読めない YAML なら空
+  string spec_json = 2;
+  Source source = 3;
+}
+
+message ListResourcesRequest {
+  string kind = 1;
+}
+
+message ListResourcesResponse {
+  repeated CustomResource resources = 1;
+}
+
+message PreviewResourceRequest {
+  string kind = 1;
+  string name = 2;
+  string spec_json = 3;
+}
+
+message PreviewResourceResponse {
+  string yaml = 1;
+  // スケジュールの次の 5 回（UNIX ミリ秒）
+  repeated int64 upcoming_ms = 2;
+}
+
+message ApplyResourceRequest {
+  string kind = 1;
+  string name = 2;
+  // spec_json か yaml のどちらか
+  string spec_json = 3;
+  string yaml = 4;
+  string revision = 5;
+}
+
+message ApplyResourceResponse {
+  CustomResource resource = 1;
+  // 保存はできたが、DNS を登録できなかった理由
+  string dns_problem = 2;
+}
+
+message DeleteResourceRequest {
+  string kind = 1;
+  string name = 2;
+  string revision = 3;
+}
+
+message DeleteResourceResponse {}
+
+message RunServiceRequest {
+  // logs/search・schedules/run・userpools/users・snapshots/create など
+  string operation = 1;
+  string body = 2;
+}
+
+message RunServiceResponse {
+  string body = 1;
 }

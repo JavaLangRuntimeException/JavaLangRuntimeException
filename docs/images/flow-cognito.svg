@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 240" width="800" height="240" role="img" aria-labelledby="t d">
+<title id="t">ログインしてから、API を呼ぶまで</title><desc id="d">1. トークンなしで呼ぶと、関数に届く前に 401 で断られます。2. 用意してある画面で、メールアドレスとパスワードを入れます。3. 1 時間使えるトークンをもらって、アプリに戻ります。4. 今度は付けて呼びます。API Gateway が署名を確かめます。5. 関数には、だれなのかだけが届きます。トークンを読む処理は要りません</desc>
+<style>
+svg{--bg:#fff;--line:#d5dae1;--ink:#16191f;--sub:#414b57}
+@media (prefers-color-scheme:dark){svg{--bg:#171d25;--line:#3a4757;--ink:#e6eaee;--sub:#b1bac4}}
+text{font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;text-anchor:middle;fill:var(--ink)}
+.title{font-size:16px;font-weight:700;text-anchor:start}.name{font-size:13px;fill:var(--sub)}.cap{font-size:15px}.on{font-size:14px;font-weight:600;fill:#16191f}.badt{fill:#c62828}
+.frame{fill:var(--bg);stroke:var(--line)}.road{stroke:var(--line);stroke-width:3;stroke-dasharray:1 8;stroke-linecap:round}
+.box{fill:var(--bg);stroke:var(--line)}.line{fill:none;stroke:var(--sub);stroke-width:1.4}
+.item{fill:#f59a3c}.bad{fill:#fff;stroke:#c62828;stroke-width:1.5}.bg{fill:var(--bg)}.ok{fill:#1a7f37}.no{fill:#c62828}.tick{fill:none;stroke:#fff;stroke-width:2}
+.a{opacity:0;animation:14.6s infinite both cubic-bezier(.45,0,.3,1)}
+@keyframes i0{0%{opacity:1;transform:translate(100px,64px)}6.16%{opacity:1;transform:translate(500px,64px)}17.81%{opacity:1;transform:translate(500px,64px)}17.88%,100%{opacity:0;transform:translate(500px,64px)}}.i0{animation-name:i0;transform:translate(500px,64px)}
+@keyframes c0{0%{opacity:1;}17.81%{opacity:1;}17.88%,100%{opacity:0;}}.c0{animation-name:c0}
+@keyframes i1{0%,17.74%{opacity:0;transform:translate(100px,64px)}17.81%{opacity:1;transform:translate(100px,64px)}23.97%{opacity:1;transform:translate(300px,64px)}35.62%{opacity:1;transform:translate(300px,64px)}35.68%,100%{opacity:0;transform:translate(300px,64px)}}.i1{animation-name:i1;transform:translate(300px,64px)}
+@keyframes c1{0%,17.74%{opacity:0;}17.81%{opacity:1;}35.62%{opacity:1;}35.68%,100%{opacity:0;}}.c1{animation-name:c1}
+@keyframes i2{0%,35.55%{opacity:0;transform:translate(300px,64px)}35.62%{opacity:1;transform:translate(300px,64px)}41.78%{opacity:1;transform:translate(100px,64px)}53.42%{opacity:1;transform:translate(100px,64px)}53.49%,100%{opacity:0;transform:translate(100px,64px)}}.i2{animation-name:i2;transform:translate(100px,64px)}
+@keyframes c2{0%,35.55%{opacity:0;}35.62%{opacity:1;}53.42%{opacity:1;}53.49%,100%{opacity:0;}}.c2{animation-name:c2}
+@keyframes i3{0%,53.36%{opacity:0;transform:translate(100px,64px)}53.42%{opacity:1;transform:translate(100px,64px)}59.59%{opacity:1;transform:translate(500px,64px)}71.23%{opacity:1;transform:translate(500px,64px)}71.3%,100%{opacity:0;transform:translate(500px,64px)}}.i3{animation-name:i3;transform:translate(500px,64px)}
+@keyframes c3{0%,53.36%{opacity:0;}53.42%{opacity:1;}71.23%{opacity:1;}71.3%,100%{opacity:0;}}.c3{animation-name:c3}
+@keyframes i4{0%,71.16%{opacity:0;transform:translate(500px,64px)}71.23%{opacity:1;transform:translate(500px,64px)}77.4%{opacity:1;transform:translate(700px,64px)}100%{opacity:1;transform:translate(700px,64px)}}.i4{animation-name:i4;transform:translate(700px,64px)}
+@keyframes c4{0%,71.16%{opacity:0;}71.23%{opacity:1;}100%{opacity:1;}}.c4{animation-name:c4}
+@keyframes m0{0%,6.1%{opacity:0;}6.16%{opacity:1;}59.59%{opacity:1;}59.66%,100%{opacity:0;}}.m0{animation-name:m0}
+@keyframes m1{0%,23.9%{opacity:0;}23.97%{opacity:1;}100%{opacity:1;}}.m1{animation-name:m1}
+@keyframes m3{0%,59.52%{opacity:0;}59.59%{opacity:1;}100%{opacity:1;}}.m3{animation-name:m3}
+@keyframes m4{0%,77.33%{opacity:0;}77.4%{opacity:1;}100%{opacity:1;}}.m4{animation-name:m4}
+@media (prefers-reduced-motion:reduce){.a{animation:none}.i4,.c4,.last{opacity:1}}
+</style>
+<rect x=".5" y=".5" width="799" height="239" rx="12" class="frame"/>
+<text x="20" y="30" class="title">ログインしてから、API を呼ぶまで</text>
+<path d="M100 122H700" class="road"/>
+<g transform="translate(74 96)"><g transform="scale(2.1667)"><rect width="24" height="24" rx="3" class="box"/><path d="M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM5 20c0-4 3-6.5 7-6.5s7 2.5 7 6.5" class="line"/></g></g><text x="100" y="170" class="name">利用者</text>
+<g transform="translate(274 96)"><g transform="scale(2.1667)"><rect width="24" height="24" rx="3" fill="#c7262c"/><g fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="miter"><circle cx="9" cy="9" r="2.8"/><path d="M4 18.5c0-3.2 2.1-5 5-5s5 1.8 5 5M14.5 6.6a2.8 2.8 0 0 1 0 4.8M16.5 13.9c2 .6 3.5 2.1 3.5 4.6"/></g></g></g><text x="300" y="170" class="name">Cognito</text>
+<g transform="translate(474 96)"><g transform="scale(2.1667)"><rect width="24" height="24" rx="3" fill="#7b3fe4"/><g fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="miter"><path d="M8 5v14M16 5v14M5.5 5h5M13.5 5h5M5.5 19h5M13.5 19h5M3 12h18M18.5 9.5 21 12l-2.5 2.5"/></g></g></g><text x="500" y="170" class="name">API Gateway</text>
+<g transform="translate(674 96)"><g transform="scale(2.1667)"><rect width="24" height="24" rx="3" fill="#d45b07"/><g fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="miter"><rect x="8.5" y="7" width="7" height="10"/><path d="M3.5 12h5M15.5 12h5M18 9.5l2.5 2.5-2.5 2.5M11 10l2 2-2 2"/></g></g></g><text x="700" y="170" class="name">関数</text>
+<g class="a i0"><rect x="-44.48" y="-14" width="88.96" height="28" rx="14" class="item bad"/><text y="5" class="on badt">GET /api</text></g>
+<text x="400" y="216" class="a cap c0">1. トークンなしで呼ぶと、関数に届く前に 401 で断られます</text>
+<g class="a i1"><rect x="-40" y="-14" width="80" height="28" rx="14" class="item"/><text y="5" class="on">ログイン</text></g>
+<text x="400" y="216" class="a cap c1">2. 用意してある画面で、メールアドレスとパスワードを入れます</text>
+<g class="a i2"><rect x="-40" y="-14" width="80" height="28" rx="14" class="item"/><text y="5" class="on">トークン</text></g>
+<text x="400" y="216" class="a cap c2">3. 1 時間使えるトークンをもらって、アプリに戻ります</text>
+<g class="a i3"><rect x="-40" y="-14" width="80" height="28" rx="14" class="item"/><text y="5" class="on">トークン</text></g>
+<text x="400" y="216" class="a cap c3">4. 今度は付けて呼びます。API Gateway が署名を確かめます</text>
+<g class="a i4"><rect x="-33" y="-14" width="66" height="28" rx="14" class="item"/><text y="5" class="on">だれか</text></g>
+<text x="400" y="216" class="a cap c4">5. 関数には、だれなのかだけが届きます。トークンを読む処理は要りません</text>
+<g transform="translate(524 146)"><g class="a m0"><circle r="9" class="bg"/><circle r="8" class="no"/><path d="m-3-3 6 6m0-6-6 6" class="tick"/></g></g>
+<g transform="translate(324 146)"><g class="a m1 last"><circle r="9" class="bg"/><circle r="8" class="ok"/><path d="m-3.6.2 2.6 2.6L3.7-2.4" class="tick"/></g></g>
+<g transform="translate(524 146)"><g class="a m3 last"><circle r="9" class="bg"/><circle r="8" class="ok"/><path d="m-3.6.2 2.6 2.6L3.7-2.4" class="tick"/></g></g>
+<g transform="translate(724 146)"><g class="a m4 last"><circle r="9" class="bg"/><circle r="8" class="ok"/><path d="m-3.6.2 2.6 2.6L3.7-2.4" class="tick"/></g></g>
+</svg>

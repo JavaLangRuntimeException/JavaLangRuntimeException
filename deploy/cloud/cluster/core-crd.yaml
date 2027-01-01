@@ -1,0 +1,91 @@
+# ロール（AWS の IAM ロールにあたる）とテーブル（DynamoDB にあたる）の CRD。定義はアプリ用のリポジトリの <環境>/roles・tables/<名前>.yaml で、
+# デプロイヤーが入れ、cloud-core が読む。決まりは backend/internal/cloud/domain/service の role.go・table.go と同じ。
+# Prune=false: 定義ごと消すと全部のロールとテーブルが消えるので、このファイルを消しても Argo CD には消させない
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: iamroles.cloud.taramanji.com
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  group: cloud.taramanji.com
+  scope: Namespaced
+  names: { kind: IAMRole, listKind: IAMRoleList, plural: iamroles, singular: iamrole, categories: [taramanji] }
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      additionalPrinterColumns:
+        - { name: Description, type: string, jsonPath: .spec.description }
+        - { name: Age, type: date, jsonPath: .metadata.creationTimestamp }
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          x-kubernetes-validations:
+            - { rule: "self.metadata.name.size() <= 40", message: 名前は 40 文字までです }
+          properties:
+            spec:
+              type: object
+              required: [statements]
+              properties:
+                description: { type: string, maxLength: 200 }
+                statements:
+                  type: array
+                  maxItems: 20
+                  items:
+                    type: object
+                    required: [effect, actions, resources]
+                    properties:
+                      effect: { type: string, enum: [Allow, Deny] }
+                      actions: { type: array, minItems: 1, maxItems: 50, items: { type: string, maxLength: 100, pattern: '^(dynamodb|s3|sqs|rds-db|logs|firehose):[A-Za-z]*\*?$' } }
+                      resources: { type: array, minItems: 1, maxItems: 50, items: { type: string, maxLength: 330, pattern: '^(\*|[a-z-]+/[A-Za-z0-9._/#*-]+)$' } }
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: tables.cloud.taramanji.com
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  group: cloud.taramanji.com
+  scope: Namespaced
+  names: { kind: Table, listKind: TableList, plural: tables, singular: table, categories: [taramanji] }
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      additionalPrinterColumns:
+        - { name: Partition, type: string, jsonPath: .spec.partitionKey.name }
+        - { name: Sort, type: string, jsonPath: .spec.sortKey.name }
+        - { name: TTL, type: string, jsonPath: .spec.ttlAttribute }
+        - { name: Age, type: date, jsonPath: .metadata.creationTimestamp }
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          x-kubernetes-validations:
+            - { rule: "self.metadata.name.size() >= 3 && self.metadata.name.size() <= 40", message: 名前は 3〜40 文字です }
+          properties:
+            spec:
+              type: object
+              required: [partitionKey]
+              properties:
+                partitionKey: &key
+                  type: object
+                  required: [name, type]
+                  properties:
+                    name: { type: string, maxLength: 100, pattern: "^[A-Za-z0-9_.-]+$" }
+                    type: { type: string, enum: [S, N, B] }
+                sortKey: *key
+                ttlAttribute: { type: string, maxLength: 100, pattern: "^[A-Za-z0-9_.-]+$" }
+                indexes:
+                  type: array
+                  maxItems: 5
+                  items:
+                    type: object
+                    required: [name, partitionKey]
+                    properties:
+                      name: { type: string, minLength: 3, maxLength: 100, pattern: "^[A-Za-z0-9_.-]+$" }
+                      partitionKey: *key
+                      sortKey: *key

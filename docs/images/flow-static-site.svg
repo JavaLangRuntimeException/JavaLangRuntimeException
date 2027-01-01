@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 240" width="800" height="240" role="img" aria-labelledby="t d">
+<title id="t">バケットのファイルが届くまで</title><desc id="d">1. はじめての人が開きます。キャッシュはまだありません。2. CDN が、バケットまで取りに行きます。3. CDN が、写しを手元に残します。4. 利用者に返します。5. 次の人からは…。6. CDN がすぐに返します。バケットは何もしません</desc>
+<style>
+svg{--bg:#fff;--line:#d5dae1;--ink:#16191f;--sub:#414b57}
+@media (prefers-color-scheme:dark){svg{--bg:#171d25;--line:#3a4757;--ink:#e6eaee;--sub:#b1bac4}}
+text{font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;text-anchor:middle;fill:var(--ink)}
+.title{font-size:16px;font-weight:700;text-anchor:start}.name{font-size:13px;fill:var(--sub)}.cap{font-size:15px}.on{font-size:14px;font-weight:600;fill:#16191f}.badt{fill:#c62828}
+.frame{fill:var(--bg);stroke:var(--line)}.road{stroke:var(--line);stroke-width:3;stroke-dasharray:1 8;stroke-linecap:round}
+.box{fill:var(--bg);stroke:var(--line)}.line{fill:none;stroke:var(--sub);stroke-width:1.4}
+.item{fill:#f59a3c}.bad{fill:#fff;stroke:#c62828;stroke-width:1.5}.bg{fill:var(--bg)}.ok{fill:#1a7f37}.no{fill:#c62828}.tick{fill:none;stroke:#fff;stroke-width:2}
+.a{opacity:0;animation:17.200000000000003s infinite both cubic-bezier(.45,0,.3,1)}
+@keyframes i0{0%{opacity:1;transform:translate(133.33333333333334px,64px)}5.23%{opacity:1;transform:translate(400px,64px)}15.12%{opacity:1;transform:translate(400px,64px)}15.17%,100%{opacity:0;transform:translate(400px,64px)}}.i0{animation-name:i0;transform:translate(400px,64px)}
+@keyframes c0{0%{opacity:1;}15.12%{opacity:1;}15.17%,100%{opacity:0;}}.c0{animation-name:c0}
+@keyframes i1{0%,15.06%{opacity:0;transform:translate(400px,64px)}15.12%{opacity:1;transform:translate(400px,64px)}20.35%{opacity:1;transform:translate(666.6666666666667px,64px)}30.23%{opacity:1;transform:translate(666.6666666666667px,64px)}30.29%,100%{opacity:0;transform:translate(666.6666666666667px,64px)}}.i1{animation-name:i1;transform:translate(666.6666666666667px,64px)}
+@keyframes c1{0%,15.06%{opacity:0;}15.12%{opacity:1;}30.23%{opacity:1;}30.29%,100%{opacity:0;}}.c1{animation-name:c1}
+@keyframes i2{0%,30.17%{opacity:0;transform:translate(666.6666666666667px,64px)}30.23%{opacity:1;transform:translate(666.6666666666667px,64px)}35.47%{opacity:1;transform:translate(400px,64px)}45.35%{opacity:1;transform:translate(400px,64px)}45.41%,100%{opacity:0;transform:translate(400px,64px)}}.i2{animation-name:i2;transform:translate(400px,64px)}
+@keyframes c2{0%,30.17%{opacity:0;}30.23%{opacity:1;}45.35%{opacity:1;}45.41%,100%{opacity:0;}}.c2{animation-name:c2}
+@keyframes i3{0%,45.29%{opacity:0;transform:translate(400px,64px)}45.35%{opacity:1;transform:translate(400px,64px)}50.58%{opacity:1;transform:translate(133.33333333333334px,64px)}60.47%{opacity:1;transform:translate(133.33333333333334px,64px)}60.52%,100%{opacity:0;transform:translate(133.33333333333334px,64px)}}.i3{animation-name:i3;transform:translate(133.33333333333334px,64px)}
+@keyframes c3{0%,45.29%{opacity:0;}45.35%{opacity:1;}60.47%{opacity:1;}60.52%,100%{opacity:0;}}.c3{animation-name:c3}
+@keyframes i4{0%,60.41%{opacity:0;transform:translate(133.33333333333334px,64px)}60.47%{opacity:1;transform:translate(133.33333333333334px,64px)}65.7%{opacity:1;transform:translate(400px,64px)}75.58%{opacity:1;transform:translate(400px,64px)}75.64%,100%{opacity:0;transform:translate(400px,64px)}}.i4{animation-name:i4;transform:translate(400px,64px)}
+@keyframes c4{0%,60.41%{opacity:0;}60.47%{opacity:1;}75.58%{opacity:1;}75.64%,100%{opacity:0;}}.c4{animation-name:c4}
+@keyframes i5{0%,75.52%{opacity:0;transform:translate(400px,64px)}75.58%{opacity:1;transform:translate(400px,64px)}80.81%{opacity:1;transform:translate(133.33333333333334px,64px)}100%{opacity:1;transform:translate(133.33333333333334px,64px)}}.i5{animation-name:i5;transform:translate(133.33333333333334px,64px)}
+@keyframes c5{0%,75.52%{opacity:0;}75.58%{opacity:1;}100%{opacity:1;}}.c5{animation-name:c5}
+@keyframes m3{0%,50.52%{opacity:0;}50.58%{opacity:1;}80.81%{opacity:1;}80.87%,100%{opacity:0;}}.m3{animation-name:m3}
+@keyframes m5{0%,80.76%{opacity:0;}80.81%{opacity:1;}100%{opacity:1;}}.m5{animation-name:m5}
+@media (prefers-reduced-motion:reduce){.a{animation:none}.i5,.c5,.last{opacity:1}}
+</style>
+<rect x=".5" y=".5" width="799" height="239" rx="12" class="frame"/>
+<text x="20" y="30" class="title">バケットのファイルが届くまで</text>
+<path d="M133.33333333333334 122H666.6666666666667" class="road"/>
+<g transform="translate(107.33333333333334 96)"><g transform="scale(2.1667)"><rect width="24" height="24" rx="3" class="box"/><path d="M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM5 20c0-4 3-6.5 7-6.5s7 2.5 7 6.5" class="line"/></g></g><text x="133.33333333333334" y="170" class="name">利用者</text>
+<g transform="translate(374 96)"><g transform="scale(2.1667)"><rect width="24" height="24" rx="3" fill="#7b3fe4"/><g fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="miter"><circle cx="12" cy="12" r="5"/><path d="M7 12h10M12 7c-2.4 2.8-2.4 7.2 0 10M12 7c2.4 2.8 2.4 7.2 0 10M12 3.5V7M12 17v3.5M3.5 12H7M17 12h3.5"/></g></g></g><text x="400" y="170" class="name">CDN</text>
+<g transform="translate(640.6666666666667 96)"><g transform="scale(2.1667)"><rect width="24" height="24" rx="3" fill="#3f8624"/><g fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="miter"><ellipse cx="12" cy="7" rx="7" ry="2.5"/><path d="M5 7l1.8 11c.2 1.2 2.5 2 5.2 2s5-.8 5.2-2L19 7M5.7 11.5c1.3 1 3.6 1.5 6.3 1.5s5-.5 6.3-1.5"/></g></g></g><text x="666.6666666666667" y="170" class="name">バケット</text>
+<g class="a i0"><rect x="-24.18" y="-14" width="48.36" height="28" rx="14" class="item"/><text y="5" class="on">GET</text></g>
+<text x="400" y="216" class="a cap c0">1. はじめての人が開きます。キャッシュはまだありません</text>
+<g class="a i1"><rect x="-24.18" y="-14" width="48.36" height="28" rx="14" class="item"/><text y="5" class="on">GET</text></g>
+<text x="400" y="216" class="a cap c1">2. CDN が、バケットまで取りに行きます</text>
+<g class="a i2"><rect x="-52.6" y="-14" width="105.2" height="28" rx="14" class="item"/><text y="5" class="on">index.html</text></g>
+<text x="400" y="216" class="a cap c2">3. CDN が、写しを手元に残します</text>
+<g class="a i3"><rect x="-52.6" y="-14" width="105.2" height="28" rx="14" class="item"/><text y="5" class="on">index.html</text></g>
+<text x="400" y="216" class="a cap c3">4. 利用者に返します</text>
+<g class="a i4"><rect x="-24.18" y="-14" width="48.36" height="28" rx="14" class="item"/><text y="5" class="on">GET</text></g>
+<text x="400" y="216" class="a cap c4">5. 次の人からは…</text>
+<g class="a i5"><rect x="-52.6" y="-14" width="105.2" height="28" rx="14" class="item"/><text y="5" class="on">index.html</text></g>
+<text x="400" y="216" class="a cap c5">6. CDN がすぐに返します。バケットは何もしません</text>
+<g transform="translate(157.33333333333334 146)"><g class="a m3"><circle r="9" class="bg"/><circle r="8" class="ok"/><path d="m-3.6.2 2.6 2.6L3.7-2.4" class="tick"/></g></g>
+<g transform="translate(157.33333333333334 146)"><g class="a m5 last"><circle r="9" class="bg"/><circle r="8" class="ok"/><path d="m-3.6.2 2.6 2.6L3.7-2.4" class="tick"/></g></g>
+</svg>

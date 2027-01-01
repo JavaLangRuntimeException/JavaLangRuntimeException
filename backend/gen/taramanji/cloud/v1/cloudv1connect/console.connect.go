@@ -184,6 +184,50 @@ const (
 	// ConsoleServicePurgeQueueProcedure is the fully-qualified name of the ConsoleService's PurgeQueue
 	// RPC.
 	ConsoleServicePurgeQueueProcedure = "/taramanji.cloud.v1.ConsoleService/PurgeQueue"
+	// ConsoleServiceListRolesProcedure is the fully-qualified name of the ConsoleService's ListRoles
+	// RPC.
+	ConsoleServiceListRolesProcedure = "/taramanji.cloud.v1.ConsoleService/ListRoles"
+	// ConsoleServicePreviewRoleProcedure is the fully-qualified name of the ConsoleService's
+	// PreviewRole RPC.
+	ConsoleServicePreviewRoleProcedure = "/taramanji.cloud.v1.ConsoleService/PreviewRole"
+	// ConsoleServiceApplyRoleProcedure is the fully-qualified name of the ConsoleService's ApplyRole
+	// RPC.
+	ConsoleServiceApplyRoleProcedure = "/taramanji.cloud.v1.ConsoleService/ApplyRole"
+	// ConsoleServiceDeleteRoleProcedure is the fully-qualified name of the ConsoleService's DeleteRole
+	// RPC.
+	ConsoleServiceDeleteRoleProcedure = "/taramanji.cloud.v1.ConsoleService/DeleteRole"
+	// ConsoleServiceListTablesProcedure is the fully-qualified name of the ConsoleService's ListTables
+	// RPC.
+	ConsoleServiceListTablesProcedure = "/taramanji.cloud.v1.ConsoleService/ListTables"
+	// ConsoleServicePreviewTableProcedure is the fully-qualified name of the ConsoleService's
+	// PreviewTable RPC.
+	ConsoleServicePreviewTableProcedure = "/taramanji.cloud.v1.ConsoleService/PreviewTable"
+	// ConsoleServiceApplyTableProcedure is the fully-qualified name of the ConsoleService's ApplyTable
+	// RPC.
+	ConsoleServiceApplyTableProcedure = "/taramanji.cloud.v1.ConsoleService/ApplyTable"
+	// ConsoleServiceDeleteTableProcedure is the fully-qualified name of the ConsoleService's
+	// DeleteTable RPC.
+	ConsoleServiceDeleteTableProcedure = "/taramanji.cloud.v1.ConsoleService/DeleteTable"
+	// ConsoleServiceRunTableProcedure is the fully-qualified name of the ConsoleService's RunTable RPC.
+	ConsoleServiceRunTableProcedure = "/taramanji.cloud.v1.ConsoleService/RunTable"
+	// ConsoleServicePurgeTableProcedure is the fully-qualified name of the ConsoleService's PurgeTable
+	// RPC.
+	ConsoleServicePurgeTableProcedure = "/taramanji.cloud.v1.ConsoleService/PurgeTable"
+	// ConsoleServiceListResourcesProcedure is the fully-qualified name of the ConsoleService's
+	// ListResources RPC.
+	ConsoleServiceListResourcesProcedure = "/taramanji.cloud.v1.ConsoleService/ListResources"
+	// ConsoleServicePreviewResourceProcedure is the fully-qualified name of the ConsoleService's
+	// PreviewResource RPC.
+	ConsoleServicePreviewResourceProcedure = "/taramanji.cloud.v1.ConsoleService/PreviewResource"
+	// ConsoleServiceApplyResourceProcedure is the fully-qualified name of the ConsoleService's
+	// ApplyResource RPC.
+	ConsoleServiceApplyResourceProcedure = "/taramanji.cloud.v1.ConsoleService/ApplyResource"
+	// ConsoleServiceDeleteResourceProcedure is the fully-qualified name of the ConsoleService's
+	// DeleteResource RPC.
+	ConsoleServiceDeleteResourceProcedure = "/taramanji.cloud.v1.ConsoleService/DeleteResource"
+	// ConsoleServiceRunServiceProcedure is the fully-qualified name of the ConsoleService's RunService
+	// RPC.
+	ConsoleServiceRunServiceProcedure = "/taramanji.cloud.v1.ConsoleService/RunService"
 	// ConsoleServiceListDeploymentsProcedure is the fully-qualified name of the ConsoleService's
 	// ListDeployments RPC.
 	ConsoleServiceListDeploymentsProcedure = "/taramanji.cloud.v1.ConsoleService/ListDeployments"
@@ -285,6 +329,30 @@ type ConsoleServiceClient interface {
 	RedriveQueue(context.Context, *connect.Request[v1.RedriveQueueRequest]) (*connect.Response[v1.RedriveQueueResponse], error)
 	// メッセージを全部消す（dead なら、失敗したものだけ）
 	PurgeQueue(context.Context, *connect.Request[v1.PurgeQueueRequest]) (*connect.Response[v1.PurgeQueueResponse], error)
+	// ---- ロール（AWS の IAM ロールにあたる）----
+	// 何を・どれにしてよいか（<環境>/roles/<名前>.yaml の IAMRole。CRD）。関数に付けると、AWS の SDK がそのまま使える
+	ListRoles(context.Context, *connect.Request[v1.ListRolesRequest]) (*connect.Response[v1.ListRolesResponse], error)
+	PreviewRole(context.Context, *connect.Request[v1.PreviewRoleRequest]) (*connect.Response[v1.PreviewRoleResponse], error)
+	ApplyRole(context.Context, *connect.Request[v1.ApplyRoleRequest]) (*connect.Response[v1.ApplyRoleResponse], error)
+	DeleteRole(context.Context, *connect.Request[v1.DeleteRoleRequest]) (*connect.Response[v1.DeleteRoleResponse], error)
+	// ---- テーブル（AWS の DynamoDB にあたる）----
+	// キーで引くデータベース（<環境>/tables/<名前>.yaml の Table。CRD）。項目は cloud-core が持つ
+	ListTables(context.Context, *connect.Request[v1.ListTablesRequest]) (*connect.Response[v1.ListTablesResponse], error)
+	PreviewTable(context.Context, *connect.Request[v1.PreviewTableRequest]) (*connect.Response[v1.PreviewTableResponse], error)
+	ApplyTable(context.Context, *connect.Request[v1.ApplyTableRequest]) (*connect.Response[v1.ApplyTableResponse], error)
+	DeleteTable(context.Context, *connect.Request[v1.DeleteTableRequest]) (*connect.Response[v1.DeleteTableResponse], error)
+	// DynamoDB の操作を 1 つする（画面から項目を見る・置く・消すため）
+	RunTable(context.Context, *connect.Request[v1.RunTableRequest]) (*connect.Response[v1.RunTableResponse], error)
+	// 項目を全部消す
+	PurgeTable(context.Context, *connect.Request[v1.PurgeTableRequest]) (*connect.Response[v1.PurgeTableResponse], error)
+	// ---- 配信ストリーム（Data Firehose）・スケジュール（EventBridge Scheduler）・ユーザープール（Cognito）・スナップショットの決まり（RDS）----
+	// 定義はどれも CRD 1 つ（<環境>/<kind>/<名前>.yaml）。kind は streams / schedules / userpools / snapshots。中身（spec）は JSON で受け渡す
+	ListResources(context.Context, *connect.Request[v1.ListResourcesRequest]) (*connect.Response[v1.ListResourcesResponse], error)
+	PreviewResource(context.Context, *connect.Request[v1.PreviewResourceRequest]) (*connect.Response[v1.PreviewResourceResponse], error)
+	ApplyResource(context.Context, *connect.Request[v1.ApplyResourceRequest]) (*connect.Response[v1.ApplyResourceResponse], error)
+	DeleteResource(context.Context, *connect.Request[v1.DeleteResourceRequest]) (*connect.Response[v1.DeleteResourceResponse], error)
+	// サービスに問い合わせる・操作する（ログをさがす、今すぐ動かす、利用者を作る、スナップショットをとる・戻すなど）
+	RunService(context.Context, *connect.Request[v1.RunServiceRequest]) (*connect.Response[v1.RunServiceResponse], error)
 	// ---- デプロイの様子 ----
 	// コントローラー（デプロイヤー）が、リポジトリの YAML をクラスターに入れた結果と履歴（Argo CD は使わない）
 	ListDeployments(context.Context, *connect.Request[v1.ListDeploymentsRequest]) (*connect.Response[v1.ListDeploymentsResponse], error)
@@ -609,6 +677,96 @@ func NewConsoleServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(consoleServiceMethods.ByName("PurgeQueue")),
 			connect.WithClientOptions(opts...),
 		),
+		listRoles: connect.NewClient[v1.ListRolesRequest, v1.ListRolesResponse](
+			httpClient,
+			baseURL+ConsoleServiceListRolesProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("ListRoles")),
+			connect.WithClientOptions(opts...),
+		),
+		previewRole: connect.NewClient[v1.PreviewRoleRequest, v1.PreviewRoleResponse](
+			httpClient,
+			baseURL+ConsoleServicePreviewRoleProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("PreviewRole")),
+			connect.WithClientOptions(opts...),
+		),
+		applyRole: connect.NewClient[v1.ApplyRoleRequest, v1.ApplyRoleResponse](
+			httpClient,
+			baseURL+ConsoleServiceApplyRoleProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("ApplyRole")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteRole: connect.NewClient[v1.DeleteRoleRequest, v1.DeleteRoleResponse](
+			httpClient,
+			baseURL+ConsoleServiceDeleteRoleProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("DeleteRole")),
+			connect.WithClientOptions(opts...),
+		),
+		listTables: connect.NewClient[v1.ListTablesRequest, v1.ListTablesResponse](
+			httpClient,
+			baseURL+ConsoleServiceListTablesProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("ListTables")),
+			connect.WithClientOptions(opts...),
+		),
+		previewTable: connect.NewClient[v1.PreviewTableRequest, v1.PreviewTableResponse](
+			httpClient,
+			baseURL+ConsoleServicePreviewTableProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("PreviewTable")),
+			connect.WithClientOptions(opts...),
+		),
+		applyTable: connect.NewClient[v1.ApplyTableRequest, v1.ApplyTableResponse](
+			httpClient,
+			baseURL+ConsoleServiceApplyTableProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("ApplyTable")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteTable: connect.NewClient[v1.DeleteTableRequest, v1.DeleteTableResponse](
+			httpClient,
+			baseURL+ConsoleServiceDeleteTableProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("DeleteTable")),
+			connect.WithClientOptions(opts...),
+		),
+		runTable: connect.NewClient[v1.RunTableRequest, v1.RunTableResponse](
+			httpClient,
+			baseURL+ConsoleServiceRunTableProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("RunTable")),
+			connect.WithClientOptions(opts...),
+		),
+		purgeTable: connect.NewClient[v1.PurgeTableRequest, v1.PurgeTableResponse](
+			httpClient,
+			baseURL+ConsoleServicePurgeTableProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("PurgeTable")),
+			connect.WithClientOptions(opts...),
+		),
+		listResources: connect.NewClient[v1.ListResourcesRequest, v1.ListResourcesResponse](
+			httpClient,
+			baseURL+ConsoleServiceListResourcesProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("ListResources")),
+			connect.WithClientOptions(opts...),
+		),
+		previewResource: connect.NewClient[v1.PreviewResourceRequest, v1.PreviewResourceResponse](
+			httpClient,
+			baseURL+ConsoleServicePreviewResourceProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("PreviewResource")),
+			connect.WithClientOptions(opts...),
+		),
+		applyResource: connect.NewClient[v1.ApplyResourceRequest, v1.ApplyResourceResponse](
+			httpClient,
+			baseURL+ConsoleServiceApplyResourceProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("ApplyResource")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteResource: connect.NewClient[v1.DeleteResourceRequest, v1.DeleteResourceResponse](
+			httpClient,
+			baseURL+ConsoleServiceDeleteResourceProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("DeleteResource")),
+			connect.WithClientOptions(opts...),
+		),
+		runService: connect.NewClient[v1.RunServiceRequest, v1.RunServiceResponse](
+			httpClient,
+			baseURL+ConsoleServiceRunServiceProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("RunService")),
+			connect.WithClientOptions(opts...),
+		),
 		listDeployments: connect.NewClient[v1.ListDeploymentsRequest, v1.ListDeploymentsResponse](
 			httpClient,
 			baseURL+ConsoleServiceListDeploymentsProcedure,
@@ -677,6 +835,21 @@ type consoleServiceClient struct {
 	sendQueueMessage    *connect.Client[v1.SendQueueMessageRequest, v1.SendQueueMessageResponse]
 	redriveQueue        *connect.Client[v1.RedriveQueueRequest, v1.RedriveQueueResponse]
 	purgeQueue          *connect.Client[v1.PurgeQueueRequest, v1.PurgeQueueResponse]
+	listRoles           *connect.Client[v1.ListRolesRequest, v1.ListRolesResponse]
+	previewRole         *connect.Client[v1.PreviewRoleRequest, v1.PreviewRoleResponse]
+	applyRole           *connect.Client[v1.ApplyRoleRequest, v1.ApplyRoleResponse]
+	deleteRole          *connect.Client[v1.DeleteRoleRequest, v1.DeleteRoleResponse]
+	listTables          *connect.Client[v1.ListTablesRequest, v1.ListTablesResponse]
+	previewTable        *connect.Client[v1.PreviewTableRequest, v1.PreviewTableResponse]
+	applyTable          *connect.Client[v1.ApplyTableRequest, v1.ApplyTableResponse]
+	deleteTable         *connect.Client[v1.DeleteTableRequest, v1.DeleteTableResponse]
+	runTable            *connect.Client[v1.RunTableRequest, v1.RunTableResponse]
+	purgeTable          *connect.Client[v1.PurgeTableRequest, v1.PurgeTableResponse]
+	listResources       *connect.Client[v1.ListResourcesRequest, v1.ListResourcesResponse]
+	previewResource     *connect.Client[v1.PreviewResourceRequest, v1.PreviewResourceResponse]
+	applyResource       *connect.Client[v1.ApplyResourceRequest, v1.ApplyResourceResponse]
+	deleteResource      *connect.Client[v1.DeleteResourceRequest, v1.DeleteResourceResponse]
+	runService          *connect.Client[v1.RunServiceRequest, v1.RunServiceResponse]
 	listDeployments     *connect.Client[v1.ListDeploymentsRequest, v1.ListDeploymentsResponse]
 	syncAlerts          *connect.Client[v1.SyncAlertsRequest, v1.SyncAlertsResponse]
 }
@@ -936,6 +1109,81 @@ func (c *consoleServiceClient) PurgeQueue(ctx context.Context, req *connect.Requ
 	return c.purgeQueue.CallUnary(ctx, req)
 }
 
+// ListRoles calls taramanji.cloud.v1.ConsoleService.ListRoles.
+func (c *consoleServiceClient) ListRoles(ctx context.Context, req *connect.Request[v1.ListRolesRequest]) (*connect.Response[v1.ListRolesResponse], error) {
+	return c.listRoles.CallUnary(ctx, req)
+}
+
+// PreviewRole calls taramanji.cloud.v1.ConsoleService.PreviewRole.
+func (c *consoleServiceClient) PreviewRole(ctx context.Context, req *connect.Request[v1.PreviewRoleRequest]) (*connect.Response[v1.PreviewRoleResponse], error) {
+	return c.previewRole.CallUnary(ctx, req)
+}
+
+// ApplyRole calls taramanji.cloud.v1.ConsoleService.ApplyRole.
+func (c *consoleServiceClient) ApplyRole(ctx context.Context, req *connect.Request[v1.ApplyRoleRequest]) (*connect.Response[v1.ApplyRoleResponse], error) {
+	return c.applyRole.CallUnary(ctx, req)
+}
+
+// DeleteRole calls taramanji.cloud.v1.ConsoleService.DeleteRole.
+func (c *consoleServiceClient) DeleteRole(ctx context.Context, req *connect.Request[v1.DeleteRoleRequest]) (*connect.Response[v1.DeleteRoleResponse], error) {
+	return c.deleteRole.CallUnary(ctx, req)
+}
+
+// ListTables calls taramanji.cloud.v1.ConsoleService.ListTables.
+func (c *consoleServiceClient) ListTables(ctx context.Context, req *connect.Request[v1.ListTablesRequest]) (*connect.Response[v1.ListTablesResponse], error) {
+	return c.listTables.CallUnary(ctx, req)
+}
+
+// PreviewTable calls taramanji.cloud.v1.ConsoleService.PreviewTable.
+func (c *consoleServiceClient) PreviewTable(ctx context.Context, req *connect.Request[v1.PreviewTableRequest]) (*connect.Response[v1.PreviewTableResponse], error) {
+	return c.previewTable.CallUnary(ctx, req)
+}
+
+// ApplyTable calls taramanji.cloud.v1.ConsoleService.ApplyTable.
+func (c *consoleServiceClient) ApplyTable(ctx context.Context, req *connect.Request[v1.ApplyTableRequest]) (*connect.Response[v1.ApplyTableResponse], error) {
+	return c.applyTable.CallUnary(ctx, req)
+}
+
+// DeleteTable calls taramanji.cloud.v1.ConsoleService.DeleteTable.
+func (c *consoleServiceClient) DeleteTable(ctx context.Context, req *connect.Request[v1.DeleteTableRequest]) (*connect.Response[v1.DeleteTableResponse], error) {
+	return c.deleteTable.CallUnary(ctx, req)
+}
+
+// RunTable calls taramanji.cloud.v1.ConsoleService.RunTable.
+func (c *consoleServiceClient) RunTable(ctx context.Context, req *connect.Request[v1.RunTableRequest]) (*connect.Response[v1.RunTableResponse], error) {
+	return c.runTable.CallUnary(ctx, req)
+}
+
+// PurgeTable calls taramanji.cloud.v1.ConsoleService.PurgeTable.
+func (c *consoleServiceClient) PurgeTable(ctx context.Context, req *connect.Request[v1.PurgeTableRequest]) (*connect.Response[v1.PurgeTableResponse], error) {
+	return c.purgeTable.CallUnary(ctx, req)
+}
+
+// ListResources calls taramanji.cloud.v1.ConsoleService.ListResources.
+func (c *consoleServiceClient) ListResources(ctx context.Context, req *connect.Request[v1.ListResourcesRequest]) (*connect.Response[v1.ListResourcesResponse], error) {
+	return c.listResources.CallUnary(ctx, req)
+}
+
+// PreviewResource calls taramanji.cloud.v1.ConsoleService.PreviewResource.
+func (c *consoleServiceClient) PreviewResource(ctx context.Context, req *connect.Request[v1.PreviewResourceRequest]) (*connect.Response[v1.PreviewResourceResponse], error) {
+	return c.previewResource.CallUnary(ctx, req)
+}
+
+// ApplyResource calls taramanji.cloud.v1.ConsoleService.ApplyResource.
+func (c *consoleServiceClient) ApplyResource(ctx context.Context, req *connect.Request[v1.ApplyResourceRequest]) (*connect.Response[v1.ApplyResourceResponse], error) {
+	return c.applyResource.CallUnary(ctx, req)
+}
+
+// DeleteResource calls taramanji.cloud.v1.ConsoleService.DeleteResource.
+func (c *consoleServiceClient) DeleteResource(ctx context.Context, req *connect.Request[v1.DeleteResourceRequest]) (*connect.Response[v1.DeleteResourceResponse], error) {
+	return c.deleteResource.CallUnary(ctx, req)
+}
+
+// RunService calls taramanji.cloud.v1.ConsoleService.RunService.
+func (c *consoleServiceClient) RunService(ctx context.Context, req *connect.Request[v1.RunServiceRequest]) (*connect.Response[v1.RunServiceResponse], error) {
+	return c.runService.CallUnary(ctx, req)
+}
+
 // ListDeployments calls taramanji.cloud.v1.ConsoleService.ListDeployments.
 func (c *consoleServiceClient) ListDeployments(ctx context.Context, req *connect.Request[v1.ListDeploymentsRequest]) (*connect.Response[v1.ListDeploymentsResponse], error) {
 	return c.listDeployments.CallUnary(ctx, req)
@@ -1039,6 +1287,30 @@ type ConsoleServiceHandler interface {
 	RedriveQueue(context.Context, *connect.Request[v1.RedriveQueueRequest]) (*connect.Response[v1.RedriveQueueResponse], error)
 	// メッセージを全部消す（dead なら、失敗したものだけ）
 	PurgeQueue(context.Context, *connect.Request[v1.PurgeQueueRequest]) (*connect.Response[v1.PurgeQueueResponse], error)
+	// ---- ロール（AWS の IAM ロールにあたる）----
+	// 何を・どれにしてよいか（<環境>/roles/<名前>.yaml の IAMRole。CRD）。関数に付けると、AWS の SDK がそのまま使える
+	ListRoles(context.Context, *connect.Request[v1.ListRolesRequest]) (*connect.Response[v1.ListRolesResponse], error)
+	PreviewRole(context.Context, *connect.Request[v1.PreviewRoleRequest]) (*connect.Response[v1.PreviewRoleResponse], error)
+	ApplyRole(context.Context, *connect.Request[v1.ApplyRoleRequest]) (*connect.Response[v1.ApplyRoleResponse], error)
+	DeleteRole(context.Context, *connect.Request[v1.DeleteRoleRequest]) (*connect.Response[v1.DeleteRoleResponse], error)
+	// ---- テーブル（AWS の DynamoDB にあたる）----
+	// キーで引くデータベース（<環境>/tables/<名前>.yaml の Table。CRD）。項目は cloud-core が持つ
+	ListTables(context.Context, *connect.Request[v1.ListTablesRequest]) (*connect.Response[v1.ListTablesResponse], error)
+	PreviewTable(context.Context, *connect.Request[v1.PreviewTableRequest]) (*connect.Response[v1.PreviewTableResponse], error)
+	ApplyTable(context.Context, *connect.Request[v1.ApplyTableRequest]) (*connect.Response[v1.ApplyTableResponse], error)
+	DeleteTable(context.Context, *connect.Request[v1.DeleteTableRequest]) (*connect.Response[v1.DeleteTableResponse], error)
+	// DynamoDB の操作を 1 つする（画面から項目を見る・置く・消すため）
+	RunTable(context.Context, *connect.Request[v1.RunTableRequest]) (*connect.Response[v1.RunTableResponse], error)
+	// 項目を全部消す
+	PurgeTable(context.Context, *connect.Request[v1.PurgeTableRequest]) (*connect.Response[v1.PurgeTableResponse], error)
+	// ---- 配信ストリーム（Data Firehose）・スケジュール（EventBridge Scheduler）・ユーザープール（Cognito）・スナップショットの決まり（RDS）----
+	// 定義はどれも CRD 1 つ（<環境>/<kind>/<名前>.yaml）。kind は streams / schedules / userpools / snapshots。中身（spec）は JSON で受け渡す
+	ListResources(context.Context, *connect.Request[v1.ListResourcesRequest]) (*connect.Response[v1.ListResourcesResponse], error)
+	PreviewResource(context.Context, *connect.Request[v1.PreviewResourceRequest]) (*connect.Response[v1.PreviewResourceResponse], error)
+	ApplyResource(context.Context, *connect.Request[v1.ApplyResourceRequest]) (*connect.Response[v1.ApplyResourceResponse], error)
+	DeleteResource(context.Context, *connect.Request[v1.DeleteResourceRequest]) (*connect.Response[v1.DeleteResourceResponse], error)
+	// サービスに問い合わせる・操作する（ログをさがす、今すぐ動かす、利用者を作る、スナップショットをとる・戻すなど）
+	RunService(context.Context, *connect.Request[v1.RunServiceRequest]) (*connect.Response[v1.RunServiceResponse], error)
 	// ---- デプロイの様子 ----
 	// コントローラー（デプロイヤー）が、リポジトリの YAML をクラスターに入れた結果と履歴（Argo CD は使わない）
 	ListDeployments(context.Context, *connect.Request[v1.ListDeploymentsRequest]) (*connect.Response[v1.ListDeploymentsResponse], error)
@@ -1359,6 +1631,96 @@ func NewConsoleServiceHandler(svc ConsoleServiceHandler, opts ...connect.Handler
 		connect.WithSchema(consoleServiceMethods.ByName("PurgeQueue")),
 		connect.WithHandlerOptions(opts...),
 	)
+	consoleServiceListRolesHandler := connect.NewUnaryHandler(
+		ConsoleServiceListRolesProcedure,
+		svc.ListRoles,
+		connect.WithSchema(consoleServiceMethods.ByName("ListRoles")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServicePreviewRoleHandler := connect.NewUnaryHandler(
+		ConsoleServicePreviewRoleProcedure,
+		svc.PreviewRole,
+		connect.WithSchema(consoleServiceMethods.ByName("PreviewRole")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServiceApplyRoleHandler := connect.NewUnaryHandler(
+		ConsoleServiceApplyRoleProcedure,
+		svc.ApplyRole,
+		connect.WithSchema(consoleServiceMethods.ByName("ApplyRole")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServiceDeleteRoleHandler := connect.NewUnaryHandler(
+		ConsoleServiceDeleteRoleProcedure,
+		svc.DeleteRole,
+		connect.WithSchema(consoleServiceMethods.ByName("DeleteRole")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServiceListTablesHandler := connect.NewUnaryHandler(
+		ConsoleServiceListTablesProcedure,
+		svc.ListTables,
+		connect.WithSchema(consoleServiceMethods.ByName("ListTables")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServicePreviewTableHandler := connect.NewUnaryHandler(
+		ConsoleServicePreviewTableProcedure,
+		svc.PreviewTable,
+		connect.WithSchema(consoleServiceMethods.ByName("PreviewTable")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServiceApplyTableHandler := connect.NewUnaryHandler(
+		ConsoleServiceApplyTableProcedure,
+		svc.ApplyTable,
+		connect.WithSchema(consoleServiceMethods.ByName("ApplyTable")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServiceDeleteTableHandler := connect.NewUnaryHandler(
+		ConsoleServiceDeleteTableProcedure,
+		svc.DeleteTable,
+		connect.WithSchema(consoleServiceMethods.ByName("DeleteTable")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServiceRunTableHandler := connect.NewUnaryHandler(
+		ConsoleServiceRunTableProcedure,
+		svc.RunTable,
+		connect.WithSchema(consoleServiceMethods.ByName("RunTable")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServicePurgeTableHandler := connect.NewUnaryHandler(
+		ConsoleServicePurgeTableProcedure,
+		svc.PurgeTable,
+		connect.WithSchema(consoleServiceMethods.ByName("PurgeTable")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServiceListResourcesHandler := connect.NewUnaryHandler(
+		ConsoleServiceListResourcesProcedure,
+		svc.ListResources,
+		connect.WithSchema(consoleServiceMethods.ByName("ListResources")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServicePreviewResourceHandler := connect.NewUnaryHandler(
+		ConsoleServicePreviewResourceProcedure,
+		svc.PreviewResource,
+		connect.WithSchema(consoleServiceMethods.ByName("PreviewResource")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServiceApplyResourceHandler := connect.NewUnaryHandler(
+		ConsoleServiceApplyResourceProcedure,
+		svc.ApplyResource,
+		connect.WithSchema(consoleServiceMethods.ByName("ApplyResource")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServiceDeleteResourceHandler := connect.NewUnaryHandler(
+		ConsoleServiceDeleteResourceProcedure,
+		svc.DeleteResource,
+		connect.WithSchema(consoleServiceMethods.ByName("DeleteResource")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServiceRunServiceHandler := connect.NewUnaryHandler(
+		ConsoleServiceRunServiceProcedure,
+		svc.RunService,
+		connect.WithSchema(consoleServiceMethods.ByName("RunService")),
+		connect.WithHandlerOptions(opts...),
+	)
 	consoleServiceListDeploymentsHandler := connect.NewUnaryHandler(
 		ConsoleServiceListDeploymentsProcedure,
 		svc.ListDeployments,
@@ -1475,6 +1837,36 @@ func NewConsoleServiceHandler(svc ConsoleServiceHandler, opts ...connect.Handler
 			consoleServiceRedriveQueueHandler.ServeHTTP(w, r)
 		case ConsoleServicePurgeQueueProcedure:
 			consoleServicePurgeQueueHandler.ServeHTTP(w, r)
+		case ConsoleServiceListRolesProcedure:
+			consoleServiceListRolesHandler.ServeHTTP(w, r)
+		case ConsoleServicePreviewRoleProcedure:
+			consoleServicePreviewRoleHandler.ServeHTTP(w, r)
+		case ConsoleServiceApplyRoleProcedure:
+			consoleServiceApplyRoleHandler.ServeHTTP(w, r)
+		case ConsoleServiceDeleteRoleProcedure:
+			consoleServiceDeleteRoleHandler.ServeHTTP(w, r)
+		case ConsoleServiceListTablesProcedure:
+			consoleServiceListTablesHandler.ServeHTTP(w, r)
+		case ConsoleServicePreviewTableProcedure:
+			consoleServicePreviewTableHandler.ServeHTTP(w, r)
+		case ConsoleServiceApplyTableProcedure:
+			consoleServiceApplyTableHandler.ServeHTTP(w, r)
+		case ConsoleServiceDeleteTableProcedure:
+			consoleServiceDeleteTableHandler.ServeHTTP(w, r)
+		case ConsoleServiceRunTableProcedure:
+			consoleServiceRunTableHandler.ServeHTTP(w, r)
+		case ConsoleServicePurgeTableProcedure:
+			consoleServicePurgeTableHandler.ServeHTTP(w, r)
+		case ConsoleServiceListResourcesProcedure:
+			consoleServiceListResourcesHandler.ServeHTTP(w, r)
+		case ConsoleServicePreviewResourceProcedure:
+			consoleServicePreviewResourceHandler.ServeHTTP(w, r)
+		case ConsoleServiceApplyResourceProcedure:
+			consoleServiceApplyResourceHandler.ServeHTTP(w, r)
+		case ConsoleServiceDeleteResourceProcedure:
+			consoleServiceDeleteResourceHandler.ServeHTTP(w, r)
+		case ConsoleServiceRunServiceProcedure:
+			consoleServiceRunServiceHandler.ServeHTTP(w, r)
 		case ConsoleServiceListDeploymentsProcedure:
 			consoleServiceListDeploymentsHandler.ServeHTTP(w, r)
 		case ConsoleServiceSyncAlertsProcedure:
@@ -1690,6 +2082,66 @@ func (UnimplementedConsoleServiceHandler) RedriveQueue(context.Context, *connect
 
 func (UnimplementedConsoleServiceHandler) PurgeQueue(context.Context, *connect.Request[v1.PurgeQueueRequest]) (*connect.Response[v1.PurgeQueueResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.PurgeQueue is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) ListRoles(context.Context, *connect.Request[v1.ListRolesRequest]) (*connect.Response[v1.ListRolesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.ListRoles is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) PreviewRole(context.Context, *connect.Request[v1.PreviewRoleRequest]) (*connect.Response[v1.PreviewRoleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.PreviewRole is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) ApplyRole(context.Context, *connect.Request[v1.ApplyRoleRequest]) (*connect.Response[v1.ApplyRoleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.ApplyRole is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) DeleteRole(context.Context, *connect.Request[v1.DeleteRoleRequest]) (*connect.Response[v1.DeleteRoleResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.DeleteRole is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) ListTables(context.Context, *connect.Request[v1.ListTablesRequest]) (*connect.Response[v1.ListTablesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.ListTables is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) PreviewTable(context.Context, *connect.Request[v1.PreviewTableRequest]) (*connect.Response[v1.PreviewTableResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.PreviewTable is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) ApplyTable(context.Context, *connect.Request[v1.ApplyTableRequest]) (*connect.Response[v1.ApplyTableResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.ApplyTable is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) DeleteTable(context.Context, *connect.Request[v1.DeleteTableRequest]) (*connect.Response[v1.DeleteTableResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.DeleteTable is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) RunTable(context.Context, *connect.Request[v1.RunTableRequest]) (*connect.Response[v1.RunTableResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.RunTable is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) PurgeTable(context.Context, *connect.Request[v1.PurgeTableRequest]) (*connect.Response[v1.PurgeTableResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.PurgeTable is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) ListResources(context.Context, *connect.Request[v1.ListResourcesRequest]) (*connect.Response[v1.ListResourcesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.ListResources is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) PreviewResource(context.Context, *connect.Request[v1.PreviewResourceRequest]) (*connect.Response[v1.PreviewResourceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.PreviewResource is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) ApplyResource(context.Context, *connect.Request[v1.ApplyResourceRequest]) (*connect.Response[v1.ApplyResourceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.ApplyResource is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) DeleteResource(context.Context, *connect.Request[v1.DeleteResourceRequest]) (*connect.Response[v1.DeleteResourceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.DeleteResource is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) RunService(context.Context, *connect.Request[v1.RunServiceRequest]) (*connect.Response[v1.RunServiceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.RunService is not implemented"))
 }
 
 func (UnimplementedConsoleServiceHandler) ListDeployments(context.Context, *connect.Request[v1.ListDeploymentsRequest]) (*connect.Response[v1.ListDeploymentsResponse], error) {

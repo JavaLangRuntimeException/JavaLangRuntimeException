@@ -1146,8 +1146,10 @@ type GetHostingOptionsResponse struct {
 	// SSR の Web アプリに選べるインスタンスタイプと、その既定
 	ServerTypes       []string `protobuf:"bytes,33,rep,name=server_types,json=serverTypes,proto3" json:"server_types,omitempty"`
 	DefaultServerType string   `protobuf:"bytes,34,opt,name=default_server_type,json=defaultServerType,proto3" json:"default_server_type,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// ロールとテーブルを使えるか（cloud-core が動いているか）
+	CoreEnabled   bool `protobuf:"varint,35,opt,name=core_enabled,json=coreEnabled,proto3" json:"core_enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GetHostingOptionsResponse) Reset() {
@@ -1411,6 +1413,13 @@ func (x *GetHostingOptionsResponse) GetDefaultServerType() string {
 	return ""
 }
 
+func (x *GetHostingOptionsResponse) GetCoreEnabled() bool {
+	if x != nil {
+		return x.CoreEnabled
+	}
+	return false
+}
+
 type EnvVar struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -1621,7 +1630,9 @@ type FunctionSpec struct {
 	// 環境変数に入れるシークレット
 	Secrets []*SecretEnv `protobuf:"bytes,12,rep,name=secrets,proto3" json:"secrets,omitempty"`
 	// つなぐキューの名前。環境変数 QUEUE_<名前>_URL と QUEUE_<名前>_TOKEN が入る
-	Queues        []string `protobuf:"bytes,13,rep,name=queues,proto3" json:"queues,omitempty"`
+	Queues []string `protobuf:"bytes,13,rep,name=queues,proto3" json:"queues,omitempty"`
+	// 付けるロールの名前（空なら付けない）
+	Role          string `protobuf:"bytes,14,opt,name=role,proto3" json:"role,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1745,6 +1756,13 @@ func (x *FunctionSpec) GetQueues() []string {
 		return x.Queues
 	}
 	return nil
+}
+
+func (x *FunctionSpec) GetRole() string {
+	if x != nil {
+		return x.Role
+	}
+	return ""
 }
 
 type Function struct {
@@ -2290,14 +2308,16 @@ type ApiSpec struct {
 	// ホスト名の先頭（<名前>-apigw-cloud.taramanji.com）。CDN と合わせて、環境の中で重複できない
 	Name   string      `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Routes []*ApiRoute `protobuf:"bytes,2,rep,name=routes,proto3" json:"routes,omitempty"`
-	// 認証: none（だれでも）/ api_key（x-api-key ヘッダーのキーを API Gateway が確かめる）
+	// 認証: none（だれでも）/ api_key（x-api-key ヘッダーのキーを API Gateway が確かめる）/ jwt（user_pool のログインのトークンを確かめる）
 	Auth string `protobuf:"bytes,3,opt,name=auth,proto3" json:"auth,omitempty"`
 	// ブラウザから呼んでよいオリジン（https://x-storage-cloud.taramanji.com など。* はどこからでも）。空なら CORS は関数まかせ
 	CorsOrigins []string `protobuf:"bytes,4,rep,name=cors_origins,json=corsOrigins,proto3" json:"cors_origins,omitempty"`
 	// API キー（見るだけ。作る・消すは CreateApiKey・DeleteApiKey。保存のときは今のキーをそのまま残す）
 	Keys []*ApiKey `protobuf:"bytes,5,rep,name=keys,proto3" json:"keys,omitempty"`
 	// ログインなしのホスト名（<名前>-api-cloud）でも出す（既定はオフ = 自分だけ）
-	Public        bool `protobuf:"varint,6,opt,name=public,proto3" json:"public,omitempty"`
+	Public bool `protobuf:"varint,6,opt,name=public,proto3" json:"public,omitempty"`
+	// auth が jwt のときのユーザープール
+	UserPool      string `protobuf:"bytes,7,opt,name=user_pool,json=userPool,proto3" json:"user_pool,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2372,6 +2392,13 @@ func (x *ApiSpec) GetPublic() bool {
 		return x.Public
 	}
 	return false
+}
+
+func (x *ApiSpec) GetUserPool() string {
+	if x != nil {
+		return x.UserPool
+	}
+	return ""
 }
 
 // API キー（キーそのものは持たない）
@@ -5644,7 +5671,7 @@ func (x *DeploymentEvent) GetMessage() string {
 // 1 つのリソース（関数・API・CDN・バケット・データベース）のデプロイの様子
 type Deployment struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// functions / apis / cdn / buckets / databases / secrets / webapps / queues / domains
+	// functions / apis / cdn / buckets / databases / secrets / webapps / queues / tables / roles / domains
 	Kind    string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	Name    string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	State   string `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
@@ -8813,6 +8840,1975 @@ func (x *PurgeQueueResponse) GetCount() int64 {
 	return 0
 }
 
+type RoleStatement struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Allow / Deny
+	Effect string `protobuf:"bytes,1,opt,name=effect,proto3" json:"effect,omitempty"`
+	// dynamodb:GetItem・dynamodb:* など
+	Actions []string `protobuf:"bytes,2,rep,name=actions,proto3" json:"actions,omitempty"`
+	// table/orders・* など
+	Resources     []string `protobuf:"bytes,3,rep,name=resources,proto3" json:"resources,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RoleStatement) Reset() {
+	*x = RoleStatement{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[147]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RoleStatement) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RoleStatement) ProtoMessage() {}
+
+func (x *RoleStatement) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[147]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RoleStatement.ProtoReflect.Descriptor instead.
+func (*RoleStatement) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{147}
+}
+
+func (x *RoleStatement) GetEffect() string {
+	if x != nil {
+		return x.Effect
+	}
+	return ""
+}
+
+func (x *RoleStatement) GetActions() []string {
+	if x != nil {
+		return x.Actions
+	}
+	return nil
+}
+
+func (x *RoleStatement) GetResources() []string {
+	if x != nil {
+		return x.Resources
+	}
+	return nil
+}
+
+type RoleSpec struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Description   string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	Statements    []*RoleStatement       `protobuf:"bytes,3,rep,name=statements,proto3" json:"statements,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RoleSpec) Reset() {
+	*x = RoleSpec{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[148]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RoleSpec) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RoleSpec) ProtoMessage() {}
+
+func (x *RoleSpec) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[148]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RoleSpec.ProtoReflect.Descriptor instead.
+func (*RoleSpec) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{148}
+}
+
+func (x *RoleSpec) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *RoleSpec) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *RoleSpec) GetStatements() []*RoleStatement {
+	if x != nil {
+		return x.Statements
+	}
+	return nil
+}
+
+type Role struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Spec   *RoleSpec              `protobuf:"bytes,1,opt,name=spec,proto3" json:"spec,omitempty"`
+	Source *Source                `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
+	Arn    string                 `protobuf:"bytes,3,opt,name=arn,proto3" json:"arn,omitempty"`
+	// このロールを付けた関数
+	Functions     []string `protobuf:"bytes,4,rep,name=functions,proto3" json:"functions,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Role) Reset() {
+	*x = Role{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[149]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Role) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Role) ProtoMessage() {}
+
+func (x *Role) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[149]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Role.ProtoReflect.Descriptor instead.
+func (*Role) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{149}
+}
+
+func (x *Role) GetSpec() *RoleSpec {
+	if x != nil {
+		return x.Spec
+	}
+	return nil
+}
+
+func (x *Role) GetSource() *Source {
+	if x != nil {
+		return x.Source
+	}
+	return nil
+}
+
+func (x *Role) GetArn() string {
+	if x != nil {
+		return x.Arn
+	}
+	return ""
+}
+
+func (x *Role) GetFunctions() []string {
+	if x != nil {
+		return x.Functions
+	}
+	return nil
+}
+
+type ListRolesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRolesRequest) Reset() {
+	*x = ListRolesRequest{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[150]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRolesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRolesRequest) ProtoMessage() {}
+
+func (x *ListRolesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[150]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRolesRequest.ProtoReflect.Descriptor instead.
+func (*ListRolesRequest) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{150}
+}
+
+type ListRolesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Roles         []*Role                `protobuf:"bytes,1,rep,name=roles,proto3" json:"roles,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRolesResponse) Reset() {
+	*x = ListRolesResponse{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[151]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRolesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRolesResponse) ProtoMessage() {}
+
+func (x *ListRolesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[151]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRolesResponse.ProtoReflect.Descriptor instead.
+func (*ListRolesResponse) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{151}
+}
+
+func (x *ListRolesResponse) GetRoles() []*Role {
+	if x != nil {
+		return x.Roles
+	}
+	return nil
+}
+
+type PreviewRoleRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Spec          *RoleSpec              `protobuf:"bytes,1,opt,name=spec,proto3" json:"spec,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewRoleRequest) Reset() {
+	*x = PreviewRoleRequest{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[152]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewRoleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewRoleRequest) ProtoMessage() {}
+
+func (x *PreviewRoleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[152]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewRoleRequest.ProtoReflect.Descriptor instead.
+func (*PreviewRoleRequest) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{152}
+}
+
+func (x *PreviewRoleRequest) GetSpec() *RoleSpec {
+	if x != nil {
+		return x.Spec
+	}
+	return nil
+}
+
+type PreviewRoleResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Yaml          string                 `protobuf:"bytes,1,opt,name=yaml,proto3" json:"yaml,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewRoleResponse) Reset() {
+	*x = PreviewRoleResponse{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[153]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewRoleResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewRoleResponse) ProtoMessage() {}
+
+func (x *PreviewRoleResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[153]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewRoleResponse.ProtoReflect.Descriptor instead.
+func (*PreviewRoleResponse) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{153}
+}
+
+func (x *PreviewRoleResponse) GetYaml() string {
+	if x != nil {
+		return x.Yaml
+	}
+	return ""
+}
+
+type ApplyRoleRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Spec          *RoleSpec              `protobuf:"bytes,1,opt,name=spec,proto3" json:"spec,omitempty"`
+	Yaml          string                 `protobuf:"bytes,2,opt,name=yaml,proto3" json:"yaml,omitempty"`
+	Revision      string                 `protobuf:"bytes,3,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApplyRoleRequest) Reset() {
+	*x = ApplyRoleRequest{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[154]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApplyRoleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApplyRoleRequest) ProtoMessage() {}
+
+func (x *ApplyRoleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[154]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApplyRoleRequest.ProtoReflect.Descriptor instead.
+func (*ApplyRoleRequest) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{154}
+}
+
+func (x *ApplyRoleRequest) GetSpec() *RoleSpec {
+	if x != nil {
+		return x.Spec
+	}
+	return nil
+}
+
+func (x *ApplyRoleRequest) GetYaml() string {
+	if x != nil {
+		return x.Yaml
+	}
+	return ""
+}
+
+func (x *ApplyRoleRequest) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+type ApplyRoleResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Role          *Role                  `protobuf:"bytes,1,opt,name=role,proto3" json:"role,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApplyRoleResponse) Reset() {
+	*x = ApplyRoleResponse{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[155]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApplyRoleResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApplyRoleResponse) ProtoMessage() {}
+
+func (x *ApplyRoleResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[155]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApplyRoleResponse.ProtoReflect.Descriptor instead.
+func (*ApplyRoleResponse) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{155}
+}
+
+func (x *ApplyRoleResponse) GetRole() *Role {
+	if x != nil {
+		return x.Role
+	}
+	return nil
+}
+
+type DeleteRoleRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Revision      string                 `protobuf:"bytes,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteRoleRequest) Reset() {
+	*x = DeleteRoleRequest{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[156]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteRoleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteRoleRequest) ProtoMessage() {}
+
+func (x *DeleteRoleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[156]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteRoleRequest.ProtoReflect.Descriptor instead.
+func (*DeleteRoleRequest) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{156}
+}
+
+func (x *DeleteRoleRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DeleteRoleRequest) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+type DeleteRoleResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteRoleResponse) Reset() {
+	*x = DeleteRoleResponse{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[157]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteRoleResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteRoleResponse) ProtoMessage() {}
+
+func (x *DeleteRoleResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[157]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteRoleResponse.ProtoReflect.Descriptor instead.
+func (*DeleteRoleResponse) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{157}
+}
+
+type TableKey struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// S（文字列）/ N（数）/ B（バイト列）
+	Type          string `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TableKey) Reset() {
+	*x = TableKey{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[158]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TableKey) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TableKey) ProtoMessage() {}
+
+func (x *TableKey) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[158]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TableKey.ProtoReflect.Descriptor instead.
+func (*TableKey) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{158}
+}
+
+func (x *TableKey) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *TableKey) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+type TableIndex struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Name         string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	PartitionKey *TableKey              `protobuf:"bytes,2,opt,name=partition_key,json=partitionKey,proto3" json:"partition_key,omitempty"`
+	// なければソートキーなし
+	SortKey       *TableKey `protobuf:"bytes,3,opt,name=sort_key,json=sortKey,proto3" json:"sort_key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TableIndex) Reset() {
+	*x = TableIndex{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[159]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TableIndex) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TableIndex) ProtoMessage() {}
+
+func (x *TableIndex) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[159]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TableIndex.ProtoReflect.Descriptor instead.
+func (*TableIndex) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{159}
+}
+
+func (x *TableIndex) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *TableIndex) GetPartitionKey() *TableKey {
+	if x != nil {
+		return x.PartitionKey
+	}
+	return nil
+}
+
+func (x *TableIndex) GetSortKey() *TableKey {
+	if x != nil {
+		return x.SortKey
+	}
+	return nil
+}
+
+type TableSpec struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Name         string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	PartitionKey *TableKey              `protobuf:"bytes,2,opt,name=partition_key,json=partitionKey,proto3" json:"partition_key,omitempty"`
+	SortKey      *TableKey              `protobuf:"bytes,3,opt,name=sort_key,json=sortKey,proto3" json:"sort_key,omitempty"`
+	// 消す時刻（UNIX 秒）を入れる属性。空なら自動では消さない
+	TtlAttribute  string        `protobuf:"bytes,4,opt,name=ttl_attribute,json=ttlAttribute,proto3" json:"ttl_attribute,omitempty"`
+	Indexes       []*TableIndex `protobuf:"bytes,5,rep,name=indexes,proto3" json:"indexes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TableSpec) Reset() {
+	*x = TableSpec{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[160]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TableSpec) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TableSpec) ProtoMessage() {}
+
+func (x *TableSpec) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[160]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TableSpec.ProtoReflect.Descriptor instead.
+func (*TableSpec) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{160}
+}
+
+func (x *TableSpec) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *TableSpec) GetPartitionKey() *TableKey {
+	if x != nil {
+		return x.PartitionKey
+	}
+	return nil
+}
+
+func (x *TableSpec) GetSortKey() *TableKey {
+	if x != nil {
+		return x.SortKey
+	}
+	return nil
+}
+
+func (x *TableSpec) GetTtlAttribute() string {
+	if x != nil {
+		return x.TtlAttribute
+	}
+	return ""
+}
+
+func (x *TableSpec) GetIndexes() []*TableIndex {
+	if x != nil {
+		return x.Indexes
+	}
+	return nil
+}
+
+type Table struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Spec   *TableSpec             `protobuf:"bytes,1,opt,name=spec,proto3" json:"spec,omitempty"`
+	Source *Source                `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
+	// 項目の数と大きさ（stats_ready が false なら読めていない）
+	Items         int64 `protobuf:"varint,3,opt,name=items,proto3" json:"items,omitempty"`
+	Bytes         int64 `protobuf:"varint,4,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	StatsReady    bool  `protobuf:"varint,5,opt,name=stats_ready,json=statsReady,proto3" json:"stats_ready,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Table) Reset() {
+	*x = Table{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[161]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Table) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Table) ProtoMessage() {}
+
+func (x *Table) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[161]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Table.ProtoReflect.Descriptor instead.
+func (*Table) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{161}
+}
+
+func (x *Table) GetSpec() *TableSpec {
+	if x != nil {
+		return x.Spec
+	}
+	return nil
+}
+
+func (x *Table) GetSource() *Source {
+	if x != nil {
+		return x.Source
+	}
+	return nil
+}
+
+func (x *Table) GetItems() int64 {
+	if x != nil {
+		return x.Items
+	}
+	return 0
+}
+
+func (x *Table) GetBytes() int64 {
+	if x != nil {
+		return x.Bytes
+	}
+	return 0
+}
+
+func (x *Table) GetStatsReady() bool {
+	if x != nil {
+		return x.StatsReady
+	}
+	return false
+}
+
+type ListTablesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTablesRequest) Reset() {
+	*x = ListTablesRequest{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[162]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTablesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTablesRequest) ProtoMessage() {}
+
+func (x *ListTablesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[162]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTablesRequest.ProtoReflect.Descriptor instead.
+func (*ListTablesRequest) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{162}
+}
+
+type ListTablesResponse struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Tables []*Table               `protobuf:"bytes,1,rep,name=tables,proto3" json:"tables,omitempty"`
+	// 1 つのテーブルに置ける量
+	MaxBytes      int64 `protobuf:"varint,2,opt,name=max_bytes,json=maxBytes,proto3" json:"max_bytes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTablesResponse) Reset() {
+	*x = ListTablesResponse{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[163]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTablesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTablesResponse) ProtoMessage() {}
+
+func (x *ListTablesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[163]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTablesResponse.ProtoReflect.Descriptor instead.
+func (*ListTablesResponse) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{163}
+}
+
+func (x *ListTablesResponse) GetTables() []*Table {
+	if x != nil {
+		return x.Tables
+	}
+	return nil
+}
+
+func (x *ListTablesResponse) GetMaxBytes() int64 {
+	if x != nil {
+		return x.MaxBytes
+	}
+	return 0
+}
+
+type PreviewTableRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Spec          *TableSpec             `protobuf:"bytes,1,opt,name=spec,proto3" json:"spec,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewTableRequest) Reset() {
+	*x = PreviewTableRequest{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[164]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewTableRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewTableRequest) ProtoMessage() {}
+
+func (x *PreviewTableRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[164]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewTableRequest.ProtoReflect.Descriptor instead.
+func (*PreviewTableRequest) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{164}
+}
+
+func (x *PreviewTableRequest) GetSpec() *TableSpec {
+	if x != nil {
+		return x.Spec
+	}
+	return nil
+}
+
+type PreviewTableResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Yaml          string                 `protobuf:"bytes,1,opt,name=yaml,proto3" json:"yaml,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewTableResponse) Reset() {
+	*x = PreviewTableResponse{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[165]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewTableResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewTableResponse) ProtoMessage() {}
+
+func (x *PreviewTableResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[165]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewTableResponse.ProtoReflect.Descriptor instead.
+func (*PreviewTableResponse) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{165}
+}
+
+func (x *PreviewTableResponse) GetYaml() string {
+	if x != nil {
+		return x.Yaml
+	}
+	return ""
+}
+
+type ApplyTableRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Spec          *TableSpec             `protobuf:"bytes,1,opt,name=spec,proto3" json:"spec,omitempty"`
+	Yaml          string                 `protobuf:"bytes,2,opt,name=yaml,proto3" json:"yaml,omitempty"`
+	Revision      string                 `protobuf:"bytes,3,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApplyTableRequest) Reset() {
+	*x = ApplyTableRequest{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[166]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApplyTableRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApplyTableRequest) ProtoMessage() {}
+
+func (x *ApplyTableRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[166]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApplyTableRequest.ProtoReflect.Descriptor instead.
+func (*ApplyTableRequest) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{166}
+}
+
+func (x *ApplyTableRequest) GetSpec() *TableSpec {
+	if x != nil {
+		return x.Spec
+	}
+	return nil
+}
+
+func (x *ApplyTableRequest) GetYaml() string {
+	if x != nil {
+		return x.Yaml
+	}
+	return ""
+}
+
+func (x *ApplyTableRequest) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+type ApplyTableResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Table         *Table                 `protobuf:"bytes,1,opt,name=table,proto3" json:"table,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApplyTableResponse) Reset() {
+	*x = ApplyTableResponse{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[167]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApplyTableResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApplyTableResponse) ProtoMessage() {}
+
+func (x *ApplyTableResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[167]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApplyTableResponse.ProtoReflect.Descriptor instead.
+func (*ApplyTableResponse) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{167}
+}
+
+func (x *ApplyTableResponse) GetTable() *Table {
+	if x != nil {
+		return x.Table
+	}
+	return nil
+}
+
+type DeleteTableRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Revision      string                 `protobuf:"bytes,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteTableRequest) Reset() {
+	*x = DeleteTableRequest{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[168]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteTableRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteTableRequest) ProtoMessage() {}
+
+func (x *DeleteTableRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[168]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteTableRequest.ProtoReflect.Descriptor instead.
+func (*DeleteTableRequest) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{168}
+}
+
+func (x *DeleteTableRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DeleteTableRequest) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+type DeleteTableResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteTableResponse) Reset() {
+	*x = DeleteTableResponse{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[169]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteTableResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteTableResponse) ProtoMessage() {}
+
+func (x *DeleteTableResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[169]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteTableResponse.ProtoReflect.Descriptor instead.
+func (*DeleteTableResponse) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{169}
+}
+
+type RunTableRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Query / Scan / GetItem / PutItem / UpdateItem / DeleteItem
+	Operation string `protobuf:"bytes,2,opt,name=operation,proto3" json:"operation,omitempty"`
+	// DynamoDB の JSON（TableName は書かなくてよい）
+	Body          string `protobuf:"bytes,3,opt,name=body,proto3" json:"body,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunTableRequest) Reset() {
+	*x = RunTableRequest{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[170]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunTableRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunTableRequest) ProtoMessage() {}
+
+func (x *RunTableRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[170]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunTableRequest.ProtoReflect.Descriptor instead.
+func (*RunTableRequest) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{170}
+}
+
+func (x *RunTableRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *RunTableRequest) GetOperation() string {
+	if x != nil {
+		return x.Operation
+	}
+	return ""
+}
+
+func (x *RunTableRequest) GetBody() string {
+	if x != nil {
+		return x.Body
+	}
+	return ""
+}
+
+type RunTableResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Body          string                 `protobuf:"bytes,1,opt,name=body,proto3" json:"body,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunTableResponse) Reset() {
+	*x = RunTableResponse{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[171]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunTableResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunTableResponse) ProtoMessage() {}
+
+func (x *RunTableResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[171]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunTableResponse.ProtoReflect.Descriptor instead.
+func (*RunTableResponse) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{171}
+}
+
+func (x *RunTableResponse) GetBody() string {
+	if x != nil {
+		return x.Body
+	}
+	return ""
+}
+
+type PurgeTableRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PurgeTableRequest) Reset() {
+	*x = PurgeTableRequest{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[172]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PurgeTableRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PurgeTableRequest) ProtoMessage() {}
+
+func (x *PurgeTableRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[172]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PurgeTableRequest.ProtoReflect.Descriptor instead.
+func (*PurgeTableRequest) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{172}
+}
+
+func (x *PurgeTableRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type PurgeTableResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Count         int64                  `protobuf:"varint,1,opt,name=count,proto3" json:"count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PurgeTableResponse) Reset() {
+	*x = PurgeTableResponse{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[173]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PurgeTableResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PurgeTableResponse) ProtoMessage() {}
+
+func (x *PurgeTableResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[173]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PurgeTableResponse.ProtoReflect.Descriptor instead.
+func (*PurgeTableResponse) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{173}
+}
+
+func (x *PurgeTableResponse) GetCount() int64 {
+	if x != nil {
+		return x.Count
+	}
+	return 0
+}
+
+// 定義が CRD 1 つのリソース
+type CustomResource struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// 中身（spec）の JSON。読めない YAML なら空
+	SpecJson      string  `protobuf:"bytes,2,opt,name=spec_json,json=specJson,proto3" json:"spec_json,omitempty"`
+	Source        *Source `protobuf:"bytes,3,opt,name=source,proto3" json:"source,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CustomResource) Reset() {
+	*x = CustomResource{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[174]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CustomResource) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CustomResource) ProtoMessage() {}
+
+func (x *CustomResource) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[174]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CustomResource.ProtoReflect.Descriptor instead.
+func (*CustomResource) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{174}
+}
+
+func (x *CustomResource) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CustomResource) GetSpecJson() string {
+	if x != nil {
+		return x.SpecJson
+	}
+	return ""
+}
+
+func (x *CustomResource) GetSource() *Source {
+	if x != nil {
+		return x.Source
+	}
+	return nil
+}
+
+type ListResourcesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListResourcesRequest) Reset() {
+	*x = ListResourcesRequest{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[175]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListResourcesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListResourcesRequest) ProtoMessage() {}
+
+func (x *ListResourcesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[175]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListResourcesRequest.ProtoReflect.Descriptor instead.
+func (*ListResourcesRequest) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{175}
+}
+
+func (x *ListResourcesRequest) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+type ListResourcesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Resources     []*CustomResource      `protobuf:"bytes,1,rep,name=resources,proto3" json:"resources,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListResourcesResponse) Reset() {
+	*x = ListResourcesResponse{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[176]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListResourcesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListResourcesResponse) ProtoMessage() {}
+
+func (x *ListResourcesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[176]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListResourcesResponse.ProtoReflect.Descriptor instead.
+func (*ListResourcesResponse) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{176}
+}
+
+func (x *ListResourcesResponse) GetResources() []*CustomResource {
+	if x != nil {
+		return x.Resources
+	}
+	return nil
+}
+
+type PreviewResourceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	SpecJson      string                 `protobuf:"bytes,3,opt,name=spec_json,json=specJson,proto3" json:"spec_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewResourceRequest) Reset() {
+	*x = PreviewResourceRequest{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[177]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewResourceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewResourceRequest) ProtoMessage() {}
+
+func (x *PreviewResourceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[177]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewResourceRequest.ProtoReflect.Descriptor instead.
+func (*PreviewResourceRequest) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{177}
+}
+
+func (x *PreviewResourceRequest) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *PreviewResourceRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *PreviewResourceRequest) GetSpecJson() string {
+	if x != nil {
+		return x.SpecJson
+	}
+	return ""
+}
+
+type PreviewResourceResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Yaml  string                 `protobuf:"bytes,1,opt,name=yaml,proto3" json:"yaml,omitempty"`
+	// スケジュールの次の 5 回（UNIX ミリ秒）
+	UpcomingMs    []int64 `protobuf:"varint,2,rep,packed,name=upcoming_ms,json=upcomingMs,proto3" json:"upcoming_ms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewResourceResponse) Reset() {
+	*x = PreviewResourceResponse{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[178]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewResourceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewResourceResponse) ProtoMessage() {}
+
+func (x *PreviewResourceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[178]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewResourceResponse.ProtoReflect.Descriptor instead.
+func (*PreviewResourceResponse) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{178}
+}
+
+func (x *PreviewResourceResponse) GetYaml() string {
+	if x != nil {
+		return x.Yaml
+	}
+	return ""
+}
+
+func (x *PreviewResourceResponse) GetUpcomingMs() []int64 {
+	if x != nil {
+		return x.UpcomingMs
+	}
+	return nil
+}
+
+type ApplyResourceRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Kind  string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// spec_json か yaml のどちらか
+	SpecJson      string `protobuf:"bytes,3,opt,name=spec_json,json=specJson,proto3" json:"spec_json,omitempty"`
+	Yaml          string `protobuf:"bytes,4,opt,name=yaml,proto3" json:"yaml,omitempty"`
+	Revision      string `protobuf:"bytes,5,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApplyResourceRequest) Reset() {
+	*x = ApplyResourceRequest{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[179]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApplyResourceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApplyResourceRequest) ProtoMessage() {}
+
+func (x *ApplyResourceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[179]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApplyResourceRequest.ProtoReflect.Descriptor instead.
+func (*ApplyResourceRequest) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{179}
+}
+
+func (x *ApplyResourceRequest) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *ApplyResourceRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ApplyResourceRequest) GetSpecJson() string {
+	if x != nil {
+		return x.SpecJson
+	}
+	return ""
+}
+
+func (x *ApplyResourceRequest) GetYaml() string {
+	if x != nil {
+		return x.Yaml
+	}
+	return ""
+}
+
+func (x *ApplyResourceRequest) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+type ApplyResourceResponse struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Resource *CustomResource        `protobuf:"bytes,1,opt,name=resource,proto3" json:"resource,omitempty"`
+	// 保存はできたが、DNS を登録できなかった理由
+	DnsProblem    string `protobuf:"bytes,2,opt,name=dns_problem,json=dnsProblem,proto3" json:"dns_problem,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ApplyResourceResponse) Reset() {
+	*x = ApplyResourceResponse{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[180]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ApplyResourceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ApplyResourceResponse) ProtoMessage() {}
+
+func (x *ApplyResourceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[180]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ApplyResourceResponse.ProtoReflect.Descriptor instead.
+func (*ApplyResourceResponse) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{180}
+}
+
+func (x *ApplyResourceResponse) GetResource() *CustomResource {
+	if x != nil {
+		return x.Resource
+	}
+	return nil
+}
+
+func (x *ApplyResourceResponse) GetDnsProblem() string {
+	if x != nil {
+		return x.DnsProblem
+	}
+	return ""
+}
+
+type DeleteResourceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Revision      string                 `protobuf:"bytes,3,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteResourceRequest) Reset() {
+	*x = DeleteResourceRequest{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[181]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteResourceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteResourceRequest) ProtoMessage() {}
+
+func (x *DeleteResourceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[181]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteResourceRequest.ProtoReflect.Descriptor instead.
+func (*DeleteResourceRequest) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{181}
+}
+
+func (x *DeleteResourceRequest) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *DeleteResourceRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *DeleteResourceRequest) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+type DeleteResourceResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteResourceResponse) Reset() {
+	*x = DeleteResourceResponse{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[182]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteResourceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteResourceResponse) ProtoMessage() {}
+
+func (x *DeleteResourceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[182]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteResourceResponse.ProtoReflect.Descriptor instead.
+func (*DeleteResourceResponse) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{182}
+}
+
+type RunServiceRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// logs/search・schedules/run・userpools/users・snapshots/create など
+	Operation     string `protobuf:"bytes,1,opt,name=operation,proto3" json:"operation,omitempty"`
+	Body          string `protobuf:"bytes,2,opt,name=body,proto3" json:"body,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunServiceRequest) Reset() {
+	*x = RunServiceRequest{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[183]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunServiceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunServiceRequest) ProtoMessage() {}
+
+func (x *RunServiceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[183]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunServiceRequest.ProtoReflect.Descriptor instead.
+func (*RunServiceRequest) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{183}
+}
+
+func (x *RunServiceRequest) GetOperation() string {
+	if x != nil {
+		return x.Operation
+	}
+	return ""
+}
+
+func (x *RunServiceRequest) GetBody() string {
+	if x != nil {
+		return x.Body
+	}
+	return ""
+}
+
+type RunServiceResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Body          string                 `protobuf:"bytes,1,opt,name=body,proto3" json:"body,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunServiceResponse) Reset() {
+	*x = RunServiceResponse{}
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[184]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunServiceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunServiceResponse) ProtoMessage() {}
+
+func (x *RunServiceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_taramanji_cloud_v1_console_proto_msgTypes[184]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunServiceResponse.ProtoReflect.Descriptor instead.
+func (*RunServiceResponse) Descriptor() ([]byte, []int) {
+	return file_taramanji_cloud_v1_console_proto_rawDescGZIP(), []int{184}
+}
+
+func (x *RunServiceResponse) GetBody() string {
+	if x != nil {
+		return x.Body
+	}
+	return ""
+}
+
 var File_taramanji_cloud_v1_console_proto protoreflect.FileDescriptor
 
 const file_taramanji_cloud_v1_console_proto_rawDesc = "" +
@@ -8894,7 +10890,7 @@ const file_taramanji_cloud_v1_console_proto_rawDesc = "" +
 	"\x0eInstanceFamily\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x12 \n" +
-	"\vdescription\x18\x03 \x01(\tR\vdescription\"\xbd\v\n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\"\xe0\v\n" +
 	"\x19GetHostingOptionsResponse\x12G\n" +
 	"\x0einstance_types\x18\x01 \x03(\v2 .taramanji.cloud.v1.InstanceTypeR\rinstanceTypes\x12D\n" +
 	"\ralert_presets\x18\x02 \x03(\v2\x1f.taramanji.cloud.v1.AlertPresetR\falertPresets\x12'\n" +
@@ -8936,7 +10932,8 @@ const file_taramanji_cloud_v1_console_proto_rawDesc = "" +
 	"\x16public_api_host_suffix\x18\x1f \x01(\tR\x13publicApiHostSuffix\x123\n" +
 	"\x16public_cdn_host_suffix\x18  \x01(\tR\x13publicCdnHostSuffix\x12!\n" +
 	"\fserver_types\x18! \x03(\tR\vserverTypes\x12.\n" +
-	"\x13default_server_type\x18\" \x01(\tR\x11defaultServerTypeJ\x04\b\b\x10\t\"2\n" +
+	"\x13default_server_type\x18\" \x01(\tR\x11defaultServerType\x12!\n" +
+	"\fcore_enabled\x18# \x01(\bR\vcoreEnabledJ\x04\b\b\x10\t\"2\n" +
 	"\x06EnvVar\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value\"7\n" +
@@ -8948,7 +10945,7 @@ const file_taramanji_cloud_v1_console_proto_rawDesc = "" +
 	"\brevision\x18\x02 \x01(\tR\brevision\x12#\n" +
 	"\rform_editable\x18\x03 \x01(\bR\fformEditable\x12\x10\n" +
 	"\x03url\x18\x04 \x01(\tR\x03url\x12\x18\n" +
-	"\aproblem\x18\x05 \x01(\tR\aproblem\"\x8f\x03\n" +
+	"\aproblem\x18\x05 \x01(\tR\aproblem\"\xa3\x03\n" +
 	"\fFunctionSpec\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05image\x18\x02 \x01(\tR\x05image\x12\x12\n" +
@@ -8964,7 +10961,8 @@ const file_taramanji_cloud_v1_console_proto_rawDesc = "" +
 	" \x03(\tR\tdatabases\x12\x18\n" +
 	"\abuckets\x18\v \x03(\tR\abuckets\x127\n" +
 	"\asecrets\x18\f \x03(\v2\x1d.taramanji.cloud.v1.SecretEnvR\asecrets\x12\x16\n" +
-	"\x06queues\x18\r \x03(\tR\x06queues\"\x9b\x02\n" +
+	"\x06queues\x18\r \x03(\tR\x06queues\x12\x12\n" +
+	"\x04role\x18\x0e \x01(\tR\x04role\"\x9b\x02\n" +
 	"\bFunction\x124\n" +
 	"\x04spec\x18\x01 \x01(\v2 .taramanji.cloud.v1.FunctionSpecR\x04spec\x122\n" +
 	"\x06source\x18\x02 \x01(\v2\x1a.taramanji.cloud.v1.SourceR\x06source\x12)\n" +
@@ -8995,14 +10993,15 @@ const file_taramanji_cloud_v1_console_proto_rawDesc = "" +
 	"\x0ealerts_problem\x18\x01 \x01(\tR\ralertsProblem\":\n" +
 	"\bApiRoute\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1a\n" +
-	"\bfunction\x18\x02 \x01(\tR\bfunction\"\xd2\x01\n" +
+	"\bfunction\x18\x02 \x01(\tR\bfunction\"\xef\x01\n" +
 	"\aApiSpec\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x124\n" +
 	"\x06routes\x18\x02 \x03(\v2\x1c.taramanji.cloud.v1.ApiRouteR\x06routes\x12\x12\n" +
 	"\x04auth\x18\x03 \x01(\tR\x04auth\x12!\n" +
 	"\fcors_origins\x18\x04 \x03(\tR\vcorsOrigins\x12.\n" +
 	"\x04keys\x18\x05 \x03(\v2\x1a.taramanji.cloud.v1.ApiKeyR\x04keys\x12\x16\n" +
-	"\x06public\x18\x06 \x01(\bR\x06public\"4\n" +
+	"\x06public\x18\x06 \x01(\bR\x06public\x12\x1b\n" +
+	"\tuser_pool\x18\a \x01(\tR\buserPool\"4\n" +
 	"\x06ApiKey\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
 	"\x06prefix\x18\x02 \x01(\tR\x06prefix\"\x9f\x01\n" +
@@ -9428,7 +11427,124 @@ const file_taramanji_cloud_v1_console_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04dead\x18\x02 \x01(\bR\x04dead\"*\n" +
 	"\x12PurgeQueueResponse\x12\x14\n" +
-	"\x05count\x18\x01 \x01(\x03R\x05count2\xd3*\n" +
+	"\x05count\x18\x01 \x01(\x03R\x05count\"_\n" +
+	"\rRoleStatement\x12\x16\n" +
+	"\x06effect\x18\x01 \x01(\tR\x06effect\x12\x18\n" +
+	"\aactions\x18\x02 \x03(\tR\aactions\x12\x1c\n" +
+	"\tresources\x18\x03 \x03(\tR\tresources\"\x83\x01\n" +
+	"\bRoleSpec\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x02 \x01(\tR\vdescription\x12A\n" +
+	"\n" +
+	"statements\x18\x03 \x03(\v2!.taramanji.cloud.v1.RoleStatementR\n" +
+	"statements\"\x9c\x01\n" +
+	"\x04Role\x120\n" +
+	"\x04spec\x18\x01 \x01(\v2\x1c.taramanji.cloud.v1.RoleSpecR\x04spec\x122\n" +
+	"\x06source\x18\x02 \x01(\v2\x1a.taramanji.cloud.v1.SourceR\x06source\x12\x10\n" +
+	"\x03arn\x18\x03 \x01(\tR\x03arn\x12\x1c\n" +
+	"\tfunctions\x18\x04 \x03(\tR\tfunctions\"\x12\n" +
+	"\x10ListRolesRequest\"C\n" +
+	"\x11ListRolesResponse\x12.\n" +
+	"\x05roles\x18\x01 \x03(\v2\x18.taramanji.cloud.v1.RoleR\x05roles\"F\n" +
+	"\x12PreviewRoleRequest\x120\n" +
+	"\x04spec\x18\x01 \x01(\v2\x1c.taramanji.cloud.v1.RoleSpecR\x04spec\")\n" +
+	"\x13PreviewRoleResponse\x12\x12\n" +
+	"\x04yaml\x18\x01 \x01(\tR\x04yaml\"t\n" +
+	"\x10ApplyRoleRequest\x120\n" +
+	"\x04spec\x18\x01 \x01(\v2\x1c.taramanji.cloud.v1.RoleSpecR\x04spec\x12\x12\n" +
+	"\x04yaml\x18\x02 \x01(\tR\x04yaml\x12\x1a\n" +
+	"\brevision\x18\x03 \x01(\tR\brevision\"A\n" +
+	"\x11ApplyRoleResponse\x12,\n" +
+	"\x04role\x18\x01 \x01(\v2\x18.taramanji.cloud.v1.RoleR\x04role\"C\n" +
+	"\x11DeleteRoleRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
+	"\brevision\x18\x02 \x01(\tR\brevision\"\x14\n" +
+	"\x12DeleteRoleResponse\"2\n" +
+	"\bTableKey\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
+	"\x04type\x18\x02 \x01(\tR\x04type\"\x9c\x01\n" +
+	"\n" +
+	"TableIndex\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12A\n" +
+	"\rpartition_key\x18\x02 \x01(\v2\x1c.taramanji.cloud.v1.TableKeyR\fpartitionKey\x127\n" +
+	"\bsort_key\x18\x03 \x01(\v2\x1c.taramanji.cloud.v1.TableKeyR\asortKey\"\xfa\x01\n" +
+	"\tTableSpec\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12A\n" +
+	"\rpartition_key\x18\x02 \x01(\v2\x1c.taramanji.cloud.v1.TableKeyR\fpartitionKey\x127\n" +
+	"\bsort_key\x18\x03 \x01(\v2\x1c.taramanji.cloud.v1.TableKeyR\asortKey\x12#\n" +
+	"\rttl_attribute\x18\x04 \x01(\tR\fttlAttribute\x128\n" +
+	"\aindexes\x18\x05 \x03(\v2\x1e.taramanji.cloud.v1.TableIndexR\aindexes\"\xbb\x01\n" +
+	"\x05Table\x121\n" +
+	"\x04spec\x18\x01 \x01(\v2\x1d.taramanji.cloud.v1.TableSpecR\x04spec\x122\n" +
+	"\x06source\x18\x02 \x01(\v2\x1a.taramanji.cloud.v1.SourceR\x06source\x12\x14\n" +
+	"\x05items\x18\x03 \x01(\x03R\x05items\x12\x14\n" +
+	"\x05bytes\x18\x04 \x01(\x03R\x05bytes\x12\x1f\n" +
+	"\vstats_ready\x18\x05 \x01(\bR\n" +
+	"statsReady\"\x13\n" +
+	"\x11ListTablesRequest\"d\n" +
+	"\x12ListTablesResponse\x121\n" +
+	"\x06tables\x18\x01 \x03(\v2\x19.taramanji.cloud.v1.TableR\x06tables\x12\x1b\n" +
+	"\tmax_bytes\x18\x02 \x01(\x03R\bmaxBytes\"H\n" +
+	"\x13PreviewTableRequest\x121\n" +
+	"\x04spec\x18\x01 \x01(\v2\x1d.taramanji.cloud.v1.TableSpecR\x04spec\"*\n" +
+	"\x14PreviewTableResponse\x12\x12\n" +
+	"\x04yaml\x18\x01 \x01(\tR\x04yaml\"v\n" +
+	"\x11ApplyTableRequest\x121\n" +
+	"\x04spec\x18\x01 \x01(\v2\x1d.taramanji.cloud.v1.TableSpecR\x04spec\x12\x12\n" +
+	"\x04yaml\x18\x02 \x01(\tR\x04yaml\x12\x1a\n" +
+	"\brevision\x18\x03 \x01(\tR\brevision\"E\n" +
+	"\x12ApplyTableResponse\x12/\n" +
+	"\x05table\x18\x01 \x01(\v2\x19.taramanji.cloud.v1.TableR\x05table\"D\n" +
+	"\x12DeleteTableRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
+	"\brevision\x18\x02 \x01(\tR\brevision\"\x15\n" +
+	"\x13DeleteTableResponse\"W\n" +
+	"\x0fRunTableRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1c\n" +
+	"\toperation\x18\x02 \x01(\tR\toperation\x12\x12\n" +
+	"\x04body\x18\x03 \x01(\tR\x04body\"&\n" +
+	"\x10RunTableResponse\x12\x12\n" +
+	"\x04body\x18\x01 \x01(\tR\x04body\"'\n" +
+	"\x11PurgeTableRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"*\n" +
+	"\x12PurgeTableResponse\x12\x14\n" +
+	"\x05count\x18\x01 \x01(\x03R\x05count\"u\n" +
+	"\x0eCustomResource\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
+	"\tspec_json\x18\x02 \x01(\tR\bspecJson\x122\n" +
+	"\x06source\x18\x03 \x01(\v2\x1a.taramanji.cloud.v1.SourceR\x06source\"*\n" +
+	"\x14ListResourcesRequest\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\"Y\n" +
+	"\x15ListResourcesResponse\x12@\n" +
+	"\tresources\x18\x01 \x03(\v2\".taramanji.cloud.v1.CustomResourceR\tresources\"]\n" +
+	"\x16PreviewResourceRequest\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1b\n" +
+	"\tspec_json\x18\x03 \x01(\tR\bspecJson\"N\n" +
+	"\x17PreviewResourceResponse\x12\x12\n" +
+	"\x04yaml\x18\x01 \x01(\tR\x04yaml\x12\x1f\n" +
+	"\vupcoming_ms\x18\x02 \x03(\x03R\n" +
+	"upcomingMs\"\x8b\x01\n" +
+	"\x14ApplyResourceRequest\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1b\n" +
+	"\tspec_json\x18\x03 \x01(\tR\bspecJson\x12\x12\n" +
+	"\x04yaml\x18\x04 \x01(\tR\x04yaml\x12\x1a\n" +
+	"\brevision\x18\x05 \x01(\tR\brevision\"x\n" +
+	"\x15ApplyResourceResponse\x12>\n" +
+	"\bresource\x18\x01 \x01(\v2\".taramanji.cloud.v1.CustomResourceR\bresource\x12\x1f\n" +
+	"\vdns_problem\x18\x02 \x01(\tR\n" +
+	"dnsProblem\"[\n" +
+	"\x15DeleteResourceRequest\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
+	"\brevision\x18\x03 \x01(\tR\brevision\"\x18\n" +
+	"\x16DeleteResourceResponse\"E\n" +
+	"\x11RunServiceRequest\x12\x1c\n" +
+	"\toperation\x18\x01 \x01(\tR\toperation\x12\x12\n" +
+	"\x04body\x18\x02 \x01(\tR\x04body\"(\n" +
+	"\x12RunServiceResponse\x12\x12\n" +
+	"\x04body\x18\x01 \x01(\tR\x04body2\x916\n" +
 	"\x0eConsoleService\x12`\n" +
 	"\vGetOverview\x12&.taramanji.cloud.v1.GetOverviewRequest\x1a'.taramanji.cloud.v1.GetOverviewResponse\"\x00\x12]\n" +
 	"\n" +
@@ -9486,7 +11602,27 @@ const file_taramanji_cloud_v1_console_proto_rawDesc = "" +
 	"\x10SendQueueMessage\x12+.taramanji.cloud.v1.SendQueueMessageRequest\x1a,.taramanji.cloud.v1.SendQueueMessageResponse\"\x00\x12c\n" +
 	"\fRedriveQueue\x12'.taramanji.cloud.v1.RedriveQueueRequest\x1a(.taramanji.cloud.v1.RedriveQueueResponse\"\x00\x12]\n" +
 	"\n" +
-	"PurgeQueue\x12%.taramanji.cloud.v1.PurgeQueueRequest\x1a&.taramanji.cloud.v1.PurgeQueueResponse\"\x00\x12l\n" +
+	"PurgeQueue\x12%.taramanji.cloud.v1.PurgeQueueRequest\x1a&.taramanji.cloud.v1.PurgeQueueResponse\"\x00\x12Z\n" +
+	"\tListRoles\x12$.taramanji.cloud.v1.ListRolesRequest\x1a%.taramanji.cloud.v1.ListRolesResponse\"\x00\x12`\n" +
+	"\vPreviewRole\x12&.taramanji.cloud.v1.PreviewRoleRequest\x1a'.taramanji.cloud.v1.PreviewRoleResponse\"\x00\x12Z\n" +
+	"\tApplyRole\x12$.taramanji.cloud.v1.ApplyRoleRequest\x1a%.taramanji.cloud.v1.ApplyRoleResponse\"\x00\x12]\n" +
+	"\n" +
+	"DeleteRole\x12%.taramanji.cloud.v1.DeleteRoleRequest\x1a&.taramanji.cloud.v1.DeleteRoleResponse\"\x00\x12]\n" +
+	"\n" +
+	"ListTables\x12%.taramanji.cloud.v1.ListTablesRequest\x1a&.taramanji.cloud.v1.ListTablesResponse\"\x00\x12c\n" +
+	"\fPreviewTable\x12'.taramanji.cloud.v1.PreviewTableRequest\x1a(.taramanji.cloud.v1.PreviewTableResponse\"\x00\x12]\n" +
+	"\n" +
+	"ApplyTable\x12%.taramanji.cloud.v1.ApplyTableRequest\x1a&.taramanji.cloud.v1.ApplyTableResponse\"\x00\x12`\n" +
+	"\vDeleteTable\x12&.taramanji.cloud.v1.DeleteTableRequest\x1a'.taramanji.cloud.v1.DeleteTableResponse\"\x00\x12W\n" +
+	"\bRunTable\x12#.taramanji.cloud.v1.RunTableRequest\x1a$.taramanji.cloud.v1.RunTableResponse\"\x00\x12]\n" +
+	"\n" +
+	"PurgeTable\x12%.taramanji.cloud.v1.PurgeTableRequest\x1a&.taramanji.cloud.v1.PurgeTableResponse\"\x00\x12f\n" +
+	"\rListResources\x12(.taramanji.cloud.v1.ListResourcesRequest\x1a).taramanji.cloud.v1.ListResourcesResponse\"\x00\x12l\n" +
+	"\x0fPreviewResource\x12*.taramanji.cloud.v1.PreviewResourceRequest\x1a+.taramanji.cloud.v1.PreviewResourceResponse\"\x00\x12f\n" +
+	"\rApplyResource\x12(.taramanji.cloud.v1.ApplyResourceRequest\x1a).taramanji.cloud.v1.ApplyResourceResponse\"\x00\x12i\n" +
+	"\x0eDeleteResource\x12).taramanji.cloud.v1.DeleteResourceRequest\x1a*.taramanji.cloud.v1.DeleteResourceResponse\"\x00\x12]\n" +
+	"\n" +
+	"RunService\x12%.taramanji.cloud.v1.RunServiceRequest\x1a&.taramanji.cloud.v1.RunServiceResponse\"\x00\x12l\n" +
 	"\x0fListDeployments\x12*.taramanji.cloud.v1.ListDeploymentsRequest\x1a+.taramanji.cloud.v1.ListDeploymentsResponse\"\x00\x12]\n" +
 	"\n" +
 	"SyncAlerts\x12%.taramanji.cloud.v1.SyncAlertsRequest\x1a&.taramanji.cloud.v1.SyncAlertsResponse\"\x00B\xe6\x01\n" +
@@ -9504,7 +11640,7 @@ func file_taramanji_cloud_v1_console_proto_rawDescGZIP() []byte {
 	return file_taramanji_cloud_v1_console_proto_rawDescData
 }
 
-var file_taramanji_cloud_v1_console_proto_msgTypes = make([]protoimpl.MessageInfo, 147)
+var file_taramanji_cloud_v1_console_proto_msgTypes = make([]protoimpl.MessageInfo, 185)
 var file_taramanji_cloud_v1_console_proto_goTypes = []any{
 	(*Component)(nil),                   // 0: taramanji.cloud.v1.Component
 	(*GetOverviewRequest)(nil),          // 1: taramanji.cloud.v1.GetOverviewRequest
@@ -9653,6 +11789,44 @@ var file_taramanji_cloud_v1_console_proto_goTypes = []any{
 	(*RedriveQueueResponse)(nil),        // 144: taramanji.cloud.v1.RedriveQueueResponse
 	(*PurgeQueueRequest)(nil),           // 145: taramanji.cloud.v1.PurgeQueueRequest
 	(*PurgeQueueResponse)(nil),          // 146: taramanji.cloud.v1.PurgeQueueResponse
+	(*RoleStatement)(nil),               // 147: taramanji.cloud.v1.RoleStatement
+	(*RoleSpec)(nil),                    // 148: taramanji.cloud.v1.RoleSpec
+	(*Role)(nil),                        // 149: taramanji.cloud.v1.Role
+	(*ListRolesRequest)(nil),            // 150: taramanji.cloud.v1.ListRolesRequest
+	(*ListRolesResponse)(nil),           // 151: taramanji.cloud.v1.ListRolesResponse
+	(*PreviewRoleRequest)(nil),          // 152: taramanji.cloud.v1.PreviewRoleRequest
+	(*PreviewRoleResponse)(nil),         // 153: taramanji.cloud.v1.PreviewRoleResponse
+	(*ApplyRoleRequest)(nil),            // 154: taramanji.cloud.v1.ApplyRoleRequest
+	(*ApplyRoleResponse)(nil),           // 155: taramanji.cloud.v1.ApplyRoleResponse
+	(*DeleteRoleRequest)(nil),           // 156: taramanji.cloud.v1.DeleteRoleRequest
+	(*DeleteRoleResponse)(nil),          // 157: taramanji.cloud.v1.DeleteRoleResponse
+	(*TableKey)(nil),                    // 158: taramanji.cloud.v1.TableKey
+	(*TableIndex)(nil),                  // 159: taramanji.cloud.v1.TableIndex
+	(*TableSpec)(nil),                   // 160: taramanji.cloud.v1.TableSpec
+	(*Table)(nil),                       // 161: taramanji.cloud.v1.Table
+	(*ListTablesRequest)(nil),           // 162: taramanji.cloud.v1.ListTablesRequest
+	(*ListTablesResponse)(nil),          // 163: taramanji.cloud.v1.ListTablesResponse
+	(*PreviewTableRequest)(nil),         // 164: taramanji.cloud.v1.PreviewTableRequest
+	(*PreviewTableResponse)(nil),        // 165: taramanji.cloud.v1.PreviewTableResponse
+	(*ApplyTableRequest)(nil),           // 166: taramanji.cloud.v1.ApplyTableRequest
+	(*ApplyTableResponse)(nil),          // 167: taramanji.cloud.v1.ApplyTableResponse
+	(*DeleteTableRequest)(nil),          // 168: taramanji.cloud.v1.DeleteTableRequest
+	(*DeleteTableResponse)(nil),         // 169: taramanji.cloud.v1.DeleteTableResponse
+	(*RunTableRequest)(nil),             // 170: taramanji.cloud.v1.RunTableRequest
+	(*RunTableResponse)(nil),            // 171: taramanji.cloud.v1.RunTableResponse
+	(*PurgeTableRequest)(nil),           // 172: taramanji.cloud.v1.PurgeTableRequest
+	(*PurgeTableResponse)(nil),          // 173: taramanji.cloud.v1.PurgeTableResponse
+	(*CustomResource)(nil),              // 174: taramanji.cloud.v1.CustomResource
+	(*ListResourcesRequest)(nil),        // 175: taramanji.cloud.v1.ListResourcesRequest
+	(*ListResourcesResponse)(nil),       // 176: taramanji.cloud.v1.ListResourcesResponse
+	(*PreviewResourceRequest)(nil),      // 177: taramanji.cloud.v1.PreviewResourceRequest
+	(*PreviewResourceResponse)(nil),     // 178: taramanji.cloud.v1.PreviewResourceResponse
+	(*ApplyResourceRequest)(nil),        // 179: taramanji.cloud.v1.ApplyResourceRequest
+	(*ApplyResourceResponse)(nil),       // 180: taramanji.cloud.v1.ApplyResourceResponse
+	(*DeleteResourceRequest)(nil),       // 181: taramanji.cloud.v1.DeleteResourceRequest
+	(*DeleteResourceResponse)(nil),      // 182: taramanji.cloud.v1.DeleteResourceResponse
+	(*RunServiceRequest)(nil),           // 183: taramanji.cloud.v1.RunServiceRequest
+	(*RunServiceResponse)(nil),          // 184: taramanji.cloud.v1.RunServiceResponse
 }
 var file_taramanji_cloud_v1_console_proto_depIdxs = []int32{
 	0,   // 0: taramanji.cloud.v1.GetOverviewResponse.components:type_name -> taramanji.cloud.v1.Component
@@ -9735,117 +11909,168 @@ var file_taramanji_cloud_v1_console_proto_depIdxs = []int32{
 	128, // 77: taramanji.cloud.v1.ApplyQueueRequest.spec:type_name -> taramanji.cloud.v1.QueueSpec
 	129, // 78: taramanji.cloud.v1.ApplyQueueResponse.queue:type_name -> taramanji.cloud.v1.Queue
 	138, // 79: taramanji.cloud.v1.ListQueueMessagesResponse.messages:type_name -> taramanji.cloud.v1.QueueMessage
-	1,   // 80: taramanji.cloud.v1.ConsoleService.GetOverview:input_type -> taramanji.cloud.v1.GetOverviewRequest
-	4,   // 81: taramanji.cloud.v1.ConsoleService.GetMetrics:input_type -> taramanji.cloud.v1.GetMetricsRequest
-	6,   // 82: taramanji.cloud.v1.ConsoleService.GetCapacity:input_type -> taramanji.cloud.v1.GetCapacityRequest
-	15,  // 83: taramanji.cloud.v1.ConsoleService.GetHostingOptions:input_type -> taramanji.cloud.v1.GetHostingOptionsRequest
-	23,  // 84: taramanji.cloud.v1.ConsoleService.ListFunctions:input_type -> taramanji.cloud.v1.ListFunctionsRequest
-	25,  // 85: taramanji.cloud.v1.ConsoleService.PreviewFunction:input_type -> taramanji.cloud.v1.PreviewFunctionRequest
-	27,  // 86: taramanji.cloud.v1.ConsoleService.ApplyFunction:input_type -> taramanji.cloud.v1.ApplyFunctionRequest
-	29,  // 87: taramanji.cloud.v1.ConsoleService.DeleteFunction:input_type -> taramanji.cloud.v1.DeleteFunctionRequest
-	35,  // 88: taramanji.cloud.v1.ConsoleService.ListApis:input_type -> taramanji.cloud.v1.ListApisRequest
-	37,  // 89: taramanji.cloud.v1.ConsoleService.PreviewApi:input_type -> taramanji.cloud.v1.PreviewApiRequest
-	39,  // 90: taramanji.cloud.v1.ConsoleService.ApplyApi:input_type -> taramanji.cloud.v1.ApplyApiRequest
-	41,  // 91: taramanji.cloud.v1.ConsoleService.DeleteApi:input_type -> taramanji.cloud.v1.DeleteApiRequest
-	43,  // 92: taramanji.cloud.v1.ConsoleService.CreateApiKey:input_type -> taramanji.cloud.v1.CreateApiKeyRequest
-	45,  // 93: taramanji.cloud.v1.ConsoleService.DeleteApiKey:input_type -> taramanji.cloud.v1.DeleteApiKeyRequest
-	50,  // 94: taramanji.cloud.v1.ConsoleService.ListBuckets:input_type -> taramanji.cloud.v1.ListBucketsRequest
-	52,  // 95: taramanji.cloud.v1.ConsoleService.CreateBucket:input_type -> taramanji.cloud.v1.CreateBucketRequest
-	54,  // 96: taramanji.cloud.v1.ConsoleService.UpdateBucket:input_type -> taramanji.cloud.v1.UpdateBucketRequest
-	56,  // 97: taramanji.cloud.v1.ConsoleService.DeleteBucket:input_type -> taramanji.cloud.v1.DeleteBucketRequest
-	59,  // 98: taramanji.cloud.v1.ConsoleService.ListObjects:input_type -> taramanji.cloud.v1.ListObjectsRequest
-	61,  // 99: taramanji.cloud.v1.ConsoleService.DeleteObject:input_type -> taramanji.cloud.v1.DeleteObjectRequest
-	63,  // 100: taramanji.cloud.v1.ConsoleService.PurgeCache:input_type -> taramanji.cloud.v1.PurgeCacheRequest
-	68,  // 101: taramanji.cloud.v1.ConsoleService.ListDistributions:input_type -> taramanji.cloud.v1.ListDistributionsRequest
-	70,  // 102: taramanji.cloud.v1.ConsoleService.PreviewDistribution:input_type -> taramanji.cloud.v1.PreviewDistributionRequest
-	72,  // 103: taramanji.cloud.v1.ConsoleService.ApplyDistribution:input_type -> taramanji.cloud.v1.ApplyDistributionRequest
-	74,  // 104: taramanji.cloud.v1.ConsoleService.DeleteDistribution:input_type -> taramanji.cloud.v1.DeleteDistributionRequest
-	77,  // 105: taramanji.cloud.v1.ConsoleService.ListDatabases:input_type -> taramanji.cloud.v1.ListDatabasesRequest
-	79,  // 106: taramanji.cloud.v1.ConsoleService.CreateDatabase:input_type -> taramanji.cloud.v1.CreateDatabaseRequest
-	81,  // 107: taramanji.cloud.v1.ConsoleService.DeleteDatabase:input_type -> taramanji.cloud.v1.DeleteDatabaseRequest
-	84,  // 108: taramanji.cloud.v1.ConsoleService.ListSecrets:input_type -> taramanji.cloud.v1.ListSecretsRequest
-	86,  // 109: taramanji.cloud.v1.ConsoleService.CreateSecret:input_type -> taramanji.cloud.v1.CreateSecretRequest
-	88,  // 110: taramanji.cloud.v1.ConsoleService.UpdateSecret:input_type -> taramanji.cloud.v1.UpdateSecretRequest
-	90,  // 111: taramanji.cloud.v1.ConsoleService.DeleteSecret:input_type -> taramanji.cloud.v1.DeleteSecretRequest
-	101, // 112: taramanji.cloud.v1.ConsoleService.ListWebApps:input_type -> taramanji.cloud.v1.ListWebAppsRequest
-	103, // 113: taramanji.cloud.v1.ConsoleService.PreviewWebApp:input_type -> taramanji.cloud.v1.PreviewWebAppRequest
-	105, // 114: taramanji.cloud.v1.ConsoleService.ApplyWebApp:input_type -> taramanji.cloud.v1.ApplyWebAppRequest
-	107, // 115: taramanji.cloud.v1.ConsoleService.DeleteWebApp:input_type -> taramanji.cloud.v1.DeleteWebAppRequest
-	110, // 116: taramanji.cloud.v1.ConsoleService.ListWebAppBuilds:input_type -> taramanji.cloud.v1.ListWebAppBuildsRequest
-	112, // 117: taramanji.cloud.v1.ConsoleService.GetWebAppBuildLog:input_type -> taramanji.cloud.v1.GetWebAppBuildLogRequest
-	114, // 118: taramanji.cloud.v1.ConsoleService.RebuildWebApp:input_type -> taramanji.cloud.v1.RebuildWebAppRequest
-	116, // 119: taramanji.cloud.v1.ConsoleService.PinWebAppBuild:input_type -> taramanji.cloud.v1.PinWebAppBuildRequest
-	120, // 120: taramanji.cloud.v1.ConsoleService.ListDomains:input_type -> taramanji.cloud.v1.ListDomainsRequest
-	122, // 121: taramanji.cloud.v1.ConsoleService.ApplyDomain:input_type -> taramanji.cloud.v1.ApplyDomainRequest
-	124, // 122: taramanji.cloud.v1.ConsoleService.DeleteDomain:input_type -> taramanji.cloud.v1.DeleteDomainRequest
-	130, // 123: taramanji.cloud.v1.ConsoleService.ListQueues:input_type -> taramanji.cloud.v1.ListQueuesRequest
-	132, // 124: taramanji.cloud.v1.ConsoleService.PreviewQueue:input_type -> taramanji.cloud.v1.PreviewQueueRequest
-	134, // 125: taramanji.cloud.v1.ConsoleService.ApplyQueue:input_type -> taramanji.cloud.v1.ApplyQueueRequest
-	136, // 126: taramanji.cloud.v1.ConsoleService.DeleteQueue:input_type -> taramanji.cloud.v1.DeleteQueueRequest
-	139, // 127: taramanji.cloud.v1.ConsoleService.ListQueueMessages:input_type -> taramanji.cloud.v1.ListQueueMessagesRequest
-	141, // 128: taramanji.cloud.v1.ConsoleService.SendQueueMessage:input_type -> taramanji.cloud.v1.SendQueueMessageRequest
-	143, // 129: taramanji.cloud.v1.ConsoleService.RedriveQueue:input_type -> taramanji.cloud.v1.RedriveQueueRequest
-	145, // 130: taramanji.cloud.v1.ConsoleService.PurgeQueue:input_type -> taramanji.cloud.v1.PurgeQueueRequest
-	94,  // 131: taramanji.cloud.v1.ConsoleService.ListDeployments:input_type -> taramanji.cloud.v1.ListDeploymentsRequest
-	47,  // 132: taramanji.cloud.v1.ConsoleService.SyncAlerts:input_type -> taramanji.cloud.v1.SyncAlertsRequest
-	2,   // 133: taramanji.cloud.v1.ConsoleService.GetOverview:output_type -> taramanji.cloud.v1.GetOverviewResponse
-	5,   // 134: taramanji.cloud.v1.ConsoleService.GetMetrics:output_type -> taramanji.cloud.v1.GetMetricsResponse
-	12,  // 135: taramanji.cloud.v1.ConsoleService.GetCapacity:output_type -> taramanji.cloud.v1.GetCapacityResponse
-	17,  // 136: taramanji.cloud.v1.ConsoleService.GetHostingOptions:output_type -> taramanji.cloud.v1.GetHostingOptionsResponse
-	24,  // 137: taramanji.cloud.v1.ConsoleService.ListFunctions:output_type -> taramanji.cloud.v1.ListFunctionsResponse
-	26,  // 138: taramanji.cloud.v1.ConsoleService.PreviewFunction:output_type -> taramanji.cloud.v1.PreviewFunctionResponse
-	28,  // 139: taramanji.cloud.v1.ConsoleService.ApplyFunction:output_type -> taramanji.cloud.v1.ApplyFunctionResponse
-	30,  // 140: taramanji.cloud.v1.ConsoleService.DeleteFunction:output_type -> taramanji.cloud.v1.DeleteFunctionResponse
-	36,  // 141: taramanji.cloud.v1.ConsoleService.ListApis:output_type -> taramanji.cloud.v1.ListApisResponse
-	38,  // 142: taramanji.cloud.v1.ConsoleService.PreviewApi:output_type -> taramanji.cloud.v1.PreviewApiResponse
-	40,  // 143: taramanji.cloud.v1.ConsoleService.ApplyApi:output_type -> taramanji.cloud.v1.ApplyApiResponse
-	42,  // 144: taramanji.cloud.v1.ConsoleService.DeleteApi:output_type -> taramanji.cloud.v1.DeleteApiResponse
-	44,  // 145: taramanji.cloud.v1.ConsoleService.CreateApiKey:output_type -> taramanji.cloud.v1.CreateApiKeyResponse
-	46,  // 146: taramanji.cloud.v1.ConsoleService.DeleteApiKey:output_type -> taramanji.cloud.v1.DeleteApiKeyResponse
-	51,  // 147: taramanji.cloud.v1.ConsoleService.ListBuckets:output_type -> taramanji.cloud.v1.ListBucketsResponse
-	53,  // 148: taramanji.cloud.v1.ConsoleService.CreateBucket:output_type -> taramanji.cloud.v1.CreateBucketResponse
-	55,  // 149: taramanji.cloud.v1.ConsoleService.UpdateBucket:output_type -> taramanji.cloud.v1.UpdateBucketResponse
-	57,  // 150: taramanji.cloud.v1.ConsoleService.DeleteBucket:output_type -> taramanji.cloud.v1.DeleteBucketResponse
-	60,  // 151: taramanji.cloud.v1.ConsoleService.ListObjects:output_type -> taramanji.cloud.v1.ListObjectsResponse
-	62,  // 152: taramanji.cloud.v1.ConsoleService.DeleteObject:output_type -> taramanji.cloud.v1.DeleteObjectResponse
-	64,  // 153: taramanji.cloud.v1.ConsoleService.PurgeCache:output_type -> taramanji.cloud.v1.PurgeCacheResponse
-	69,  // 154: taramanji.cloud.v1.ConsoleService.ListDistributions:output_type -> taramanji.cloud.v1.ListDistributionsResponse
-	71,  // 155: taramanji.cloud.v1.ConsoleService.PreviewDistribution:output_type -> taramanji.cloud.v1.PreviewDistributionResponse
-	73,  // 156: taramanji.cloud.v1.ConsoleService.ApplyDistribution:output_type -> taramanji.cloud.v1.ApplyDistributionResponse
-	75,  // 157: taramanji.cloud.v1.ConsoleService.DeleteDistribution:output_type -> taramanji.cloud.v1.DeleteDistributionResponse
-	78,  // 158: taramanji.cloud.v1.ConsoleService.ListDatabases:output_type -> taramanji.cloud.v1.ListDatabasesResponse
-	80,  // 159: taramanji.cloud.v1.ConsoleService.CreateDatabase:output_type -> taramanji.cloud.v1.CreateDatabaseResponse
-	82,  // 160: taramanji.cloud.v1.ConsoleService.DeleteDatabase:output_type -> taramanji.cloud.v1.DeleteDatabaseResponse
-	85,  // 161: taramanji.cloud.v1.ConsoleService.ListSecrets:output_type -> taramanji.cloud.v1.ListSecretsResponse
-	87,  // 162: taramanji.cloud.v1.ConsoleService.CreateSecret:output_type -> taramanji.cloud.v1.CreateSecretResponse
-	89,  // 163: taramanji.cloud.v1.ConsoleService.UpdateSecret:output_type -> taramanji.cloud.v1.UpdateSecretResponse
-	91,  // 164: taramanji.cloud.v1.ConsoleService.DeleteSecret:output_type -> taramanji.cloud.v1.DeleteSecretResponse
-	102, // 165: taramanji.cloud.v1.ConsoleService.ListWebApps:output_type -> taramanji.cloud.v1.ListWebAppsResponse
-	104, // 166: taramanji.cloud.v1.ConsoleService.PreviewWebApp:output_type -> taramanji.cloud.v1.PreviewWebAppResponse
-	106, // 167: taramanji.cloud.v1.ConsoleService.ApplyWebApp:output_type -> taramanji.cloud.v1.ApplyWebAppResponse
-	108, // 168: taramanji.cloud.v1.ConsoleService.DeleteWebApp:output_type -> taramanji.cloud.v1.DeleteWebAppResponse
-	111, // 169: taramanji.cloud.v1.ConsoleService.ListWebAppBuilds:output_type -> taramanji.cloud.v1.ListWebAppBuildsResponse
-	113, // 170: taramanji.cloud.v1.ConsoleService.GetWebAppBuildLog:output_type -> taramanji.cloud.v1.GetWebAppBuildLogResponse
-	115, // 171: taramanji.cloud.v1.ConsoleService.RebuildWebApp:output_type -> taramanji.cloud.v1.RebuildWebAppResponse
-	117, // 172: taramanji.cloud.v1.ConsoleService.PinWebAppBuild:output_type -> taramanji.cloud.v1.PinWebAppBuildResponse
-	121, // 173: taramanji.cloud.v1.ConsoleService.ListDomains:output_type -> taramanji.cloud.v1.ListDomainsResponse
-	123, // 174: taramanji.cloud.v1.ConsoleService.ApplyDomain:output_type -> taramanji.cloud.v1.ApplyDomainResponse
-	125, // 175: taramanji.cloud.v1.ConsoleService.DeleteDomain:output_type -> taramanji.cloud.v1.DeleteDomainResponse
-	131, // 176: taramanji.cloud.v1.ConsoleService.ListQueues:output_type -> taramanji.cloud.v1.ListQueuesResponse
-	133, // 177: taramanji.cloud.v1.ConsoleService.PreviewQueue:output_type -> taramanji.cloud.v1.PreviewQueueResponse
-	135, // 178: taramanji.cloud.v1.ConsoleService.ApplyQueue:output_type -> taramanji.cloud.v1.ApplyQueueResponse
-	137, // 179: taramanji.cloud.v1.ConsoleService.DeleteQueue:output_type -> taramanji.cloud.v1.DeleteQueueResponse
-	140, // 180: taramanji.cloud.v1.ConsoleService.ListQueueMessages:output_type -> taramanji.cloud.v1.ListQueueMessagesResponse
-	142, // 181: taramanji.cloud.v1.ConsoleService.SendQueueMessage:output_type -> taramanji.cloud.v1.SendQueueMessageResponse
-	144, // 182: taramanji.cloud.v1.ConsoleService.RedriveQueue:output_type -> taramanji.cloud.v1.RedriveQueueResponse
-	146, // 183: taramanji.cloud.v1.ConsoleService.PurgeQueue:output_type -> taramanji.cloud.v1.PurgeQueueResponse
-	95,  // 184: taramanji.cloud.v1.ConsoleService.ListDeployments:output_type -> taramanji.cloud.v1.ListDeploymentsResponse
-	48,  // 185: taramanji.cloud.v1.ConsoleService.SyncAlerts:output_type -> taramanji.cloud.v1.SyncAlertsResponse
-	133, // [133:186] is the sub-list for method output_type
-	80,  // [80:133] is the sub-list for method input_type
-	80,  // [80:80] is the sub-list for extension type_name
-	80,  // [80:80] is the sub-list for extension extendee
-	0,   // [0:80] is the sub-list for field type_name
+	147, // 80: taramanji.cloud.v1.RoleSpec.statements:type_name -> taramanji.cloud.v1.RoleStatement
+	148, // 81: taramanji.cloud.v1.Role.spec:type_name -> taramanji.cloud.v1.RoleSpec
+	20,  // 82: taramanji.cloud.v1.Role.source:type_name -> taramanji.cloud.v1.Source
+	149, // 83: taramanji.cloud.v1.ListRolesResponse.roles:type_name -> taramanji.cloud.v1.Role
+	148, // 84: taramanji.cloud.v1.PreviewRoleRequest.spec:type_name -> taramanji.cloud.v1.RoleSpec
+	148, // 85: taramanji.cloud.v1.ApplyRoleRequest.spec:type_name -> taramanji.cloud.v1.RoleSpec
+	149, // 86: taramanji.cloud.v1.ApplyRoleResponse.role:type_name -> taramanji.cloud.v1.Role
+	158, // 87: taramanji.cloud.v1.TableIndex.partition_key:type_name -> taramanji.cloud.v1.TableKey
+	158, // 88: taramanji.cloud.v1.TableIndex.sort_key:type_name -> taramanji.cloud.v1.TableKey
+	158, // 89: taramanji.cloud.v1.TableSpec.partition_key:type_name -> taramanji.cloud.v1.TableKey
+	158, // 90: taramanji.cloud.v1.TableSpec.sort_key:type_name -> taramanji.cloud.v1.TableKey
+	159, // 91: taramanji.cloud.v1.TableSpec.indexes:type_name -> taramanji.cloud.v1.TableIndex
+	160, // 92: taramanji.cloud.v1.Table.spec:type_name -> taramanji.cloud.v1.TableSpec
+	20,  // 93: taramanji.cloud.v1.Table.source:type_name -> taramanji.cloud.v1.Source
+	161, // 94: taramanji.cloud.v1.ListTablesResponse.tables:type_name -> taramanji.cloud.v1.Table
+	160, // 95: taramanji.cloud.v1.PreviewTableRequest.spec:type_name -> taramanji.cloud.v1.TableSpec
+	160, // 96: taramanji.cloud.v1.ApplyTableRequest.spec:type_name -> taramanji.cloud.v1.TableSpec
+	161, // 97: taramanji.cloud.v1.ApplyTableResponse.table:type_name -> taramanji.cloud.v1.Table
+	20,  // 98: taramanji.cloud.v1.CustomResource.source:type_name -> taramanji.cloud.v1.Source
+	174, // 99: taramanji.cloud.v1.ListResourcesResponse.resources:type_name -> taramanji.cloud.v1.CustomResource
+	174, // 100: taramanji.cloud.v1.ApplyResourceResponse.resource:type_name -> taramanji.cloud.v1.CustomResource
+	1,   // 101: taramanji.cloud.v1.ConsoleService.GetOverview:input_type -> taramanji.cloud.v1.GetOverviewRequest
+	4,   // 102: taramanji.cloud.v1.ConsoleService.GetMetrics:input_type -> taramanji.cloud.v1.GetMetricsRequest
+	6,   // 103: taramanji.cloud.v1.ConsoleService.GetCapacity:input_type -> taramanji.cloud.v1.GetCapacityRequest
+	15,  // 104: taramanji.cloud.v1.ConsoleService.GetHostingOptions:input_type -> taramanji.cloud.v1.GetHostingOptionsRequest
+	23,  // 105: taramanji.cloud.v1.ConsoleService.ListFunctions:input_type -> taramanji.cloud.v1.ListFunctionsRequest
+	25,  // 106: taramanji.cloud.v1.ConsoleService.PreviewFunction:input_type -> taramanji.cloud.v1.PreviewFunctionRequest
+	27,  // 107: taramanji.cloud.v1.ConsoleService.ApplyFunction:input_type -> taramanji.cloud.v1.ApplyFunctionRequest
+	29,  // 108: taramanji.cloud.v1.ConsoleService.DeleteFunction:input_type -> taramanji.cloud.v1.DeleteFunctionRequest
+	35,  // 109: taramanji.cloud.v1.ConsoleService.ListApis:input_type -> taramanji.cloud.v1.ListApisRequest
+	37,  // 110: taramanji.cloud.v1.ConsoleService.PreviewApi:input_type -> taramanji.cloud.v1.PreviewApiRequest
+	39,  // 111: taramanji.cloud.v1.ConsoleService.ApplyApi:input_type -> taramanji.cloud.v1.ApplyApiRequest
+	41,  // 112: taramanji.cloud.v1.ConsoleService.DeleteApi:input_type -> taramanji.cloud.v1.DeleteApiRequest
+	43,  // 113: taramanji.cloud.v1.ConsoleService.CreateApiKey:input_type -> taramanji.cloud.v1.CreateApiKeyRequest
+	45,  // 114: taramanji.cloud.v1.ConsoleService.DeleteApiKey:input_type -> taramanji.cloud.v1.DeleteApiKeyRequest
+	50,  // 115: taramanji.cloud.v1.ConsoleService.ListBuckets:input_type -> taramanji.cloud.v1.ListBucketsRequest
+	52,  // 116: taramanji.cloud.v1.ConsoleService.CreateBucket:input_type -> taramanji.cloud.v1.CreateBucketRequest
+	54,  // 117: taramanji.cloud.v1.ConsoleService.UpdateBucket:input_type -> taramanji.cloud.v1.UpdateBucketRequest
+	56,  // 118: taramanji.cloud.v1.ConsoleService.DeleteBucket:input_type -> taramanji.cloud.v1.DeleteBucketRequest
+	59,  // 119: taramanji.cloud.v1.ConsoleService.ListObjects:input_type -> taramanji.cloud.v1.ListObjectsRequest
+	61,  // 120: taramanji.cloud.v1.ConsoleService.DeleteObject:input_type -> taramanji.cloud.v1.DeleteObjectRequest
+	63,  // 121: taramanji.cloud.v1.ConsoleService.PurgeCache:input_type -> taramanji.cloud.v1.PurgeCacheRequest
+	68,  // 122: taramanji.cloud.v1.ConsoleService.ListDistributions:input_type -> taramanji.cloud.v1.ListDistributionsRequest
+	70,  // 123: taramanji.cloud.v1.ConsoleService.PreviewDistribution:input_type -> taramanji.cloud.v1.PreviewDistributionRequest
+	72,  // 124: taramanji.cloud.v1.ConsoleService.ApplyDistribution:input_type -> taramanji.cloud.v1.ApplyDistributionRequest
+	74,  // 125: taramanji.cloud.v1.ConsoleService.DeleteDistribution:input_type -> taramanji.cloud.v1.DeleteDistributionRequest
+	77,  // 126: taramanji.cloud.v1.ConsoleService.ListDatabases:input_type -> taramanji.cloud.v1.ListDatabasesRequest
+	79,  // 127: taramanji.cloud.v1.ConsoleService.CreateDatabase:input_type -> taramanji.cloud.v1.CreateDatabaseRequest
+	81,  // 128: taramanji.cloud.v1.ConsoleService.DeleteDatabase:input_type -> taramanji.cloud.v1.DeleteDatabaseRequest
+	84,  // 129: taramanji.cloud.v1.ConsoleService.ListSecrets:input_type -> taramanji.cloud.v1.ListSecretsRequest
+	86,  // 130: taramanji.cloud.v1.ConsoleService.CreateSecret:input_type -> taramanji.cloud.v1.CreateSecretRequest
+	88,  // 131: taramanji.cloud.v1.ConsoleService.UpdateSecret:input_type -> taramanji.cloud.v1.UpdateSecretRequest
+	90,  // 132: taramanji.cloud.v1.ConsoleService.DeleteSecret:input_type -> taramanji.cloud.v1.DeleteSecretRequest
+	101, // 133: taramanji.cloud.v1.ConsoleService.ListWebApps:input_type -> taramanji.cloud.v1.ListWebAppsRequest
+	103, // 134: taramanji.cloud.v1.ConsoleService.PreviewWebApp:input_type -> taramanji.cloud.v1.PreviewWebAppRequest
+	105, // 135: taramanji.cloud.v1.ConsoleService.ApplyWebApp:input_type -> taramanji.cloud.v1.ApplyWebAppRequest
+	107, // 136: taramanji.cloud.v1.ConsoleService.DeleteWebApp:input_type -> taramanji.cloud.v1.DeleteWebAppRequest
+	110, // 137: taramanji.cloud.v1.ConsoleService.ListWebAppBuilds:input_type -> taramanji.cloud.v1.ListWebAppBuildsRequest
+	112, // 138: taramanji.cloud.v1.ConsoleService.GetWebAppBuildLog:input_type -> taramanji.cloud.v1.GetWebAppBuildLogRequest
+	114, // 139: taramanji.cloud.v1.ConsoleService.RebuildWebApp:input_type -> taramanji.cloud.v1.RebuildWebAppRequest
+	116, // 140: taramanji.cloud.v1.ConsoleService.PinWebAppBuild:input_type -> taramanji.cloud.v1.PinWebAppBuildRequest
+	120, // 141: taramanji.cloud.v1.ConsoleService.ListDomains:input_type -> taramanji.cloud.v1.ListDomainsRequest
+	122, // 142: taramanji.cloud.v1.ConsoleService.ApplyDomain:input_type -> taramanji.cloud.v1.ApplyDomainRequest
+	124, // 143: taramanji.cloud.v1.ConsoleService.DeleteDomain:input_type -> taramanji.cloud.v1.DeleteDomainRequest
+	130, // 144: taramanji.cloud.v1.ConsoleService.ListQueues:input_type -> taramanji.cloud.v1.ListQueuesRequest
+	132, // 145: taramanji.cloud.v1.ConsoleService.PreviewQueue:input_type -> taramanji.cloud.v1.PreviewQueueRequest
+	134, // 146: taramanji.cloud.v1.ConsoleService.ApplyQueue:input_type -> taramanji.cloud.v1.ApplyQueueRequest
+	136, // 147: taramanji.cloud.v1.ConsoleService.DeleteQueue:input_type -> taramanji.cloud.v1.DeleteQueueRequest
+	139, // 148: taramanji.cloud.v1.ConsoleService.ListQueueMessages:input_type -> taramanji.cloud.v1.ListQueueMessagesRequest
+	141, // 149: taramanji.cloud.v1.ConsoleService.SendQueueMessage:input_type -> taramanji.cloud.v1.SendQueueMessageRequest
+	143, // 150: taramanji.cloud.v1.ConsoleService.RedriveQueue:input_type -> taramanji.cloud.v1.RedriveQueueRequest
+	145, // 151: taramanji.cloud.v1.ConsoleService.PurgeQueue:input_type -> taramanji.cloud.v1.PurgeQueueRequest
+	150, // 152: taramanji.cloud.v1.ConsoleService.ListRoles:input_type -> taramanji.cloud.v1.ListRolesRequest
+	152, // 153: taramanji.cloud.v1.ConsoleService.PreviewRole:input_type -> taramanji.cloud.v1.PreviewRoleRequest
+	154, // 154: taramanji.cloud.v1.ConsoleService.ApplyRole:input_type -> taramanji.cloud.v1.ApplyRoleRequest
+	156, // 155: taramanji.cloud.v1.ConsoleService.DeleteRole:input_type -> taramanji.cloud.v1.DeleteRoleRequest
+	162, // 156: taramanji.cloud.v1.ConsoleService.ListTables:input_type -> taramanji.cloud.v1.ListTablesRequest
+	164, // 157: taramanji.cloud.v1.ConsoleService.PreviewTable:input_type -> taramanji.cloud.v1.PreviewTableRequest
+	166, // 158: taramanji.cloud.v1.ConsoleService.ApplyTable:input_type -> taramanji.cloud.v1.ApplyTableRequest
+	168, // 159: taramanji.cloud.v1.ConsoleService.DeleteTable:input_type -> taramanji.cloud.v1.DeleteTableRequest
+	170, // 160: taramanji.cloud.v1.ConsoleService.RunTable:input_type -> taramanji.cloud.v1.RunTableRequest
+	172, // 161: taramanji.cloud.v1.ConsoleService.PurgeTable:input_type -> taramanji.cloud.v1.PurgeTableRequest
+	175, // 162: taramanji.cloud.v1.ConsoleService.ListResources:input_type -> taramanji.cloud.v1.ListResourcesRequest
+	177, // 163: taramanji.cloud.v1.ConsoleService.PreviewResource:input_type -> taramanji.cloud.v1.PreviewResourceRequest
+	179, // 164: taramanji.cloud.v1.ConsoleService.ApplyResource:input_type -> taramanji.cloud.v1.ApplyResourceRequest
+	181, // 165: taramanji.cloud.v1.ConsoleService.DeleteResource:input_type -> taramanji.cloud.v1.DeleteResourceRequest
+	183, // 166: taramanji.cloud.v1.ConsoleService.RunService:input_type -> taramanji.cloud.v1.RunServiceRequest
+	94,  // 167: taramanji.cloud.v1.ConsoleService.ListDeployments:input_type -> taramanji.cloud.v1.ListDeploymentsRequest
+	47,  // 168: taramanji.cloud.v1.ConsoleService.SyncAlerts:input_type -> taramanji.cloud.v1.SyncAlertsRequest
+	2,   // 169: taramanji.cloud.v1.ConsoleService.GetOverview:output_type -> taramanji.cloud.v1.GetOverviewResponse
+	5,   // 170: taramanji.cloud.v1.ConsoleService.GetMetrics:output_type -> taramanji.cloud.v1.GetMetricsResponse
+	12,  // 171: taramanji.cloud.v1.ConsoleService.GetCapacity:output_type -> taramanji.cloud.v1.GetCapacityResponse
+	17,  // 172: taramanji.cloud.v1.ConsoleService.GetHostingOptions:output_type -> taramanji.cloud.v1.GetHostingOptionsResponse
+	24,  // 173: taramanji.cloud.v1.ConsoleService.ListFunctions:output_type -> taramanji.cloud.v1.ListFunctionsResponse
+	26,  // 174: taramanji.cloud.v1.ConsoleService.PreviewFunction:output_type -> taramanji.cloud.v1.PreviewFunctionResponse
+	28,  // 175: taramanji.cloud.v1.ConsoleService.ApplyFunction:output_type -> taramanji.cloud.v1.ApplyFunctionResponse
+	30,  // 176: taramanji.cloud.v1.ConsoleService.DeleteFunction:output_type -> taramanji.cloud.v1.DeleteFunctionResponse
+	36,  // 177: taramanji.cloud.v1.ConsoleService.ListApis:output_type -> taramanji.cloud.v1.ListApisResponse
+	38,  // 178: taramanji.cloud.v1.ConsoleService.PreviewApi:output_type -> taramanji.cloud.v1.PreviewApiResponse
+	40,  // 179: taramanji.cloud.v1.ConsoleService.ApplyApi:output_type -> taramanji.cloud.v1.ApplyApiResponse
+	42,  // 180: taramanji.cloud.v1.ConsoleService.DeleteApi:output_type -> taramanji.cloud.v1.DeleteApiResponse
+	44,  // 181: taramanji.cloud.v1.ConsoleService.CreateApiKey:output_type -> taramanji.cloud.v1.CreateApiKeyResponse
+	46,  // 182: taramanji.cloud.v1.ConsoleService.DeleteApiKey:output_type -> taramanji.cloud.v1.DeleteApiKeyResponse
+	51,  // 183: taramanji.cloud.v1.ConsoleService.ListBuckets:output_type -> taramanji.cloud.v1.ListBucketsResponse
+	53,  // 184: taramanji.cloud.v1.ConsoleService.CreateBucket:output_type -> taramanji.cloud.v1.CreateBucketResponse
+	55,  // 185: taramanji.cloud.v1.ConsoleService.UpdateBucket:output_type -> taramanji.cloud.v1.UpdateBucketResponse
+	57,  // 186: taramanji.cloud.v1.ConsoleService.DeleteBucket:output_type -> taramanji.cloud.v1.DeleteBucketResponse
+	60,  // 187: taramanji.cloud.v1.ConsoleService.ListObjects:output_type -> taramanji.cloud.v1.ListObjectsResponse
+	62,  // 188: taramanji.cloud.v1.ConsoleService.DeleteObject:output_type -> taramanji.cloud.v1.DeleteObjectResponse
+	64,  // 189: taramanji.cloud.v1.ConsoleService.PurgeCache:output_type -> taramanji.cloud.v1.PurgeCacheResponse
+	69,  // 190: taramanji.cloud.v1.ConsoleService.ListDistributions:output_type -> taramanji.cloud.v1.ListDistributionsResponse
+	71,  // 191: taramanji.cloud.v1.ConsoleService.PreviewDistribution:output_type -> taramanji.cloud.v1.PreviewDistributionResponse
+	73,  // 192: taramanji.cloud.v1.ConsoleService.ApplyDistribution:output_type -> taramanji.cloud.v1.ApplyDistributionResponse
+	75,  // 193: taramanji.cloud.v1.ConsoleService.DeleteDistribution:output_type -> taramanji.cloud.v1.DeleteDistributionResponse
+	78,  // 194: taramanji.cloud.v1.ConsoleService.ListDatabases:output_type -> taramanji.cloud.v1.ListDatabasesResponse
+	80,  // 195: taramanji.cloud.v1.ConsoleService.CreateDatabase:output_type -> taramanji.cloud.v1.CreateDatabaseResponse
+	82,  // 196: taramanji.cloud.v1.ConsoleService.DeleteDatabase:output_type -> taramanji.cloud.v1.DeleteDatabaseResponse
+	85,  // 197: taramanji.cloud.v1.ConsoleService.ListSecrets:output_type -> taramanji.cloud.v1.ListSecretsResponse
+	87,  // 198: taramanji.cloud.v1.ConsoleService.CreateSecret:output_type -> taramanji.cloud.v1.CreateSecretResponse
+	89,  // 199: taramanji.cloud.v1.ConsoleService.UpdateSecret:output_type -> taramanji.cloud.v1.UpdateSecretResponse
+	91,  // 200: taramanji.cloud.v1.ConsoleService.DeleteSecret:output_type -> taramanji.cloud.v1.DeleteSecretResponse
+	102, // 201: taramanji.cloud.v1.ConsoleService.ListWebApps:output_type -> taramanji.cloud.v1.ListWebAppsResponse
+	104, // 202: taramanji.cloud.v1.ConsoleService.PreviewWebApp:output_type -> taramanji.cloud.v1.PreviewWebAppResponse
+	106, // 203: taramanji.cloud.v1.ConsoleService.ApplyWebApp:output_type -> taramanji.cloud.v1.ApplyWebAppResponse
+	108, // 204: taramanji.cloud.v1.ConsoleService.DeleteWebApp:output_type -> taramanji.cloud.v1.DeleteWebAppResponse
+	111, // 205: taramanji.cloud.v1.ConsoleService.ListWebAppBuilds:output_type -> taramanji.cloud.v1.ListWebAppBuildsResponse
+	113, // 206: taramanji.cloud.v1.ConsoleService.GetWebAppBuildLog:output_type -> taramanji.cloud.v1.GetWebAppBuildLogResponse
+	115, // 207: taramanji.cloud.v1.ConsoleService.RebuildWebApp:output_type -> taramanji.cloud.v1.RebuildWebAppResponse
+	117, // 208: taramanji.cloud.v1.ConsoleService.PinWebAppBuild:output_type -> taramanji.cloud.v1.PinWebAppBuildResponse
+	121, // 209: taramanji.cloud.v1.ConsoleService.ListDomains:output_type -> taramanji.cloud.v1.ListDomainsResponse
+	123, // 210: taramanji.cloud.v1.ConsoleService.ApplyDomain:output_type -> taramanji.cloud.v1.ApplyDomainResponse
+	125, // 211: taramanji.cloud.v1.ConsoleService.DeleteDomain:output_type -> taramanji.cloud.v1.DeleteDomainResponse
+	131, // 212: taramanji.cloud.v1.ConsoleService.ListQueues:output_type -> taramanji.cloud.v1.ListQueuesResponse
+	133, // 213: taramanji.cloud.v1.ConsoleService.PreviewQueue:output_type -> taramanji.cloud.v1.PreviewQueueResponse
+	135, // 214: taramanji.cloud.v1.ConsoleService.ApplyQueue:output_type -> taramanji.cloud.v1.ApplyQueueResponse
+	137, // 215: taramanji.cloud.v1.ConsoleService.DeleteQueue:output_type -> taramanji.cloud.v1.DeleteQueueResponse
+	140, // 216: taramanji.cloud.v1.ConsoleService.ListQueueMessages:output_type -> taramanji.cloud.v1.ListQueueMessagesResponse
+	142, // 217: taramanji.cloud.v1.ConsoleService.SendQueueMessage:output_type -> taramanji.cloud.v1.SendQueueMessageResponse
+	144, // 218: taramanji.cloud.v1.ConsoleService.RedriveQueue:output_type -> taramanji.cloud.v1.RedriveQueueResponse
+	146, // 219: taramanji.cloud.v1.ConsoleService.PurgeQueue:output_type -> taramanji.cloud.v1.PurgeQueueResponse
+	151, // 220: taramanji.cloud.v1.ConsoleService.ListRoles:output_type -> taramanji.cloud.v1.ListRolesResponse
+	153, // 221: taramanji.cloud.v1.ConsoleService.PreviewRole:output_type -> taramanji.cloud.v1.PreviewRoleResponse
+	155, // 222: taramanji.cloud.v1.ConsoleService.ApplyRole:output_type -> taramanji.cloud.v1.ApplyRoleResponse
+	157, // 223: taramanji.cloud.v1.ConsoleService.DeleteRole:output_type -> taramanji.cloud.v1.DeleteRoleResponse
+	163, // 224: taramanji.cloud.v1.ConsoleService.ListTables:output_type -> taramanji.cloud.v1.ListTablesResponse
+	165, // 225: taramanji.cloud.v1.ConsoleService.PreviewTable:output_type -> taramanji.cloud.v1.PreviewTableResponse
+	167, // 226: taramanji.cloud.v1.ConsoleService.ApplyTable:output_type -> taramanji.cloud.v1.ApplyTableResponse
+	169, // 227: taramanji.cloud.v1.ConsoleService.DeleteTable:output_type -> taramanji.cloud.v1.DeleteTableResponse
+	171, // 228: taramanji.cloud.v1.ConsoleService.RunTable:output_type -> taramanji.cloud.v1.RunTableResponse
+	173, // 229: taramanji.cloud.v1.ConsoleService.PurgeTable:output_type -> taramanji.cloud.v1.PurgeTableResponse
+	176, // 230: taramanji.cloud.v1.ConsoleService.ListResources:output_type -> taramanji.cloud.v1.ListResourcesResponse
+	178, // 231: taramanji.cloud.v1.ConsoleService.PreviewResource:output_type -> taramanji.cloud.v1.PreviewResourceResponse
+	180, // 232: taramanji.cloud.v1.ConsoleService.ApplyResource:output_type -> taramanji.cloud.v1.ApplyResourceResponse
+	182, // 233: taramanji.cloud.v1.ConsoleService.DeleteResource:output_type -> taramanji.cloud.v1.DeleteResourceResponse
+	184, // 234: taramanji.cloud.v1.ConsoleService.RunService:output_type -> taramanji.cloud.v1.RunServiceResponse
+	95,  // 235: taramanji.cloud.v1.ConsoleService.ListDeployments:output_type -> taramanji.cloud.v1.ListDeploymentsResponse
+	48,  // 236: taramanji.cloud.v1.ConsoleService.SyncAlerts:output_type -> taramanji.cloud.v1.SyncAlertsResponse
+	169, // [169:237] is the sub-list for method output_type
+	101, // [101:169] is the sub-list for method input_type
+	101, // [101:101] is the sub-list for extension type_name
+	101, // [101:101] is the sub-list for extension extendee
+	0,   // [0:101] is the sub-list for field type_name
 }
 
 func init() { file_taramanji_cloud_v1_console_proto_init() }
@@ -9859,7 +12084,7 @@ func file_taramanji_cloud_v1_console_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_taramanji_cloud_v1_console_proto_rawDesc), len(file_taramanji_cloud_v1_console_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   147,
+			NumMessages:   185,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -42,6 +42,10 @@ type Deps struct {
 	Sealer gateway.SecretSealer
 	// WebApps は Web アプリとビルドの様子を読む。nil なら Web アプリは使えない
 	WebApps service.WebAppReader
+	// Core はロールとテーブル（cloud-core）の操作。nil なら使えない
+	Core gateway.CoreAdmin
+	// Snapshots はデータベースのスナップショット（cloud-backup）。nil なら使えない
+	Snapshots gateway.Snapshots
 	// Queues はキュー（cloud-queue）の操作。nil ならキューは使えない
 	Queues gateway.QueueAdmin
 	// DatabasesEnabled は共有の PostgreSQL / Redis とコントローラーが動いているか（画面に出すだけ）

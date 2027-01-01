@@ -24,6 +24,8 @@ React 19 + Vite + TypeScript + React Router v8 + Tailwind CSS v4 + TanStack Quer
   - サブドメイン（`DomainsPage.tsx`、`lib/domain.ts`）とキュー（`QueuesPage.tsx`、`lib/queue.ts`）。公開の切り替えは、どの画面も `components/Visibility.tsx` を使い、公開したときの URL と注意を必ず出す
 - 設定の欄には「i」（`InfoTip`）で補足説明を付ける。`Field` は `info`、fieldset の見出しは `Legend` の `info` に渡す。欄を足したら説明も足す
 - デプロイの様子（`components/Deploy.tsx`）: コントローラーがリポジトリの YAML を入れた結果。一覧は `DeployBadge`、編集画面の下は `DeployHistory`、Console Home は `RecentDeployments`
+- ログ・Firehose・Scheduler・Cognito・RDS のスナップショット（`LogsPage`・`StreamsPage`・`SchedulesPage`・`UserPoolsPage`・`Snapshots`）は、共通の RPC（`useResources`・`useService`）と `components/ResourceList.tsx` を使う。形は `lib/resources.ts`
+- ガイドの動く絵は `components/Flow.tsx`、中身は `lib/flow.ts`（README の SVG も同じデータから作る。直したら `node ../docs/diagrams/flows.mjs`）。ライブラリは足さず、CSS の transform と opacity だけで動かす
 - ガイド（`/guide`）の記事は `src/pages/guide/articles.tsx`。部品は `src/components/Doc.tsx`。機能を変えたら、ここの説明も合わせて直す
 - `src/lib` 表示の整形・軸の計算・ナビの定義（純粋な関数はここに置いてテストする）
 

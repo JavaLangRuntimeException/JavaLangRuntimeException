@@ -183,3 +183,100 @@ func TestQueues(t *testing.T) {
 		t.Fatalf("キューのデータベースの名前が取れた: %v", err)
 	}
 }
+
+type fakeCore struct {
+	stats map[string]gateway.TableStats
+	ran   []string
+	err   error
+}
+
+func (f *fakeCore) Tables(context.Context) (map[string]gateway.TableStats, error) {
+	return f.stats, f.err
+}
+func (f *fakeCore) Run(_ context.Context, op string, body []byte) ([]byte, error) {
+	f.ran = append(f.ran, op+" "+string(body))
+	return []byte(`{}`), f.err
+}
+func (f *fakeCore) Call(_ context.Context, op string, body []byte) ([]byte, error) {
+	f.ran = append(f.ran, op+" "+string(body))
+	if op == "userpools/status" {
+		return []byte(`{"members":1}`), f.err
+	}
+	return []byte(`{"ok":true}`), f.err
+}
+func (f *fakeCore) Purge(context.Context, string) (int64, error) { return 3, nil }
+
+func TestRolesAndTables(t *testing.T) {
+	uc, store, _ := newComputeUC()
+	ctx := context.Background()
+	key := func(n string) *TableKey { return &TableKey{Name: n, Type: "S"} }
+	table := &TableSpec{Name: "orders", PartitionKey: key("id")}
+	if _, err := uc.ApplyTable(ctx, ApplyTableInput{Spec: table}); code(err) != "core_disabled" {
+		t.Fatalf("%v", err)
+	}
+	fc := &fakeCore{stats: map[string]gateway.TableStats{"orders": {Items: 2, Bytes: 10}}}
+	uc.d.Core = fc
+	if _, err := uc.ApplyTable(ctx, ApplyTableInput{Spec: table}); err != nil {
+		t.Fatal(err)
+	}
+	rev := func(k string) string { return store.files[k].Revision }
+	list, err := uc.ListTables(ctx, ListTablesInput{})
+	if err != nil || len(list.Tables) != 1 || list.Tables[0].Items != 2 || !list.Tables[0].Source.FormEditable || list.Tables[0].Spec.SortKey != nil {
+		t.Fatalf("%+v %v", list, err)
+	}
+	// 項目があるとキーは変えられない（索引は足せる）。数を読めないときも、変えさせない
+	moved := &TableSpec{Name: "orders", PartitionKey: key("other")}
+	if _, err := uc.ApplyTable(ctx, ApplyTableInput{Spec: moved, Revision: rev("tables/orders")}); code(err) != "invalid" {
+		t.Fatalf("%v", err)
+	}
+	table.Indexes = []*TableIndex{{Name: "by-user", PartitionKey: key("user")}}
+	if _, err := uc.ApplyTable(ctx, ApplyTableInput{Spec: table, Revision: rev("tables/orders")}); err != nil {
+		t.Fatal(err)
+	}
+	if err := uc.DeleteTable(ctx, DeleteTableInput{Name: "orders", Revision: rev("tables/orders")}); code(err) != "table_not_empty" {
+		t.Fatalf("%v", err)
+	}
+	// 本文にほかのテーブルを書いても、開いているテーブルにだけ届く。できる操作は決まっている
+	if _, err := uc.RunTable(ctx, RunTableInput{Name: "orders", Operation: "Scan", Body: `{"TableName":"users","tablename":"users","Limit":1}`}); err != nil || fc.ran[0] != `Scan {"Limit":1,"TableName":"orders"}` {
+		t.Fatalf("%v %v", fc.ran, err)
+	}
+	if _, err := uc.RunTable(ctx, RunTableInput{Name: "orders", Operation: "TransactWriteItems", Body: `{}`}); code(err) != "invalid" {
+		t.Fatalf("%v", err)
+	}
+	fc.err = &gateway.TableRequestError{Message: "式が違う"}
+	if _, err := uc.RunTable(ctx, RunTableInput{Name: "orders", Operation: "Query"}); code(err) != "table_request" {
+		t.Fatalf("%v", err)
+	}
+	if err := uc.DeleteTable(ctx, DeleteTableInput{Name: "orders", Revision: rev("tables/orders")}); err == nil {
+		t.Fatal("数を読めないのに消せた")
+	}
+	fc.err = nil
+
+	// ロール: ないロールは付けられない。付いているあいだは消せない
+	fn := blogSpec()
+	fn.Role = "orders-reader"
+	if _, err := uc.ApplyFunction(ctx, ApplyFunctionInput{Spec: fn}); code(err) != "invalid" {
+		t.Fatalf("%v", err)
+	}
+	role := &RoleSpec{Name: "orders-reader", Statements: []*RoleStatement{{Actions: []string{"dynamodb:GetItem"}, Resources: []string{"table/orders"}}}}
+	if _, err := uc.ApplyRole(ctx, ApplyRoleInput{Spec: &RoleSpec{Name: "bad", Statements: []*RoleStatement{{Actions: []string{"ec2:RunInstances"}, Resources: []string{"*"}}}}}); code(err) != "invalid" {
+		t.Fatalf("まだ使えないサービスの許可を作れた: %v", err)
+	}
+	if _, err := uc.ApplyRole(ctx, ApplyRoleInput{Spec: role}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := uc.ApplyFunction(ctx, ApplyFunctionInput{Spec: fn})
+	if err != nil || got.Function.Spec.Role != "orders-reader" || !got.Function.Source.FormEditable {
+		t.Fatalf("%+v %v", got, err)
+	}
+	roles, err := uc.ListRoles(ctx, ListRolesInput{})
+	if err != nil || len(roles.Roles[0].Functions) != 1 || roles.Roles[0].Spec.Statements[0].Effect != "Allow" {
+		t.Fatalf("%+v %v", roles, err)
+	}
+	if err := uc.DeleteRole(ctx, DeleteRoleInput{Name: "orders-reader", Revision: rev("roles/orders-reader")}); code(err) != "role_in_use" {
+		t.Fatalf("%v", err)
+	}
+	if _, err := uc.CreateDatabase(ctx, CreateDatabaseInput{Name: "cloud-core", Engine: "postgres"}); code(err) != "invalid" {
+		t.Fatalf("cloud-core のデータベースの名前が取れた: %v", err)
+	}
+}

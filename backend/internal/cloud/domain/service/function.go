@@ -79,6 +79,8 @@ type FunctionSpec struct {
 	Queues []string
 	// Secrets は環境変数に入れるシークレット（API キーなど）。値は YAML に書かず、コントローラーが関数の namespace に置く Secret から入る
 	Secrets []SecretRef
+	// Role はロールの名前（空なら付けない）。AWS の SDK が、このロールでテーブルなどを使えるようになる
+	Role string
 }
 
 // FieldError はどの項目がなぜ通らないか
@@ -113,6 +115,7 @@ func (s FunctionSpec) Normalize() FunctionSpec {
 	for i, r := range s.Secrets {
 		s.Secrets[i] = SecretRef{Env: strings.TrimSpace(r.Env), Secret: strings.TrimSpace(r.Secret)}
 	}
+	s.Role = strings.TrimSpace(s.Role)
 	s.Alerts = ordered(s.Alerts, alertIDs())
 	s.Notify = ordered(s.Notify, NotifyChannels)
 	return s
@@ -193,6 +196,17 @@ func (s FunctionSpec) Validate() error {
 			return fieldErr("queues", "キュー %q の名前が正しくありません", q)
 		}
 	}
+	if s.Role != "" {
+		if !ValidName(s.Role) {
+			return fieldErr("role", "ロール %q の名前が正しくありません", s.Role)
+		}
+		// SDK はアクセスキーの環境変数を先に見るので、残っているとロールが使われない
+		for name := range seen {
+			if strings.HasPrefix(name, "AWS_") {
+				return fieldErr("env", "ロールを付けた関数には、AWS_ で始まる環境変数（%s）を書けません", name)
+			}
+		}
+	}
 	for _, n := range s.Notify {
 		if !slices.Contains(NotifyChannels, n) {
 			return fieldErr("notify", "通知先 %q はありません", n)
@@ -255,6 +269,29 @@ type k8sEnvFrom struct {
 	} `yaml:"secretRef"`
 }
 
+type k8sMount struct {
+	Name      string `yaml:"name"`
+	MountPath string `yaml:"mountPath"`
+	ReadOnly  bool   `yaml:"readOnly,omitempty"`
+}
+
+type k8sVolume struct {
+	Name      string        `yaml:"name"`
+	Projected *k8sProjected `yaml:"projected,omitempty"`
+}
+
+type k8sProjected struct {
+	Sources []k8sTokenSource `yaml:"sources"`
+}
+
+type k8sTokenSource struct {
+	ServiceAccountToken struct {
+		Audience          string `yaml:"audience"`
+		ExpirationSeconds int64  `yaml:"expirationSeconds"`
+		Path              string `yaml:"path"`
+	} `yaml:"serviceAccountToken"`
+}
+
 type k8sContainer struct {
 	Name  string `yaml:"name"`
 	Image string `yaml:"image"`
@@ -262,9 +299,10 @@ type k8sContainer struct {
 		Name          string `yaml:"name,omitempty"`
 		ContainerPort int32  `yaml:"containerPort"`
 	} `yaml:"ports,omitempty"`
-	Env       []k8sEnv     `yaml:"env,omitempty"`
-	EnvFrom   []k8sEnvFrom `yaml:"envFrom,omitempty"`
-	Resources struct {
+	Env          []k8sEnv     `yaml:"env,omitempty"`
+	EnvFrom      []k8sEnvFrom `yaml:"envFrom,omitempty"`
+	VolumeMounts []k8sMount   `yaml:"volumeMounts,omitempty"`
+	Resources    struct {
 		Requests map[string]string `yaml:"requests,omitempty"`
 		Limits   map[string]string `yaml:"limits,omitempty"`
 	} `yaml:"resources"`
@@ -296,6 +334,7 @@ type k8sDeployment struct {
 					} `yaml:"seccompProfile"`
 				} `yaml:"securityContext"`
 				Containers []k8sContainer `yaml:"containers"`
+				Volumes    []k8sVolume    `yaml:"volumes,omitempty"`
 			} `yaml:"spec"`
 		} `yaml:"template"`
 	} `yaml:"spec"`
@@ -340,6 +379,7 @@ const (
 	RegistrationDBs     = "databases"
 	RegistrationBuckets = "buckets"
 	RegistrationQueues  = "queues"
+	RegistrationRole    = "role"
 )
 
 // Registration は登録の中身（コントローラーが namespace の囲いと接続先の Secret を作るのに使う）
@@ -351,6 +391,7 @@ type Registration struct {
 	Buckets     []string
 	Queues      []string
 	Secrets     []string
+	Role        string
 }
 
 // RegistrationData は登録の ConfigMap の data。シークレットはつないだときだけ書く（前からある YAML を変えないため）
@@ -365,6 +406,9 @@ func (s FunctionSpec) RegistrationData() map[string]string {
 	if len(s.Queues) > 0 {
 		data[RegistrationQueues] = strings.Join(s.Queues, ",")
 	}
+	if s.Role != "" {
+		data[RegistrationRole] = s.Role
+	}
 	return data
 }
 
@@ -376,7 +420,10 @@ func ParseRegistration(name string, data map[string]string) (Registration, bool)
 		return Registration{}, false
 	}
 	r := Registration{Name: name, CPUMillis: cpu, MemoryBytes: mem * mib, Databases: splitList(data[RegistrationDBs]), Buckets: splitList(data[RegistrationBuckets]),
-		Queues: splitList(data[RegistrationQueues]), Secrets: splitList(data[RegistrationSecrets])}
+		Queues: splitList(data[RegistrationQueues]), Secrets: splitList(data[RegistrationSecrets]), Role: data[RegistrationRole]}
+	if r.Role != "" && !ValidName(r.Role) {
+		return Registration{}, false
+	}
 	for _, n := range slices.Concat(r.Databases, r.Buckets, r.Queues, r.Secrets) {
 		if !ValidName(n) {
 			return Registration{}, false
@@ -428,6 +475,16 @@ func RenderFunctionYAML(s FunctionSpec, ns string) (string, error) {
 	}
 	for _, q := range s.Queues {
 		c.EnvFrom = append(c.EnvFrom, envFrom(QueueEnvPrefix(q), QueueObjectName(q)))
+	}
+	// ロール: 宛先を STS だけにしたトークンを Pod に置き、SDK が自分で認証情報に替える（Kubernetes の API には使えない）
+	if s.Role != "" {
+		arn, file := RoleARN(s.Role), roleTokenDir+"/"+roleTokenName
+		c.Env = append(c.Env, k8sEnv{Name: EnvRoleARN, Value: &arn}, k8sEnv{Name: EnvRoleTokenFile, Value: &file})
+		c.EnvFrom = append(c.EnvFrom, envFrom("", RoleSecretName))
+		c.VolumeMounts = []k8sMount{{Name: RoleSecretName, MountPath: roleTokenDir, ReadOnly: true}}
+		var src k8sTokenSource
+		src.ServiceAccountToken.Audience, src.ServiceAccountToken.ExpirationSeconds, src.ServiceAccountToken.Path = STSAudience, 3600, roleTokenName
+		d.Spec.Template.Spec.Volumes = []k8sVolume{{Name: RoleSecretName, Projected: &k8sProjected{Sources: []k8sTokenSource{src}}}}
 	}
 	// requests = limits（メモリは LimitRange が同じ値を求める。CPU もそろえて、予約した分をそのまま使える上限にする）
 	res := map[string]string{"cpu": cpuQuantity(s.CPUMillis), "memory": memQuantity(s.MemoryBytes)}
@@ -629,6 +686,17 @@ func ParseFunctionYAML(name, src, ns string) (*ParsedFunction, error) {
 			if e.Value != nil {
 				v = *e.Value
 			}
+			if e.Name == EnvRoleTokenFile {
+				continue
+			}
+			if e.Name == EnvRoleARN {
+				role, ok := RoleNameOf(v)
+				if !ok {
+					return nil, fieldErr("yaml", "環境変数 %s は %s<ロールの名前> にしてください", EnvRoleARN, RoleARNPrefix)
+				}
+				spec.Role = role
+				continue
+			}
 			spec.Env = append(spec.Env, EnvVar{Name: e.Name, Value: v})
 		case e.ValueFrom.SecretKeyRef != nil:
 			// 読ませてよい Secret はシークレット（secret-<名前>）だけ。ほかの Secret（イメージを読む認証情報など）は読ませない
@@ -649,9 +717,11 @@ func ParseFunctionYAML(name, src, ns string) (*ParsedFunction, error) {
 			spec.Buckets = append(spec.Buckets, n)
 		} else if n, ok := strings.CutPrefix(e.SecretRef.Name, "queue-"); ok {
 			spec.Queues = append(spec.Queues, n)
+		} else if e.SecretRef.Name == RoleSecretName {
+			// ロールの接続先。どのロールかは、環境変数 AWS_ROLE_ARN で決まる
 		} else {
 			// アプリ用 namespace のほかの Secret（別のリソースの接続先など）を勝手に読ませない
-			return nil, fieldErr("yaml", "envFrom の secretRef は、つなぐデータベース（db-<名前>）・バケット（bucket-<名前>）・キュー（queue-<名前>）だけにしてください")
+			return nil, fieldErr("yaml", "envFrom の secretRef は、つなぐデータベース（db-<名前>）・バケット（bucket-<名前>）・キュー（queue-<名前>）・ロール（iam-role）だけにしてください")
 		}
 	}
 	if spec.CPUMillis, err = parseCPU(c.Resources.Limits["cpu"]); err != nil {
@@ -668,7 +738,7 @@ func ParseFunctionYAML(name, src, ns string) (*ParsedFunction, error) {
 	spec = spec.Normalize()
 	// 登録は Deployment と同じ中身でなければならない（コントローラーは登録を見て、namespace の枠と接続先の Secret を作る）
 	if reg.Metadata.Labels[LabelFunction] != name || !maps.Equal(reg.Data, spec.RegistrationData()) {
-		return nil, fieldErr("yaml", "登録の ConfigMap（ラベル %s と data）が Deployment の CPU・メモリ・つなぐもの（データベース・バケット・シークレット）と合っていません", LabelFunction)
+		return nil, fieldErr("yaml", "登録の ConfigMap（ラベル %s と data）が Deployment の CPU・メモリ・つなぐもの（データベース・バケット・シークレット・ロール）と合っていません", LabelFunction)
 	}
 	for _, a := range spec.Alerts {
 		if _, ok := AlertPresetOf(a); !ok {

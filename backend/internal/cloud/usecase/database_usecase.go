@@ -50,7 +50,7 @@ func (u *ConsoleUsecaseImpl) checkConnections(ctx context.Context, spec service.
 		kind, label, field string
 		names              []string
 	}{{gateway.KindDatabases, "データベース", "databases", spec.Databases}, {gateway.KindBuckets, "バケット", "buckets", spec.Buckets},
-		{gateway.KindQueues, "キュー", "queues", spec.Queues}, {gateway.KindSecrets, "シークレット", "secrets", spec.SecretNames()}} {
+		{gateway.KindQueues, "キュー", "queues", spec.Queues}, {gateway.KindSecrets, "シークレット", "secrets", spec.SecretNames()}, {gateway.KindRoles, "ロール", "role", roleOfFunction(spec)}} {
 		if len(c.names) == 0 {
 			continue
 		}
@@ -126,8 +126,8 @@ func (u *ConsoleUsecaseImpl) CreateDatabase(ctx context.Context, in CreateDataba
 		_, err := service.ParseDatabaseYAML(in.Name, "")
 		return nil, invalid(err)
 	}
-	if in.Name == service.QueueDatabase {
-		return nil, errs.NewValidationError("name", "この名前はキューが使います").WithCode("invalid")
+	if in.Name == service.QueueDatabase || in.Name == service.CoreDatabase {
+		return nil, errs.NewValidationError("name", "この名前は taramanji cloud が使います").WithCode("invalid")
 	}
 	if !slices.Contains(service.Engines, in.Engine) {
 		return nil, errs.NewValidationError("engine", "エンジンは postgres か redis です").WithCode("invalid")

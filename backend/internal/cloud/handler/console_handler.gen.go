@@ -119,7 +119,7 @@ func (h *ConsoleHandler) GetHostingOptions(ctx context.Context, req *connect.Req
 			out = append(out, consoleInstanceFamilyToPb(v))
 		}
 		return out
-	}(out.InstanceFamilies), StorageEnabled: out.StorageEnabled, DnsEnabled: out.DnsEnabled, DatabasesEnabled: out.DatabasesEnabled, SecretsEnabled: out.SecretsEnabled, WebAppsEnabled: out.WebAppsEnabled, WebHostSuffix: out.WebHostSuffix, NodeVersions: out.NodeVersions, DomainZone: out.DomainZone, DomainLoginEnabled: out.DomainLoginEnabled, QueuesEnabled: out.QueuesEnabled, PublicApiHostSuffix: out.PublicApiHostSuffix, PublicCdnHostSuffix: out.PublicCdnHostSuffix, ServerTypes: out.ServerTypes, DefaultServerType: out.DefaultServerType}), nil
+	}(out.InstanceFamilies), StorageEnabled: out.StorageEnabled, DnsEnabled: out.DnsEnabled, DatabasesEnabled: out.DatabasesEnabled, SecretsEnabled: out.SecretsEnabled, WebAppsEnabled: out.WebAppsEnabled, WebHostSuffix: out.WebHostSuffix, NodeVersions: out.NodeVersions, DomainZone: out.DomainZone, DomainLoginEnabled: out.DomainLoginEnabled, QueuesEnabled: out.QueuesEnabled, PublicApiHostSuffix: out.PublicApiHostSuffix, PublicCdnHostSuffix: out.PublicCdnHostSuffix, ServerTypes: out.ServerTypes, DefaultServerType: out.DefaultServerType, CoreEnabled: out.CoreEnabled}), nil
 }
 
 func (h *ConsoleHandler) ListFunctions(ctx context.Context, req *connect.Request[cloudv1.ListFunctionsRequest]) (*connect.Response[cloudv1.ListFunctionsResponse], error) {
@@ -722,6 +722,193 @@ func (h *ConsoleHandler) PurgeQueue(ctx context.Context, req *connect.Request[cl
 	return connect.NewResponse(&cloudv1.PurgeQueueResponse{Count: out.Count}), nil
 }
 
+func (h *ConsoleHandler) ListRoles(ctx context.Context, req *connect.Request[cloudv1.ListRolesRequest]) (*connect.Response[cloudv1.ListRolesResponse], error) {
+	out, err := h.usecase.ListRoles(ctx, usecase.ListRolesInput{})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.ListRolesResponse{Roles: func(l []*usecase.Role) []*cloudv1.Role {
+		if l == nil {
+			return nil
+		}
+		out := make([]*cloudv1.Role, 0, len(l))
+		for _, v := range l {
+			out = append(out, consoleRoleToPb(v))
+		}
+		return out
+	}(out.Roles)}), nil
+}
+
+func (h *ConsoleHandler) PreviewRole(ctx context.Context, req *connect.Request[cloudv1.PreviewRoleRequest]) (*connect.Response[cloudv1.PreviewRoleResponse], error) {
+	out, err := h.usecase.PreviewRole(ctx, usecase.PreviewRoleInput{
+		Spec: consolePbToRoleSpec(req.Msg.GetSpec()),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.PreviewRoleResponse{Yaml: out.Yaml}), nil
+}
+
+func (h *ConsoleHandler) ApplyRole(ctx context.Context, req *connect.Request[cloudv1.ApplyRoleRequest]) (*connect.Response[cloudv1.ApplyRoleResponse], error) {
+	out, err := h.usecase.ApplyRole(ctx, usecase.ApplyRoleInput{
+		Spec:     consolePbToRoleSpec(req.Msg.GetSpec()),
+		Yaml:     req.Msg.GetYaml(),
+		Revision: req.Msg.GetRevision(),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.ApplyRoleResponse{Role: consoleRoleToPb(out.Role)}), nil
+}
+
+func (h *ConsoleHandler) DeleteRole(ctx context.Context, req *connect.Request[cloudv1.DeleteRoleRequest]) (*connect.Response[cloudv1.DeleteRoleResponse], error) {
+	if err := h.usecase.DeleteRole(ctx, usecase.DeleteRoleInput{
+		Name:     req.Msg.GetName(),
+		Revision: req.Msg.GetRevision(),
+	}); err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.DeleteRoleResponse{}), nil
+}
+
+func (h *ConsoleHandler) ListTables(ctx context.Context, req *connect.Request[cloudv1.ListTablesRequest]) (*connect.Response[cloudv1.ListTablesResponse], error) {
+	out, err := h.usecase.ListTables(ctx, usecase.ListTablesInput{})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.ListTablesResponse{Tables: func(l []*usecase.Table) []*cloudv1.Table {
+		if l == nil {
+			return nil
+		}
+		out := make([]*cloudv1.Table, 0, len(l))
+		for _, v := range l {
+			out = append(out, consoleTableToPb(v))
+		}
+		return out
+	}(out.Tables), MaxBytes: out.MaxBytes}), nil
+}
+
+func (h *ConsoleHandler) PreviewTable(ctx context.Context, req *connect.Request[cloudv1.PreviewTableRequest]) (*connect.Response[cloudv1.PreviewTableResponse], error) {
+	out, err := h.usecase.PreviewTable(ctx, usecase.PreviewTableInput{
+		Spec: consolePbToTableSpec(req.Msg.GetSpec()),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.PreviewTableResponse{Yaml: out.Yaml}), nil
+}
+
+func (h *ConsoleHandler) ApplyTable(ctx context.Context, req *connect.Request[cloudv1.ApplyTableRequest]) (*connect.Response[cloudv1.ApplyTableResponse], error) {
+	out, err := h.usecase.ApplyTable(ctx, usecase.ApplyTableInput{
+		Spec:     consolePbToTableSpec(req.Msg.GetSpec()),
+		Yaml:     req.Msg.GetYaml(),
+		Revision: req.Msg.GetRevision(),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.ApplyTableResponse{Table: consoleTableToPb(out.Table)}), nil
+}
+
+func (h *ConsoleHandler) DeleteTable(ctx context.Context, req *connect.Request[cloudv1.DeleteTableRequest]) (*connect.Response[cloudv1.DeleteTableResponse], error) {
+	if err := h.usecase.DeleteTable(ctx, usecase.DeleteTableInput{
+		Name:     req.Msg.GetName(),
+		Revision: req.Msg.GetRevision(),
+	}); err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.DeleteTableResponse{}), nil
+}
+
+func (h *ConsoleHandler) RunTable(ctx context.Context, req *connect.Request[cloudv1.RunTableRequest]) (*connect.Response[cloudv1.RunTableResponse], error) {
+	out, err := h.usecase.RunTable(ctx, usecase.RunTableInput{
+		Name:      req.Msg.GetName(),
+		Operation: req.Msg.GetOperation(),
+		Body:      req.Msg.GetBody(),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.RunTableResponse{Body: out.Body}), nil
+}
+
+func (h *ConsoleHandler) PurgeTable(ctx context.Context, req *connect.Request[cloudv1.PurgeTableRequest]) (*connect.Response[cloudv1.PurgeTableResponse], error) {
+	out, err := h.usecase.PurgeTable(ctx, usecase.PurgeTableInput{
+		Name: req.Msg.GetName(),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.PurgeTableResponse{Count: out.Count}), nil
+}
+
+func (h *ConsoleHandler) ListResources(ctx context.Context, req *connect.Request[cloudv1.ListResourcesRequest]) (*connect.Response[cloudv1.ListResourcesResponse], error) {
+	out, err := h.usecase.ListResources(ctx, usecase.ListResourcesInput{
+		Kind: req.Msg.GetKind(),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.ListResourcesResponse{Resources: func(l []*usecase.CustomResource) []*cloudv1.CustomResource {
+		if l == nil {
+			return nil
+		}
+		out := make([]*cloudv1.CustomResource, 0, len(l))
+		for _, v := range l {
+			out = append(out, consoleCustomResourceToPb(v))
+		}
+		return out
+	}(out.Resources)}), nil
+}
+
+func (h *ConsoleHandler) PreviewResource(ctx context.Context, req *connect.Request[cloudv1.PreviewResourceRequest]) (*connect.Response[cloudv1.PreviewResourceResponse], error) {
+	out, err := h.usecase.PreviewResource(ctx, usecase.PreviewResourceInput{
+		Kind:     req.Msg.GetKind(),
+		Name:     req.Msg.GetName(),
+		SpecJSON: req.Msg.GetSpecJson(),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.PreviewResourceResponse{Yaml: out.Yaml, UpcomingMs: out.UpcomingMs}), nil
+}
+
+func (h *ConsoleHandler) ApplyResource(ctx context.Context, req *connect.Request[cloudv1.ApplyResourceRequest]) (*connect.Response[cloudv1.ApplyResourceResponse], error) {
+	out, err := h.usecase.ApplyResource(ctx, usecase.ApplyResourceInput{
+		Kind:     req.Msg.GetKind(),
+		Name:     req.Msg.GetName(),
+		SpecJSON: req.Msg.GetSpecJson(),
+		Yaml:     req.Msg.GetYaml(),
+		Revision: req.Msg.GetRevision(),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.ApplyResourceResponse{Resource: consoleCustomResourceToPb(out.Resource), DnsProblem: out.DnsProblem}), nil
+}
+
+func (h *ConsoleHandler) DeleteResource(ctx context.Context, req *connect.Request[cloudv1.DeleteResourceRequest]) (*connect.Response[cloudv1.DeleteResourceResponse], error) {
+	if err := h.usecase.DeleteResource(ctx, usecase.DeleteResourceInput{
+		Kind:     req.Msg.GetKind(),
+		Name:     req.Msg.GetName(),
+		Revision: req.Msg.GetRevision(),
+	}); err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.DeleteResourceResponse{}), nil
+}
+
+func (h *ConsoleHandler) RunService(ctx context.Context, req *connect.Request[cloudv1.RunServiceRequest]) (*connect.Response[cloudv1.RunServiceResponse], error) {
+	out, err := h.usecase.RunService(ctx, usecase.RunServiceInput{
+		Operation: req.Msg.GetOperation(),
+		Body:      req.Msg.GetBody(),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.RunServiceResponse{Body: out.Body}), nil
+}
+
 func (h *ConsoleHandler) ListDeployments(ctx context.Context, req *connect.Request[cloudv1.ListDeploymentsRequest]) (*connect.Response[cloudv1.ListDeploymentsResponse], error) {
 	out, err := h.usecase.ListDeployments(ctx, usecase.ListDeploymentsInput{})
 	if err != nil {
@@ -1063,6 +1250,7 @@ func consolePbToFunctionSpec(p *cloudv1.FunctionSpec) *usecase.FunctionSpec {
 			return out
 		}(p.GetSecrets()),
 		Queues: p.GetQueues(),
+		Role:   p.GetRole(),
 	}
 }
 
@@ -1102,6 +1290,7 @@ func consoleFunctionSpecToPb(u *usecase.FunctionSpec) *cloudv1.FunctionSpec {
 			return out
 		}(u.Secrets),
 		Queues: u.Queues,
+		Role:   u.Role,
 	}
 }
 
@@ -1231,7 +1420,8 @@ func consolePbToApiSpec(p *cloudv1.ApiSpec) *usecase.ApiSpec {
 			}
 			return out
 		}(p.GetKeys()),
-		Public: p.GetPublic(),
+		Public:   p.GetPublic(),
+		UserPool: p.GetUserPool(),
 	}
 }
 
@@ -1263,7 +1453,8 @@ func consoleApiSpecToPb(u *usecase.ApiSpec) *cloudv1.ApiSpec {
 			}
 			return out
 		}(u.Keys),
-		Public: u.Public,
+		Public:   u.Public,
+		UserPool: u.UserPool,
 	}
 }
 
@@ -1980,6 +2171,226 @@ func consoleQueueMessageToPb(u *usecase.QueueMessage) *cloudv1.QueueMessage {
 		Receives:    u.Receives,
 		SentMs:      u.SentMs,
 		LastError:   u.LastError,
+	}
+}
+
+func consolePbToRoleStatement(p *cloudv1.RoleStatement) *usecase.RoleStatement {
+	if p == nil {
+		return nil
+	}
+	return &usecase.RoleStatement{
+		Effect:    p.GetEffect(),
+		Actions:   p.GetActions(),
+		Resources: p.GetResources(),
+	}
+}
+
+func consoleRoleStatementToPb(u *usecase.RoleStatement) *cloudv1.RoleStatement {
+	if u == nil {
+		return nil
+	}
+	return &cloudv1.RoleStatement{
+		Effect:    u.Effect,
+		Actions:   u.Actions,
+		Resources: u.Resources,
+	}
+}
+
+func consolePbToRoleSpec(p *cloudv1.RoleSpec) *usecase.RoleSpec {
+	if p == nil {
+		return nil
+	}
+	return &usecase.RoleSpec{
+		Name:        p.GetName(),
+		Description: p.GetDescription(),
+		Statements: func(l []*cloudv1.RoleStatement) []*usecase.RoleStatement {
+			if l == nil {
+				return nil
+			}
+			out := make([]*usecase.RoleStatement, 0, len(l))
+			for _, v := range l {
+				out = append(out, consolePbToRoleStatement(v))
+			}
+			return out
+		}(p.GetStatements()),
+	}
+}
+
+func consoleRoleSpecToPb(u *usecase.RoleSpec) *cloudv1.RoleSpec {
+	if u == nil {
+		return nil
+	}
+	return &cloudv1.RoleSpec{
+		Name:        u.Name,
+		Description: u.Description,
+		Statements: func(l []*usecase.RoleStatement) []*cloudv1.RoleStatement {
+			if l == nil {
+				return nil
+			}
+			out := make([]*cloudv1.RoleStatement, 0, len(l))
+			for _, v := range l {
+				out = append(out, consoleRoleStatementToPb(v))
+			}
+			return out
+		}(u.Statements),
+	}
+}
+
+func consolePbToRole(p *cloudv1.Role) *usecase.Role {
+	if p == nil {
+		return nil
+	}
+	return &usecase.Role{
+		Spec:      consolePbToRoleSpec(p.GetSpec()),
+		Source:    consolePbToSource(p.GetSource()),
+		Arn:       p.GetArn(),
+		Functions: p.GetFunctions(),
+	}
+}
+
+func consoleRoleToPb(u *usecase.Role) *cloudv1.Role {
+	if u == nil {
+		return nil
+	}
+	return &cloudv1.Role{
+		Spec:      consoleRoleSpecToPb(u.Spec),
+		Source:    consoleSourceToPb(u.Source),
+		Arn:       u.Arn,
+		Functions: u.Functions,
+	}
+}
+
+func consolePbToTableKey(p *cloudv1.TableKey) *usecase.TableKey {
+	if p == nil {
+		return nil
+	}
+	return &usecase.TableKey{
+		Name: p.GetName(),
+		Type: p.GetType(),
+	}
+}
+
+func consoleTableKeyToPb(u *usecase.TableKey) *cloudv1.TableKey {
+	if u == nil {
+		return nil
+	}
+	return &cloudv1.TableKey{
+		Name: u.Name,
+		Type: u.Type,
+	}
+}
+
+func consolePbToTableIndex(p *cloudv1.TableIndex) *usecase.TableIndex {
+	if p == nil {
+		return nil
+	}
+	return &usecase.TableIndex{
+		Name:         p.GetName(),
+		PartitionKey: consolePbToTableKey(p.GetPartitionKey()),
+		SortKey:      consolePbToTableKey(p.GetSortKey()),
+	}
+}
+
+func consoleTableIndexToPb(u *usecase.TableIndex) *cloudv1.TableIndex {
+	if u == nil {
+		return nil
+	}
+	return &cloudv1.TableIndex{
+		Name:         u.Name,
+		PartitionKey: consoleTableKeyToPb(u.PartitionKey),
+		SortKey:      consoleTableKeyToPb(u.SortKey),
+	}
+}
+
+func consolePbToTableSpec(p *cloudv1.TableSpec) *usecase.TableSpec {
+	if p == nil {
+		return nil
+	}
+	return &usecase.TableSpec{
+		Name:         p.GetName(),
+		PartitionKey: consolePbToTableKey(p.GetPartitionKey()),
+		SortKey:      consolePbToTableKey(p.GetSortKey()),
+		TtlAttribute: p.GetTtlAttribute(),
+		Indexes: func(l []*cloudv1.TableIndex) []*usecase.TableIndex {
+			if l == nil {
+				return nil
+			}
+			out := make([]*usecase.TableIndex, 0, len(l))
+			for _, v := range l {
+				out = append(out, consolePbToTableIndex(v))
+			}
+			return out
+		}(p.GetIndexes()),
+	}
+}
+
+func consoleTableSpecToPb(u *usecase.TableSpec) *cloudv1.TableSpec {
+	if u == nil {
+		return nil
+	}
+	return &cloudv1.TableSpec{
+		Name:         u.Name,
+		PartitionKey: consoleTableKeyToPb(u.PartitionKey),
+		SortKey:      consoleTableKeyToPb(u.SortKey),
+		TtlAttribute: u.TtlAttribute,
+		Indexes: func(l []*usecase.TableIndex) []*cloudv1.TableIndex {
+			if l == nil {
+				return nil
+			}
+			out := make([]*cloudv1.TableIndex, 0, len(l))
+			for _, v := range l {
+				out = append(out, consoleTableIndexToPb(v))
+			}
+			return out
+		}(u.Indexes),
+	}
+}
+
+func consolePbToTable(p *cloudv1.Table) *usecase.Table {
+	if p == nil {
+		return nil
+	}
+	return &usecase.Table{
+		Spec:       consolePbToTableSpec(p.GetSpec()),
+		Source:     consolePbToSource(p.GetSource()),
+		Items:      p.GetItems(),
+		Bytes:      p.GetBytes(),
+		StatsReady: p.GetStatsReady(),
+	}
+}
+
+func consoleTableToPb(u *usecase.Table) *cloudv1.Table {
+	if u == nil {
+		return nil
+	}
+	return &cloudv1.Table{
+		Spec:       consoleTableSpecToPb(u.Spec),
+		Source:     consoleSourceToPb(u.Source),
+		Items:      u.Items,
+		Bytes:      u.Bytes,
+		StatsReady: u.StatsReady,
+	}
+}
+
+func consolePbToCustomResource(p *cloudv1.CustomResource) *usecase.CustomResource {
+	if p == nil {
+		return nil
+	}
+	return &usecase.CustomResource{
+		Name:     p.GetName(),
+		SpecJSON: p.GetSpecJson(),
+		Source:   consolePbToSource(p.GetSource()),
+	}
+}
+
+func consoleCustomResourceToPb(u *usecase.CustomResource) *cloudv1.CustomResource {
+	if u == nil {
+		return nil
+	}
+	return &cloudv1.CustomResource{
+		Name:     u.Name,
+		SpecJson: u.SpecJSON,
+		Source:   consoleSourceToPb(u.Source),
 	}
 }
 

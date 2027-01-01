@@ -1,0 +1,141 @@
+# cloud-backup: データベースのスナップショット（RDS のスナップショットにあたる）。pg_dump でとり、専用のボリュームに置く。
+# PostgreSQL の道具のあるイメージの中で、cloud-api と同じバイナリを CLOUD_MODE=backup で動かす（バイナリは initContainer が写す）
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cloud-backup
+automountServiceAccountToken: false
+---
+# 消すとスナップショットが全部なくなるので、このファイルを消しても Argo CD には消させない
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cloud-snapshots
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests: { storage: 10Gi }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloud-backup
+  labels:
+    app.kubernetes.io/name: cloud-backup
+    app.kubernetes.io/part-of: taramanji-cloud
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  # 作業の様子を 1 台が持つので、2 台にしない
+  strategy: { type: Recreate }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cloud-backup
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cloud-backup
+        app.kubernetes.io/part-of: taramanji-cloud
+        tags.datadoghq.com/env: prod
+        tags.datadoghq.com/service: cloud-backup
+      annotations:
+        ad.datadoghq.com/app.logs: '[{"source":"go","service":"cloud-backup"}]'
+    spec:
+      serviceAccountName: cloud-backup
+      automountServiceAccountToken: true
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        - name: install
+          image: taramanji/cloud
+          env:
+            - { name: CLOUD_MODE, value: install }
+            - { name: INSTALL_TO, value: /opt/cloud/cloud }
+          volumeMounts:
+            - { name: bin, mountPath: /opt/cloud }
+          resources: &resources
+            requests: { cpu: 10m, memory: 24Mi }
+            limits: { memory: 192Mi }
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+      containers:
+        - name: app
+          # cloud-postgres と同じ版（新しい版のデータベースは、古い pg_dump ではとれない）
+          image: postgres:17-alpine
+          command: ["/opt/cloud/cloud"]
+          ports:
+            - { name: http, containerPort: 8080 }
+          env:
+            - { name: CLOUD_MODE, value: backup }
+            - { name: APP_ENV, value: prod }
+            - { name: PORT, value: ":8080" }
+            - { name: BACKUP_DIR, value: /snapshots }
+            - name: POD_NAMESPACE
+              valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+            - name: DD_AGENT_HOST
+              valueFrom: { fieldRef: { fieldPath: status.hostIP } }
+            - name: DD_ENV
+              valueFrom: { fieldRef: { fieldPath: "metadata.labels['tags.datadoghq.com/env']" } }
+            - name: DD_SERVICE
+              valueFrom: { fieldRef: { fieldPath: "metadata.labels['tags.datadoghq.com/service']" } }
+            - name: DD_VERSION
+              valueFrom: { fieldRef: { fieldPath: "metadata.labels['tags.datadoghq.com/version']" } }
+            - { name: DD_LOGS_INJECTION, value: "true" }
+            - { name: APPS_NAMESPACE, value: taramanji-cloud-apps }
+            # データベースごとのパスワードと、コンソールの API のトークンを導く鍵
+            - name: STORAGE_MASTER_KEY
+              valueFrom: { secretKeyRef: { name: cloud-storage-key, key: STORAGE_MASTER_KEY } }
+          volumeMounts:
+            - { name: bin, mountPath: /opt/cloud, readOnly: true }
+            - { name: snapshots, mountPath: /snapshots }
+            - { name: tmp, mountPath: /tmp }
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          resources: *resources
+          securityContext: *locked
+      volumes:
+        - { name: bin, emptyDir: { sizeLimit: 200Mi } }
+        - { name: tmp, emptyDir: { sizeLimit: 64Mi } }
+        - name: snapshots
+          persistentVolumeClaim: { claimName: cloud-snapshots }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cloud-backup
+  labels:
+    app.kubernetes.io/name: cloud-backup
+spec:
+  selector:
+    app.kubernetes.io/name: cloud-backup
+  ports:
+    - { name: http, port: 8080, targetPort: http }
+---
+# 受けるのは、コンソールの API（管理用のトークン）からだけ
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: to-cloud-backup
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: cloud-backup }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: cloud-api } }
+      ports:
+        - { port: 8080 }

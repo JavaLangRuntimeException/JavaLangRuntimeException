@@ -1,7 +1,7 @@
 // サービスの一覧。上の「サービス」メニュー・左のナビ・ホームのカード・パンくずが、ここを見る。
 // 画面を足すときはここと app/router.tsx に足す
 
-export type ServiceId = "home" | "functions" | "apis" | "cdn" | "webapps" | "domains" | "queues" | "storage" | "databases" | "secrets" | "capacity" | "metrics" | "guide";
+export type ServiceId = "home" | "functions" | "apis" | "cdn" | "webapps" | "domains" | "queues" | "storage" | "rds" | "elasticache" | "tables" | "roles" | "logs" | "streams" | "schedules" | "userpools" | "secrets" | "capacity" | "metrics" | "guide";
 
 export type Service = {
   id: ServiceId;
@@ -15,7 +15,7 @@ export type ServiceGroup = { label: string; services: Service[] };
 
 export const home: Service = { id: "home", to: "/", label: "Console Home", description: "環境と部品の状態" };
 
-// 分類は AWS のコンソールと同じ並び（Compute → Networking → Storage → Database → Security → Application Integration→ Management → Help）。名前は英語（AWS と同じ）、説明は日本語
+// 分類は AWS のコンソールと同じ並び（Compute → Networking → Storage → Database → Security → Application Integration → Analytics → Management → Help）。名前は英語（AWS と同じ）、説明は日本語
 export const serviceGroups: ServiceGroup[] = [
   {
     label: "Compute",
@@ -36,20 +36,36 @@ export const serviceGroups: ServiceGroup[] = [
   },
   {
     label: "Database",
-    services: [{ id: "databases", to: "/databases", label: "Databases", description: "PostgreSQL と Redis を切り出す" }],
+    services: [
+      { id: "rds", to: "/rds", label: "RDS", description: "PostgreSQL のデータベースを切り出す" },
+      { id: "tables", to: "/dynamodb", label: "DynamoDB", description: "キーで引く。列を決めずに項目を置く" },
+      { id: "elasticache", to: "/elasticache", label: "ElastiCache", description: "Redis。キャッシュや一時的な値を置く" },
+    ],
   },
   {
     label: "Security, Identity & Compliance",
-    services: [{ id: "secrets", to: "/secrets", label: "Secrets Manager", description: "パスワードやトークンを暗号化して関数に渡す" }],
+    services: [
+      { id: "roles", to: "/roles", label: "IAM Roles", description: "関数が、何をしてよいかを決める" },
+      { id: "userpools", to: "/cognito", label: "Cognito", description: "アプリの利用者を登録させ、ログインさせる" },
+      { id: "secrets", to: "/secrets", label: "Secrets Manager", description: "パスワードやトークンを暗号化して関数に渡す" },
+    ],
   },
   {
     label: "Application Integration",
-    services: [{ id: "queues", to: "/queues", label: "Queues", description: "メッセージをためて、関数を順番に呼ぶ" }],
+    services: [
+      { id: "queues", to: "/queues", label: "Queues", description: "メッセージをためて、関数を順番に呼ぶ" },
+      { id: "schedules", to: "/scheduler", label: "EventBridge Scheduler", description: "決まった時刻に、関数を呼ぶ" },
+    ],
+  },
+  {
+    label: "Analytics",
+    services: [{ id: "streams", to: "/firehose", label: "Data Firehose", description: "記録やログをためて、ファイルにまとめて置く" }],
   },
   {
     label: "Management",
     services: [
       { id: "capacity", to: "/capacity", label: "Capacity", description: "あとどれだけ置けるか" },
+      { id: "logs", to: "/logs", label: "CloudWatch Logs", description: "関数とサーバーの出力を、さがして読む" },
       { id: "metrics", to: "/metrics", label: "Metrics", description: "リクエスト・エラー・CPU・メモリ" },
     ],
   },

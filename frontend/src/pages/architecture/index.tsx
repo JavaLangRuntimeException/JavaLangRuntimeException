@@ -1,6 +1,6 @@
 import { withEnvTitle } from "@/shared/config/site";
 import { PageContainer, PageHeader, Section } from "@/shared/ui/layout";
-import { blogScene, cloudScene, deliveryScene, FlowScene, observabilityScene, requestScene, serviceScene, stackGroups, StackList } from "@/widgets/architecture";
+import { blogScene, cloudDataScene, cloudScene, deliveryScene, FlowScene, observabilityScene, requestScene, serviceScene, stackGroups, StackList } from "@/widgets/architecture";
 import { SectionToc } from "@/widgets/section-toc";
 
 const SECTIONS = [
@@ -9,6 +9,7 @@ const SECTIONS = [
   { id: "delivery", label: "Delivery", scene: deliveryScene },
   { id: "observability", label: "Observability", scene: observabilityScene },
   { id: "cloud", label: "taramanji cloud", scene: cloudScene },
+  { id: "cloud-data", label: "taramanji cloud · IAM & data", scene: cloudDataScene },
   { id: "blog", label: "Blog", scene: blogScene },
 ] as const;
 

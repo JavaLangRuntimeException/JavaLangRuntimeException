@@ -5,6 +5,10 @@ package main
 import (
 	"cmp"
 	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"io"
 	"log"
 	"log/slog"
 	"net"
@@ -18,16 +22,24 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/argoview"
+	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/backup"
 	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/controller"
+	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/core"
 	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/deployer"
 	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/di"
 	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/domain/gateway"
 	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/domain/service"
+	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/dynamo"
+	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/firehose"
+	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/iam"
 	infragw "github.com/javalangruntimeexception/taramanji/backend/internal/cloud/infra/gateway"
 	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/invoker"
+	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/logs"
 	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/queue"
+	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/scheduler"
 	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/storage"
 	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/usecase"
+	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/userpool"
 	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/webapp"
 	"github.com/javalangruntimeexception/taramanji/backend/pkg/util/cfaccess"
 	"github.com/javalangruntimeexception/taramanji/backend/pkg/util/env"
@@ -50,6 +62,12 @@ func main() {
 	case "webapp-unpack":
 		runWebAppUnpack()
 		return
+	case "install":
+		// 自分自身を INSTALL_TO に写す（PostgreSQL の道具のあるイメージの中で動かすため。cloud-backup の initContainer）
+		if err := install(env.Required("INSTALL_TO")); err != nil {
+			log.Fatal(err)
+		}
+		return
 	}
 	logger.Init()
 	_, stop := observability.Init(serviceName)
@@ -69,6 +87,12 @@ func main() {
 		return
 	case "queue":
 		runQueue()
+		return
+	case "core":
+		runCore()
+		return
+	case "backup":
+		runBackup()
 		return
 	}
 
@@ -152,7 +176,20 @@ func main() {
 		queues = infragw.NewQueueAdmin(base, storage.Token([]byte(key), queue.AdminScope))
 	}
 
+	// ロールとテーブル（cloud-core が動いている環境だけ）
+	var coreAdmin gateway.CoreAdmin
+	if base, key := env.Optional("CORE_URL", ""), secretEnv("STORAGE_MASTER_KEY", false); base != "" && key != "" {
+		coreAdmin = infragw.NewCoreAdmin(base, storage.Token([]byte(key), core.AdminScope))
+	}
+
+	var snapshots gateway.Snapshots
+	if base, key := env.Optional("BACKUP_URL", ""), secretEnv("STORAGE_MASTER_KEY", false); base != "" && key != "" {
+		snapshots = infragw.NewSnapshots(base, storage.Token([]byte(key), backup.AdminScope))
+	}
+
 	uc := usecase.NewConsoleUsecase(usecase.Deps{
+		Snapshots:   snapshots,
+		Core:        coreAdmin,
 		Queues:      queues,
 		WebApps:     webApps,
 		Environment: cloudEnv,
@@ -243,6 +280,8 @@ func runGateway() {
 		},
 		// CDN（ログイン済み）から API に渡し直したリクエストの署名の鍵。なければ署名せず、API キーを求める
 		InternalSecret: []byte(secretEnv("GATEWAY_INTERNAL_SECRET", false)),
+		// ユーザープールのトークンの公開鍵（cloud-core の、外に出す口と同じポート）。なければ、ログインを求める API は全部断る
+		Auth: invoker.NewJWTVerifier(env.Optional("USER_POOL_URL", ""), func(pool string) string { return service.UserPoolIssuer(apiTarget.HostSuffix, pool) }),
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -397,18 +436,21 @@ func runController() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	// キュー（cloud-queue）が動いている環境だけ。キューのデータベースもここで切り出す
-	queueURL := env.Optional("QUEUE_URL", "")
-	if queueURL != "" {
+	// キュー（cloud-queue）・cloud-core が動いている環境だけ。それぞれのデータベースもここで切り出す
+	queueURL, coreURL := env.Optional("QUEUE_URL", ""), env.Optional("CORE_URL", "")
+	for name, url := range map[string]string{service.QueueDatabase: queueURL, service.CoreDatabase: coreURL} {
+		if url == "" {
+			continue
+		}
 		go func() {
 			key := []byte(secretEnv("STORAGE_MASTER_KEY", true))
 			for {
 				ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-				err := pg.Ensure(ctx, service.QueueDatabase, service.DatabasePassword(key, service.EnginePostgres, service.QueueDatabase))
+				err := pg.Ensure(ctx, name, service.DatabasePassword(key, service.EnginePostgres, name))
 				cancel()
 				wait := 10 * time.Minute
 				if err != nil {
-					logger.L().Warn("queue database failed", "error", err)
+					logger.L().Warn("internal database failed", "database", name, "error", err)
 					wait = 5 * time.Second
 				}
 				time.Sleep(wait)
@@ -428,6 +470,7 @@ func runController() {
 		},
 		StorageURL: "http://" + svc("cloud-storage") + ":8080",
 		QueueURL:   queueURL,
+		CoreURL:    coreURL,
 		// 非公開のイメージ（GHCR・Docker Hub）を読む認証情報。なければ公開のイメージだけ
 		PullSecret:       secretEnv("REGISTRY_DOCKERCONFIG", false),
 		Env:              env.Required("CLOUD_ENV"),
@@ -523,10 +566,7 @@ func runQueue() {
 	}
 	key := []byte(secretEnv("STORAGE_MASTER_KEY", true))
 	// 管理者のパスワードは使わない。コントローラーが切り出した、キュー専用のユーザーでつなぐ
-	password := service.DatabasePassword(key, service.EnginePostgres, service.QueueDatabase)
-	user := service.PostgresIdent(service.QueueDatabase)
-	store, err := queue.NewStore((&url.URL{Scheme: "postgres", User: url.UserPassword(user, password), Host: "cloud-postgres." + namespace + ".svc.cluster.local:5432",
-		Path: "/" + user, RawQuery: "sslmode=disable"}).String())
+	store, err := queue.NewStore(internalDSN(key, namespace, service.QueueDatabase))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -562,6 +602,179 @@ func runQueue() {
 	// 新しく取り出すのをやめ、呼んでいる途中の関数を待つ
 	cancel()
 	<-finished
+}
+
+// internalDSN は、コントローラーが切り出した taramanji cloud 自身のデータベース（cloud-queue・cloud-core）の接続先
+func internalDSN(key []byte, namespace, name string) string {
+	user := service.PostgresIdent(name)
+	return (&url.URL{Scheme: "postgres", User: url.UserPassword(user, service.DatabasePassword(key, service.EnginePostgres, name)),
+		Host: "cloud-postgres." + namespace + ".svc.cluster.local:5432", Path: "/" + user, RawQuery: "sslmode=disable"}).String()
+}
+
+const coreServiceName = "cloud-core"
+
+// runCore は AWS の SDK がそのまま話せるサービス（STS・DynamoDB）。データは共有の PostgreSQL に置く
+func runCore() {
+	namespace := env.Required("POD_NAMESPACE")
+	kube, err := infragw.NewInClusterKube(namespace, env.Required("APPS_NAMESPACE"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	kube.WithFunctions(env.Required("CLOUD_ENV"), gateway.Resources{})
+	key := []byte(secretEnv("STORAGE_MASTER_KEY", true))
+	db, err := sql.Open("pgx", internalDSN(key, namespace, service.CoreDatabase))
+	if err != nil {
+		log.Fatal(err)
+	}
+	// 共有の PostgreSQL の接続は全部で 50。1 つのサービスで使い切らない
+	db.SetMaxOpenConns(8)
+	db.SetMaxIdleConns(4)
+	store := dynamo.NewStore(db)
+	kube.WithServers(env.Optional("SERVERS_NAMESPACE", ""))
+	gatewayURL, err := url.Parse(env.Optional("GATEWAY_URL", "http://cloud-gw:8080"))
+	if err != nil || gatewayURL.Host == "" {
+		log.Fatal("GATEWAY_URL must be a URL")
+	}
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	logStore, poolStore := logs.NewStore(db), userpool.NewStore(db, key)
+	pools := userpool.New(userpool.Config{Store: poolStore, HostSuffix: env.Required("HOST_SUFFIX"), Log: logger.L()})
+	var svc *core.Service
+	stream := firehose.New(db, func(ctx context.Context, bucket, objectKey string, body []byte) error {
+		return svc.PutObject(ctx, bucket, objectKey, body)
+	})
+	call := queue.GatewayInvoker(gatewayURL, []byte(secretEnv("GATEWAY_INTERNAL_SECRET", true)), client)
+	schedule := scheduler.New(db, func(ctx context.Context, name string, s service.ScheduleSpec, run int64, attempt int32) error {
+		contentType := "text/plain; charset=utf-8"
+		if json.Valid([]byte(s.Input)) {
+			contentType = "application/json"
+		}
+		if s.Queue != "" {
+			return svc.SendToQueue(ctx, s.Queue, contentType, s.Input)
+		}
+		res := call(ctx, service.QueueObject{Name: name, Spec: service.QueueSpec{Trigger: &service.QueueTrigger{Function: s.Function, Path: s.Path}}},
+			queue.Message{ID: run, Body: []byte(s.Input), ContentType: contentType, Source: "schedule", Receives: attempt})
+		if !res.OK {
+			return errors.New(res.Reason)
+		}
+		return nil
+	}, logger.L())
+	svc = core.New(core.Config{Issuer: iam.NewIssuer(key, nil), Dynamo: dynamo.New(store), Store: store, Load: kube.CoreDefinitions,
+		Review: kube.ReviewToken, AdminToken: storage.Token(key, core.AdminScope), Log: logger.L(), HTTP: client,
+		StorageURL: env.Optional("STORAGE_URL", "http://cloud-storage:8080"), StorageToken: storage.Token(key, "*"),
+		QueueURL: env.Optional("QUEUE_URL", "http://cloud-queue:8080"), QueueToken: storage.Token(key, queue.AdminScope),
+		Logs: logStore, Firehose: stream, Scheduler: schedule, Pools: pools, PoolStore: poolStore, Collector: &logs.Collector{Store: logStore, Source: kube}})
+	logStore.OnAppend = func(ctx context.Context, entries []logs.Entry) {
+		// 流せなくても、ログそのものは残っている
+		if err := stream.FromLogs(ctx, entries); err != nil {
+			logger.L().Warn("log delivery failed", "error", err)
+		}
+	}
+	// 初めて入れたときは、コントローラーがデータベースを作るまで待つ（待ち受けないので、Ready にならない）
+	for {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		err := store.Migrate(ctx)
+		for _, m := range []func(context.Context) error{logStore.Migrate, stream.Migrate, schedule.Migrate, poolStore.Migrate} {
+			if err == nil {
+				err = m(ctx)
+			}
+		}
+		if err == nil {
+			// 定義が 1 つ壊れていても、ほかのテーブルのために起動する
+			if err = svc.Refresh(ctx); err != nil && svc.Ready(ctx) == nil {
+				logger.L().Warn("some definitions could not be loaded", "error", err)
+				err = nil
+			}
+		}
+		if err == nil {
+			err = svc.Count(ctx)
+		}
+		cancel()
+		if err == nil {
+			break
+		}
+		logger.L().Warn("core is not ready", "error", err)
+		time.Sleep(3 * time.Second)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go svc.Run(ctx)
+	finished := make(chan struct{})
+	go func() { defer close(finished); svc.RunServices(ctx) }()
+	// ログインの画面（外に出す）は別のポート。管理用の口と AWS の口は、外からの入口（Envoy）からは届かない
+	auth := &http.Server{Addr: ":8081", Handler: pools.Handler(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second}
+	go func() {
+		if err := auth.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatal(err)
+		}
+	}()
+	defer auth.Close()
+	// RDS の IAM 認証の入口
+	listener, err := net.Listen("tcp", ":5432")
+	if err != nil {
+		log.Fatal(err)
+	}
+	proxy := &core.RDSProxy{Service: svc, DSN: func(n string) string { return internalDSN(key, namespace, n) }}
+	go func() {
+		if err := proxy.Serve(ctx, listener); err != nil {
+			logger.L().Error("rds proxy stopped", "error", err)
+		}
+	}()
+	name := func(r *http.Request) string {
+		if t := r.Header.Get("X-Amz-Target"); t != "" && len(t) < 80 {
+			return t
+		}
+		return r.Method + " core"
+	}
+	if err := server.RunNamed(coreServiceName, name, func(mux *http.ServeMux) { mux.Handle("/", svc.Handler()) }); err != nil {
+		log.Fatal(err)
+	}
+	// 動かしている途中のスケジュール・置いている途中のファイルを待つ
+	cancel()
+	<-finished
+}
+
+const backupServiceName = "cloud-backup"
+
+// runBackup はデータベースのスナップショット。pg_dump のある PostgreSQL のイメージの中で動く（バイナリは initContainer が写す）
+func runBackup() {
+	namespace := env.Required("POD_NAMESPACE")
+	kube, err := infragw.NewInClusterKube(namespace, env.Required("APPS_NAMESPACE"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	key := []byte(secretEnv("STORAGE_MASTER_KEY", true))
+	svc, err := backup.New(backup.Config{Dir: env.Optional("BACKUP_DIR", "/snapshots"), DSN: func(n string) string { return internalDSN(key, namespace, n) },
+		Policies: kube.SnapshotPolicies, AdminToken: storage.Token(key, backup.AdminScope), Log: logger.L()})
+	if err != nil {
+		log.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go svc.Run(ctx)
+	if err := server.Run(backupServiceName, func(mux *http.ServeMux) { mux.Handle("/admin/", svc.Handler()) }); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func install(to string) error {
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	in, err := os.Open(self)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(to, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		_ = out.Close()
+		return err
+	}
+	return out.Close()
 }
 
 // runWebAppFetch はビルドの 1 段目。リポジトリの 1 コミットを作業場に開く

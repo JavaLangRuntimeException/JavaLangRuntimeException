@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { consoleApi, useBuckets, useComputeMutations, useDatabases, useFunctions, useHostingOptions, useQueues, useSecrets } from "@/api/console";
+import { consoleApi, useBuckets, useComputeMutations, useDatabases, useFunctions, useHostingOptions, useQueues, useRoles, useSecrets } from "@/api/console";
 import { confirmAction } from "@/components/Confirm";
 import { describeMutationError } from "@/api/errors";
 import type { Function as Fn, GetHostingOptionsResponse } from "@/api/gen/taramanji/cloud/v1/console_pb";
@@ -277,6 +277,7 @@ function Editor({ fn, opt, onClose }: { fn: Fn | null; opt: GetHostingOptionsRes
       <EnvEditor form={form} error={err("env")} onChange={set} />
       <SecretPicker form={form} opt={opt} error={err("secrets")} onChange={set} />
       <ConnectionPicker value={form} queuesEnabled={opt.queuesEnabled} onChange={set} />
+      <RolePicker value={form.role} enabled={opt.coreEnabled} onChange={(role) => set({ role })} />
       <AlertPicker form={form} opt={opt} onChange={set} />
     </ResourceEditor>
   );
@@ -462,6 +463,33 @@ function AlertPicker({ form, opt, onChange }: { form: FunctionForm; opt: GetHost
       </div>
       {!opt.alertsEnabled && <p className="mt-2 text-xs text-muted">この環境は Datadog で監視していないので、選んでも通知は飛びません（YAML には残ります）。</p>}
     </fieldset>
+  );
+}
+
+/** 関数に付けるロール。鍵は渡さず、SDK が自分で認証情報を取る */
+function RolePicker({ value, enabled, onChange }: { value: string; enabled: boolean; onChange: (role: string) => void }) {
+  const roles = useRoles(enabled).data?.roles.map((r) => r.spec?.name ?? "") ?? [];
+  if (!enabled && value === "") return null;
+  return (
+    <Field
+      label="ロール"
+      hint={
+        <>
+          <Link to="/dynamodb" className="text-accent hover:underline">DynamoDB</Link> のテーブルを使うときに付けます。AWS の SDK が、鍵の設定なしでそのまま使えます
+        </>
+      }
+      info={<>何をしてよいかは <Link to="/roles" className="text-accent hover:underline">IAM Roles</Link> で決めます。<code>AWS_ROLE_ARN</code>・<code>AWS_ENDPOINT_URL</code> などの環境変数が入り、SDK が短い期限の認証情報を自分で取ります。アクセスキーは作りません。</>}
+    >
+      <select className={`${input} max-w-sm`} value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">付けない</option>
+        {[...roles, ...(value !== "" && !roles.includes(value) ? [value] : [])].map((r) => (
+          <option key={r} value={r}>
+            {r}
+            {roles.includes(r) ? "" : "（見つかりません）"}
+          </option>
+        ))}
+      </select>
+    </Field>
   );
 }
 

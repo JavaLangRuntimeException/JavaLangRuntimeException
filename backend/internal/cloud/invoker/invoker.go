@@ -53,6 +53,8 @@ type Config struct {
 	// InternalSecret は、CDN から API に渡し直したリクエストに付ける署名の鍵（cloud-gw の Pod で同じもの）。
 	// CDN は Cloudflare Access のログインの後ろなので、署名の付いたリクエストには API キーを求めない。空なら署名しない（API キーを求める）
 	InternalSecret []byte
+	// Auth はユーザープールのトークンを確かめる。nil なら、jwt の API は全部断る
+	Auth *JWTVerifier
 }
 
 const (
@@ -120,6 +122,10 @@ func (i *Invoker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			r.Header.Del(h)
 		}
 	}
+	// だれがログインしているかを、外から名乗らせない
+	for _, h := range UserHeaders {
+		r.Header.Del(h)
+	}
 	r = r.WithContext(context.WithValue(r.Context(), viaKey{}, via))
 	// 認証・CORS は API の HTTPRoute が付ける（ほかの HTTPRoute は消す）
 	auth, keys := r.Header.Get(service.HeaderAuth), r.Header.Get(service.HeaderAPIKeys)
@@ -170,6 +176,28 @@ func (i *Invoker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		r.Header.Del(HeaderAPIKey)
 		r.Header.Set(HeaderKeyName, keyName)
+	}
+
+	// ユーザープール: ログインのトークンを確かめ、だれかを関数に渡す。CDN のログイン（管理者）の後ろでも、利用者のログインは別に求める
+	if pool, ok := strings.CutPrefix(auth, service.AuthJWT+":"); ok {
+		raw, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		user, err := i.c.Auth.Verify(r.Context(), pool, raw)
+		if err != nil {
+			status, message := http.StatusUnauthorized, "ログインが必要です（Authorization: Bearer <access token>）"
+			if errors.Is(err, ErrKeys) {
+				i.c.Log.Error("user pool keys unavailable", "pool", pool, "error", err)
+				status, message = http.StatusServiceUnavailable, "ログインを確かめられません。少し待ってください"
+			} else {
+				w.Header().Set("WWW-Authenticate", `Bearer error="invalid_token"`)
+			}
+			w.Header().Set("Content-Type", "application/json; charset=utf-8")
+			w.WriteHeader(status)
+			_, _ = io.WriteString(w, `{"message":"`+message+`"}`+"\n")
+			return
+		}
+		r.Header.Set(HeaderUserID, user.ID)
+		r.Header.Set(HeaderUserName, user.Name)
+		r.Header.Set(HeaderUserGroups, strings.Join(user.Groups, ","))
 	}
 
 	now := i.c.Clock()

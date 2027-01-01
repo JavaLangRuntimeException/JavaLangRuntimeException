@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 240" width="800" height="240" role="img" aria-labelledby="t d">
+<title id="t">ファイルを置いてから、関数がつながるまで</title><desc id="d">1. ファイルを置くと、知らせがキューに入ります。置いた側は、もう待ちません。2. キューが関数を呼びます。今回は失敗しました。3. メッセージは消えずに残り、少し待ちます。4. もう一度呼んで、今度はできました。5. 結果を、次のキューに入れます。6. 次の関数が受け取ります</desc>
+<style>
+svg{--bg:#fff;--line:#d5dae1;--ink:#16191f;--sub:#414b57}
+@media (prefers-color-scheme:dark){svg{--bg:#171d25;--line:#3a4757;--ink:#e6eaee;--sub:#b1bac4}}
+text{font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;text-anchor:middle;fill:var(--ink)}
+.title{font-size:16px;font-weight:700;text-anchor:start}.name{font-size:13px;fill:var(--sub)}.cap{font-size:15px}.on{font-size:14px;font-weight:600;fill:#16191f}.badt{fill:#c62828}
+.frame{fill:var(--bg);stroke:var(--line)}.road{stroke:var(--line);stroke-width:3;stroke-dasharray:1 8;stroke-linecap:round}
+.box{fill:var(--bg);stroke:var(--line)}.line{fill:none;stroke:var(--sub);stroke-width:1.4}
+.item{fill:#f59a3c}.bad{fill:#fff;stroke:#c62828;stroke-width:1.5}.bg{fill:var(--bg)}.ok{fill:#1a7f37}.no{fill:#c62828}.tick{fill:none;stroke:#fff;stroke-width:2}
+.a{opacity:0;animation:17.200000000000003s infinite both cubic-bezier(.45,0,.3,1)}
+@keyframes i0{0%{opacity:1;transform:translate(80px,64px)}5.23%{opacity:1;transform:translate(240px,64px)}15.12%{opacity:1;transform:translate(240px,64px)}15.17%,100%{opacity:0;transform:translate(240px,64px)}}.i0{animation-name:i0;transform:translate(240px,64px)}
+@keyframes c0{0%{opacity:1;}15.12%{opacity:1;}15.17%,100%{opacity:0;}}.c0{animation-name:c0}
+@keyframes i1{0%,15.06%{opacity:0;transform:translate(240px,64px)}15.12%{opacity:1;transform:translate(240px,64px)}20.35%{opacity:1;transform:translate(400px,64px)}30.23%{opacity:1;transform:translate(400px,64px)}30.29%,100%{opacity:0;transform:translate(400px,64px)}}.i1{animation-name:i1;transform:translate(400px,64px)}
+@keyframes c1{0%,15.06%{opacity:0;}15.12%{opacity:1;}30.23%{opacity:1;}30.29%,100%{opacity:0;}}.c1{animation-name:c1}
+@keyframes i2{0%,30.17%{opacity:0;transform:translate(400px,64px)}30.23%{opacity:1;transform:translate(400px,64px)}35.47%{opacity:1;transform:translate(240px,64px)}45.35%{opacity:1;transform:translate(240px,64px)}45.41%,100%{opacity:0;transform:translate(240px,64px)}}.i2{animation-name:i2;transform:translate(240px,64px)}
+@keyframes c2{0%,30.17%{opacity:0;}30.23%{opacity:1;}45.35%{opacity:1;}45.41%,100%{opacity:0;}}.c2{animation-name:c2}
+@keyframes i3{0%,45.29%{opacity:0;transform:translate(240px,64px)}45.35%{opacity:1;transform:translate(240px,64px)}50.58%{opacity:1;transform:translate(400px,64px)}60.47%{opacity:1;transform:translate(400px,64px)}60.52%,100%{opacity:0;transform:translate(400px,64px)}}.i3{animation-name:i3;transform:translate(400px,64px)}
+@keyframes c3{0%,45.29%{opacity:0;}45.35%{opacity:1;}60.47%{opacity:1;}60.52%,100%{opacity:0;}}.c3{animation-name:c3}
+@keyframes i4{0%,60.41%{opacity:0;transform:translate(400px,64px)}60.47%{opacity:1;transform:translate(400px,64px)}65.7%{opacity:1;transform:translate(560px,64px)}75.58%{opacity:1;transform:translate(560px,64px)}75.64%,100%{opacity:0;transform:translate(560px,64px)}}.i4{animation-name:i4;transform:translate(560px,64px)}
+@keyframes c4{0%,60.41%{opacity:0;}60.47%{opacity:1;}75.58%{opacity:1;}75.64%,100%{opacity:0;}}.c4{animation-name:c4}
+@keyframes i5{0%,75.52%{opacity:0;transform:translate(560px,64px)}75.58%{opacity:1;transform:translate(560px,64px)}80.81%{opacity:1;transform:translate(720px,64px)}100%{opacity:1;transform:translate(720px,64px)}}.i5{animation-name:i5;transform:translate(720px,64px)}
+@keyframes c5{0%,75.52%{opacity:0;}75.58%{opacity:1;}100%{opacity:1;}}.c5{animation-name:c5}
+@keyframes m1{0%,20.29%{opacity:0;}20.35%{opacity:1;}50.58%{opacity:1;}50.64%,100%{opacity:0;}}.m1{animation-name:m1}
+@keyframes m3{0%,50.52%{opacity:0;}50.58%{opacity:1;}100%{opacity:1;}}.m3{animation-name:m3}
+@keyframes m5{0%,80.76%{opacity:0;}80.81%{opacity:1;}100%{opacity:1;}}.m5{animation-name:m5}
+@media (prefers-reduced-motion:reduce){.a{animation:none}.i5,.c5,.last{opacity:1}}
+</style>
+<rect x=".5" y=".5" width="799" height="239" rx="12" class="frame"/>
+<text x="20" y="30" class="title">ファイルを置いてから、関数がつながるまで</text>
+<path d="M80 122H720" class="road"/>
+<g transform="translate(54 96)"><g transform="scale(2.1667)"><rect width="24" height="24" rx="3" fill="#3f8624"/><g fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="miter"><ellipse cx="12" cy="7" rx="7" ry="2.5"/><path d="M5 7l1.8 11c.2 1.2 2.5 2 5.2 2s5-.8 5.2-2L19 7M5.7 11.5c1.3 1 3.6 1.5 6.3 1.5s5-.5 6.3-1.5"/></g></g></g><text x="80" y="170" class="name">バケット</text>
+<g transform="translate(214 96)"><g transform="scale(2.1667)"><rect width="24" height="24" rx="3" fill="#c7305f"/><g fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="miter"><path d="M4 8h3.5v8H4zM9.5 8H13v8H9.5zM15 12h5.5M18 9.5l2.5 2.5-2.5 2.5"/></g></g></g><text x="240" y="170" class="name">uploads</text>
+<g transform="translate(374 96)"><g transform="scale(2.1667)"><rect width="24" height="24" rx="3" fill="#d45b07"/><g fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="miter"><rect x="8.5" y="7" width="7" height="10"/><path d="M3.5 12h5M15.5 12h5M18 9.5l2.5 2.5-2.5 2.5M11 10l2 2-2 2"/></g></g></g><text x="400" y="170" class="name">縮小の関数</text>
+<g transform="translate(534 96)"><g transform="scale(2.1667)"><rect width="24" height="24" rx="3" fill="#c7305f"/><g fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="miter"><path d="M4 8h3.5v8H4zM9.5 8H13v8H9.5zM15 12h5.5M18 9.5l2.5 2.5-2.5 2.5"/></g></g></g><text x="560" y="170" class="name">results</text>
+<g transform="translate(694 96)"><g transform="scale(2.1667)"><rect width="24" height="24" rx="3" fill="#d45b07"/><g fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="miter"><rect x="8.5" y="7" width="7" height="10"/><path d="M3.5 12h5M15.5 12h5M18 9.5l2.5 2.5-2.5 2.5M11 10l2 2-2 2"/></g></g></g><text x="720" y="170" class="name">知らせる関数</text>
+<g class="a i0"><rect x="-32.3" y="-14" width="64.6" height="28" rx="14" class="item"/><text y="5" class="on">a.png</text></g>
+<text x="400" y="216" class="a cap c0">1. ファイルを置くと、知らせがキューに入ります。置いた側は、もう待ちません</text>
+<g class="a i1"><rect x="-32.3" y="-14" width="64.6" height="28" rx="14" class="item bad"/><text y="5" class="on badt">a.png</text></g>
+<text x="400" y="216" class="a cap c1">2. キューが関数を呼びます。今回は失敗しました</text>
+<g class="a i2"><rect x="-32.3" y="-14" width="64.6" height="28" rx="14" class="item"/><text y="5" class="on">a.png</text></g>
+<text x="400" y="216" class="a cap c2">3. メッセージは消えずに残り、少し待ちます</text>
+<g class="a i3"><rect x="-32.3" y="-14" width="64.6" height="28" rx="14" class="item"/><text y="5" class="on">a.png</text></g>
+<text x="400" y="216" class="a cap c3">4. もう一度呼んで、今度はできました</text>
+<g class="a i4"><rect x="-33" y="-14" width="66" height="28" rx="14" class="item"/><text y="5" class="on">できた</text></g>
+<text x="400" y="216" class="a cap c4">5. 結果を、次のキューに入れます</text>
+<g class="a i5"><rect x="-33" y="-14" width="66" height="28" rx="14" class="item"/><text y="5" class="on">できた</text></g>
+<text x="400" y="216" class="a cap c5">6. 次の関数が受け取ります</text>
+<g transform="translate(424 146)"><g class="a m1"><circle r="9" class="bg"/><circle r="8" class="no"/><path d="m-3-3 6 6m0-6-6 6" class="tick"/></g></g>
+<g transform="translate(424 146)"><g class="a m3 last"><circle r="9" class="bg"/><circle r="8" class="ok"/><path d="m-3.6.2 2.6 2.6L3.7-2.4" class="tick"/></g></g>
+<g transform="translate(744 146)"><g class="a m5 last"><circle r="9" class="bg"/><circle r="8" class="ok"/><path d="m-3.6.2 2.6 2.6L3.7-2.4" class="tick"/></g></g>
+</svg>

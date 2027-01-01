@@ -1,0 +1,178 @@
+# cloud-core: AWS の SDK がそのまま話せるサービス（STS・DynamoDB・S3・SQS・CloudWatch Logs・Firehose・RDS の IAM 認証）と、
+# スケジュール、ユーザープール（ログインの画面）。関数は、付けたロールの許可の範囲で使う。
+# cloud-api と同じイメージを CLOUD_MODE=core で動かす。アプリを置く本番だけ
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cloud-core
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloud-core
+  labels:
+    app.kubernetes.io/name: cloud-core
+    app.kubernetes.io/part-of: taramanji-cloud
+spec:
+  # 書き込みは PostgreSQL のロックで順番にするので、入れ替えのあいだ 2 台になっても壊れない
+  replicas: 1
+  revisionHistoryLimit: 5
+  strategy:
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cloud-core
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cloud-core
+        app.kubernetes.io/part-of: taramanji-cloud
+        tags.datadoghq.com/env: prod
+        tags.datadoghq.com/service: cloud-core
+      annotations:
+        ad.datadoghq.com/app.logs: '[{"source":"go","service":"cloud-core"}]'
+    spec:
+      serviceAccountName: cloud-core
+      automountServiceAccountToken: true
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: app
+          image: taramanji/cloud
+          ports:
+            - { name: http, containerPort: 8080 }
+            # ログインの画面と公開鍵だけ。外（cloud の Envoy）から届くのはここだけ
+            - { name: auth, containerPort: 8081 }
+            # RDS の IAM 認証の入口
+            - { name: postgres, containerPort: 5432 }
+          env:
+            - { name: CLOUD_MODE, value: core }
+            - { name: APP_ENV, value: prod }
+            - { name: CLOUD_ENV, value: prod }
+            - { name: PORT, value: ":8080" }
+            - name: POD_NAMESPACE
+              valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+            - name: DD_AGENT_HOST
+              valueFrom: { fieldRef: { fieldPath: status.hostIP } }
+            - name: DD_ENV
+              valueFrom: { fieldRef: { fieldPath: "metadata.labels['tags.datadoghq.com/env']" } }
+            - name: DD_SERVICE
+              valueFrom: { fieldRef: { fieldPath: "metadata.labels['tags.datadoghq.com/service']" } }
+            - name: DD_VERSION
+              valueFrom: { fieldRef: { fieldPath: "metadata.labels['tags.datadoghq.com/version']" } }
+            - { name: DD_LOGS_INJECTION, value: "true" }
+            - { name: DD_TRACE_SPAN_ATTRIBUTE_SCHEMA, value: v1 }
+            - name: GOMEMLIMIT
+              valueFrom: { resourceFieldRef: { resource: limits.memory } }
+            - { name: APPS_NAMESPACE, value: taramanji-cloud-apps }
+            - { name: SERVERS_NAMESPACE, value: taramanji-cloud-web }
+            - { name: HOST_SUFFIX, value: "-cloud.taramanji.com" }
+            - { name: STORAGE_URL, value: "http://cloud-storage:8080" }
+            - { name: QUEUE_URL, value: "http://cloud-queue:8080" }
+            - { name: GATEWAY_URL, value: "http://cloud-gw:8080" }
+            # スケジュールが関数を呼ぶリクエストの署名の鍵（cloud-gw と同じ）
+            - name: GATEWAY_INTERNAL_SECRET
+              valueFrom: { secretKeyRef: { name: cloud-api-env, key: GATEWAY_INTERNAL_SECRET } }
+            # 認証情報の署名と、cloud-core 専用のデータベースのパスワードを導く鍵
+            - name: STORAGE_MASTER_KEY
+              valueFrom: { secretKeyRef: { name: cloud-storage-key, key: STORAGE_MASTER_KEY } }
+          # 初めてのときは、コントローラーがデータベースを作るまで待ち受けない
+          startupProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 2
+            failureThreshold: 90
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 10m, memory: 24Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cloud-core
+  labels:
+    app.kubernetes.io/name: cloud-core
+spec:
+  selector:
+    app.kubernetes.io/name: cloud-core
+  ports:
+    - { name: http, port: 8080, targetPort: http }
+    - { name: auth, port: 8081, targetPort: auth }
+    - { name: postgres, port: 5432, targetPort: postgres }
+---
+# 受けるのは、コンソールの API（管理用のトークン）と、この環境の関数（ロールの署名）から
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: to-cloud-core
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: cloud-core }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: cloud-api } }
+        - namespaceSelector: { matchLabels: { cloud.taramanji.com/tier: function, cloud.taramanji.com/registry: taramanji-cloud-apps } }
+      ports:
+        - { port: 8080 }
+    - from:
+        - namespaceSelector: { matchLabels: { cloud.taramanji.com/tier: function, cloud.taramanji.com/registry: taramanji-cloud-apps } }
+      ports:
+        - { port: 5432 }
+    # ログインの画面は cloud の Envoy から、公開鍵は API Gateway から
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: cloud-gw } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: envoy-gateway-system } }
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: cloud
+              gateway.envoyproxy.io/owning-gateway-namespace: taramanji-cloud-gateway
+      ports:
+        - { port: 8081 }
+---
+# cloud-core が使う先: 関数を呼ぶ（スケジュール）・バケットに置く（S3・Firehose）・キューに入れる（SQS・スケジュール）
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: from-cloud-core
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app.kubernetes.io/name, operator: In, values: [cloud-gw, cloud-storage, cloud-queue] }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: cloud-core } }
+      ports:
+        - { port: 8080 }
+---
+# ユーザープールのログインの画面（https://auth-cloud.taramanji.com/<プール>/…）。アプリの利用者が開くので、Cloudflare Access では守らない
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: auth
+spec:
+  parentRefs:
+    - { name: cloud, namespace: taramanji-cloud-gateway, sectionName: http }
+  hostnames: ["auth-cloud.taramanji.com"]
+  rules:
+    - matches:
+        - { path: { type: PathPrefix, value: / } }
+      backendRefs:
+        - { name: cloud-core, port: 8081 }

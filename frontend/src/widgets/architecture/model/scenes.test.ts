@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildTimeline, type FlowCall, type RouteSpec } from "@/shared/ui/flow";
 import { blogScene } from "./blog";
 import { cloudScene } from "./cloud";
+import { cloudDataScene } from "./cloud-data";
 import { deliveryScene } from "./delivery";
 import { observabilityScene } from "./observability";
 import { requestScene } from "./request";
@@ -11,7 +12,7 @@ import type { ArchScene } from "./types";
 
 // 図のデータの食い違い（ない箱・ない線・置き忘れ・呼び出し元のずれ）を、描く前に見つける
 
-const scenes: ArchScene[] = [requestScene, serviceScene, deliveryScene, observabilityScene, cloudScene, blogScene];
+const scenes: ArchScene[] = [requestScene, serviceScene, deliveryScene, observabilityScene, cloudScene, cloudDataScene, blogScene];
 
 /** 箱と、箱の中の行の id */
 const idsOf = (scene: ArchScene) => new Set(scene.nodes.flatMap((n) => [n.id, ...(n.rows ?? []).map((r) => r.id)]));

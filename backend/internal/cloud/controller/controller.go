@@ -61,6 +61,8 @@ type Config struct {
 	StorageURL string
 	// QueueURL は関数から見たキュー（http://cloud-queue.<namespace>.svc.cluster.local:8080）。空ならキューは使えない
 	QueueURL string
+	// CoreURL は関数から見た cloud-core（AWS の SDK の接続先）。空ならロールは使えない
+	CoreURL string
 	// PullSecret は非公開のイメージを読むための認証情報（.dockerconfigjson の中身。GHCR・Docker Hub）。
 	// あれば関数の namespace ごとに Secret（PullSecretName）を置き、default の ServiceAccount の imagePullSecrets にする。
 	// 使うのは kubelet だけ（関数の Pod にはトークンがないので、Secret は読めない）
@@ -340,6 +342,21 @@ func (c *Controller) ensureFunction(ctx context.Context, reg service.Registratio
 			missing = append(missing, "キュー "+q)
 		}
 	}
+	if reg.Role != "" {
+		if c.c.CoreURL == "" {
+			return fmt.Errorf("この環境ではロールを使えません")
+		}
+		wantSecrets[service.RoleSecretName] = true
+		core, err := url.Parse(c.c.CoreURL)
+		if err != nil {
+			return err
+		}
+		// RDS_HOST は RDS の IAM 認証の入口（ポート 5432。パスワードの代わりに、SDK が作るトークンでつなぐ）
+		if err := c.c.Cluster.PutSecret(ctx, ns, service.RoleSecretName, labels, map[string]string{"AWS_ENDPOINT_URL": c.c.CoreURL, "RDS_HOST": core.Hostname(),
+			"AWS_REGION": service.RoleRegion, "AWS_DEFAULT_REGION": service.RoleRegion, "AWS_STS_REGIONAL_ENDPOINTS": "regional"}); err != nil {
+			return fmt.Errorf("ロールの接続先を置けませんでした: %w", err)
+		}
+	}
 	missingSecret := false
 	for _, s := range reg.Secrets {
 		name := service.SecretObjectName(s)
@@ -454,7 +471,7 @@ func FunctionGuardrails(reg service.Registration, consoleNS string, pullSecret b
 				map[string]any{"to": []any{map[string]any{
 					"namespaceSelector": console,
 					"podSelector": map[string]any{"matchExpressions": []any{map[string]any{"key": "app.kubernetes.io/name", "operator": "In",
-						"values": []string{"cloud-postgres", "cloud-redis", "cloud-storage", "cloud-queue"}}}},
+						"values": []string{"cloud-postgres", "cloud-redis", "cloud-storage", "cloud-queue", "cloud-core"}}}},
 				}}, "ports": []any{map[string]any{"port": 5432}, map[string]any{"port": 6379}, map[string]any{"port": 8080}}},
 				map[string]any{"to": []any{map[string]any{"ipBlock": map[string]any{"cidr": "0.0.0.0/0", "except": private}}}},
 			},
@@ -467,6 +484,11 @@ func FunctionGuardrails(reg service.Registration, consoleNS string, pullSecret b
 		{"rolebindings", "cloud-api", map[string]any{
 			"roleRef":  map[string]string{"apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": "cloud-function-reader"},
 			"subjects": []any{map[string]string{"kind": "ServiceAccount", "name": "cloud-api", "namespace": consoleNS}},
+		}},
+		// CloudWatch Logs にあたるもの（cloud-core）が、関数の標準出力を読む
+		{"rolebindings", "cloud-core", map[string]any{
+			"roleRef":  map[string]string{"apiGroup": "rbac.authorization.k8s.io", "kind": "ClusterRole", "name": "cloud-log-reader"},
+			"subjects": []any{map[string]string{"kind": "ServiceAccount", "name": "cloud-core", "namespace": consoleNS}},
 		}},
 	}
 }

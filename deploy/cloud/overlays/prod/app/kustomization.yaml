@@ -8,6 +8,8 @@ resources:
   - argoview.yaml
   - blog.yaml
   - queue.yaml
+  - core.yaml
+  - backup.yaml
 
 # set-version.sh が書き換える（タグ v* の push で CI の deploy-prod ジョブ）。初回のリリースまでイメージはない
 images:
@@ -41,6 +43,9 @@ patches:
                   - { name: FUNCTION_POD_CAP, value: "30" }
                   # キュー（queue.yaml）
                   - { name: QUEUE_URL, value: "http://cloud-queue:8080" }
+                  # ロール・テーブル・ログ・配信・スケジュール・ユーザープール（core.yaml）と、スナップショット（backup.yaml）
+                  - { name: CORE_URL, value: "http://cloud-core:8080" }
+                  - { name: BACKUP_URL, value: "http://cloud-backup:8080" }
                   # サブドメインと CDN の独自ドメイン（<ラベル>.taramanji.com）。Access に登録するトークン CF_ACCESS_API_TOKEN は cloud-api-env（なければ使えない）
                   - { name: CUSTOM_DOMAIN_ZONE, value: taramanji.com }
                   - { name: CF_ACCOUNT_ID, value: f952fdc8cd122331a587b1ff4fdac99d }
@@ -62,6 +67,8 @@ patches:
                   - { name: FUNCTION_MEMORY_CAP_MIB, value: "2560" }
                   # キュー（関数から見た URL。つないだ関数の環境変数に入る）。あれば、キュー用のデータベースも切り出す
                   - { name: QUEUE_URL, value: "http://cloud-queue.taramanji-cloud.svc.cluster.local:8080" }
+                  # cloud-core（関数から見た URL。ロールを付けた関数の AWS_ENDPOINT_URL に入る）。あれば、専用のデータベースも切り出す
+                  - { name: CORE_URL, value: "http://cloud-core.taramanji-cloud.svc.cluster.local:8080" }
                   # サブドメインと CDN の独自ドメインを入れるとき、決まり（taramanji.com の 1 階層）を確かめるため
                   - { name: CUSTOM_DOMAIN_ZONE, value: taramanji.com }
                   # Web アプリのオペレーター。ビルドの取得と配置の段は、この Pod と同じイメージで動かす（値は下の replacements が入れる）
@@ -87,6 +94,8 @@ patches:
                 env:
                   - { name: FUNCTION_MEMORY_CAP_MIB, value: "2560" }
                   - { name: SERVERS_NAMESPACE, value: taramanji-cloud-web }
+                  # ユーザープールのトークンの公開鍵
+                  - { name: USER_POOL_URL, value: "http://cloud-core:8081" }
                   # アプリの監視を Datadog のモニターにする（アプリケーションキーに monitors_read・monitors_write が要る）
                   - { name: ALERTS_ENABLED, value: "true" }
 
@@ -132,7 +141,7 @@ patches:
       - op: add
         path: /spec/ingress/0/from/-
         value:
-          podSelector: { matchLabels: { app.kubernetes.io/name: cloud-queue } }
+          podSelector: { matchExpressions: [{ key: app.kubernetes.io/name, operator: In, values: [cloud-queue, cloud-core, cloud-backup] }] }
 
   - target: { kind: StatefulSet, name: cloud-postgres }
     patch: |-
@@ -160,6 +169,16 @@ replacements:
   - source: { kind: Deployment, name: cloud-queue, fieldPath: "spec.template.spec.containers.0.image", options: { delimiter: ":", index: 1 } }
     targets:
       - select: { kind: Deployment, name: cloud-queue }
+        fieldPaths: ["spec.template.metadata.labels.[tags.datadoghq.com/version]"]
+        options: { create: true }
+  - source: { kind: Deployment, name: cloud-core, fieldPath: "spec.template.spec.containers.0.image", options: { delimiter: ":", index: 1 } }
+    targets:
+      - select: { kind: Deployment, name: cloud-core }
+        fieldPaths: ["spec.template.metadata.labels.[tags.datadoghq.com/version]"]
+        options: { create: true }
+  - source: { kind: Deployment, name: cloud-core, fieldPath: "spec.template.spec.containers.0.image", options: { delimiter: ":", index: 1 } }
+    targets:
+      - select: { kind: Deployment, name: cloud-backup }
         fieldPaths: ["spec.template.metadata.labels.[tags.datadoghq.com/version]"]
         options: { create: true }
   - source: { kind: StatefulSet, name: cloud-storage, fieldPath: "spec.template.spec.containers.0.image", options: { delimiter: ":", index: 1 } }
