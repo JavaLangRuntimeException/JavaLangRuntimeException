@@ -34,7 +34,11 @@ type Kube struct {
 	namespace string
 	// appsNamespace はこの環境の共有の namespace（API・CDN の HTTPRoute と、関数・バケット・データベースの定義を置く）
 	appsNamespace string
-	tokenPath     string
+	// buildsNamespace は Web アプリのビルドの Job を動かす namespace（空なら使わない）
+	buildsNamespace string
+	// serversNamespace は Web アプリの SSR のサーバーを動かす namespace（空なら使わない）
+	serversNamespace string
+	tokenPath        string
 	// env は環境（関数ごとの namespace の名前に使う）、caps は環境ごとの関数の合計の枠
 	env  string
 	caps gateway.Resources

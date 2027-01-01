@@ -23,11 +23,14 @@ func (u *ConsoleUsecaseImpl) sealer() (gateway.SecretSealer, error) {
 	return u.d.Sealer, nil
 }
 
-func (u *ConsoleUsecaseImpl) secretOf(f gateway.ResourceFile, st *gateway.SealedState, fns []string) *Secret {
+func (u *ConsoleUsecaseImpl) secretOf(f gateway.ResourceFile, st *gateway.SealedState, fns, webApps []string) *Secret {
 	s := &Secret{Name: f.Name, Functions: fns, Status: "pending",
 		Source: &Source{Yaml: f.YAML, Revision: f.Revision, URL: u.d.Apps.URL(gateway.KindSecrets, f.Name)}}
 	if s.Functions == nil {
 		s.Functions = []string{}
+	}
+	if s.WebApps = webApps; webApps == nil {
+		s.WebApps = []string{}
 	}
 	if err := service.ParseSecretYAML(f.Name, f.YAML); err != nil {
 		s.Source.Problem = err.Error()
@@ -96,6 +99,11 @@ func (u *ConsoleUsecaseImpl) ListSecrets(ctx context.Context, _ ListSecretsInput
 		return nil, storeErr(err)
 	}
 	used := connectedBy(fns, secretsOf)
+	webApps, err := u.webAppSpecs(ctx)
+	if err != nil {
+		return nil, storeErr(err)
+	}
+	usedByWebApps := webAppsUsing(webApps, service.WebAppSpec.SecretNames)
 	// Sealed Secrets が復号できたか。読めなくても一覧は出す
 	var states map[string]gateway.SealedState
 	if u.d.Sealer != nil {
@@ -107,7 +115,7 @@ func (u *ConsoleUsecaseImpl) ListSecrets(ctx context.Context, _ ListSecretsInput
 		if s, ok := states[service.SecretObjectName(f.Name)]; ok {
 			st = &s
 		}
-		out.Secrets = append(out.Secrets, u.secretOf(f, st, used[f.Name]))
+		out.Secrets = append(out.Secrets, u.secretOf(f, st, used[f.Name], usedByWebApps[f.Name]))
 	}
 	sort.Slice(out.Secrets, func(i, j int) bool { return out.Secrets[i].Name < out.Secrets[j].Name })
 	return out, nil
@@ -126,7 +134,7 @@ func (u *ConsoleUsecaseImpl) CreateSecret(ctx context.Context, in CreateSecretIn
 	if err != nil {
 		return nil, storeErr(err)
 	}
-	return &CreateSecretOutput{Secret: u.secretOf(gateway.ResourceFile{Name: in.Name, YAML: y, Revision: rev}, nil, nil)}, nil
+	return &CreateSecretOutput{Secret: u.secretOf(gateway.ResourceFile{Name: in.Name, YAML: y, Revision: rev}, nil, nil, nil)}, nil
 }
 
 func (u *ConsoleUsecaseImpl) UpdateSecret(ctx context.Context, in UpdateSecretInput) (*UpdateSecretOutput, error) {
@@ -147,7 +155,8 @@ func (u *ConsoleUsecaseImpl) UpdateSecret(ctx context.Context, in UpdateSecretIn
 		return nil, storeErr(err)
 	}
 	fns, _ := u.functionSpecs(ctx)
-	return &UpdateSecretOutput{Secret: u.secretOf(gateway.ResourceFile{Name: in.Name, YAML: y, Revision: rev}, nil, connectedBy(fns, secretsOf)[in.Name])}, nil
+	webApps, _ := u.webAppSpecs(ctx)
+	return &UpdateSecretOutput{Secret: u.secretOf(gateway.ResourceFile{Name: in.Name, YAML: y, Revision: rev}, nil, connectedBy(fns, secretsOf)[in.Name], webAppsUsing(webApps, service.WebAppSpec.SecretNames)[in.Name])}, nil
 }
 
 func (u *ConsoleUsecaseImpl) DeleteSecret(ctx context.Context, in DeleteSecretInput) error {
@@ -164,6 +173,13 @@ func (u *ConsoleUsecaseImpl) DeleteSecret(ctx context.Context, in DeleteSecretIn
 	}
 	if used := connectedBy(fns, secretsOf)[in.Name]; len(used) > 0 {
 		return errs.New(errs.ErrorTypeBadRequest, fmt.Sprintf("関数 %v がこのシークレットをつないでいます。先に関数から外してください", used)).WithCode("secret_in_use")
+	}
+	webApps, err := u.webAppSpecs(ctx)
+	if err != nil {
+		return storeErr(err)
+	}
+	if used := webAppsUsing(webApps, service.WebAppSpec.SecretNames)[in.Name]; len(used) > 0 {
+		return errs.New(errs.ErrorTypeBadRequest, fmt.Sprintf("Web アプリ %v がこのシークレットを使っています。先に Web アプリから外してください", used)).WithCode("secret_in_use")
 	}
 	if err := store.Delete(ctx, gateway.KindSecrets, in.Name, in.Revision, u.commitMessage(ctx, "delete", "secret", in.Name)); err != nil {
 		return storeErr(err)

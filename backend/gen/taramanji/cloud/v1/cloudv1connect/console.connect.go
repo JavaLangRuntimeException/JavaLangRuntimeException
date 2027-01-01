@@ -127,6 +127,63 @@ const (
 	// ConsoleServiceDeleteSecretProcedure is the fully-qualified name of the ConsoleService's
 	// DeleteSecret RPC.
 	ConsoleServiceDeleteSecretProcedure = "/taramanji.cloud.v1.ConsoleService/DeleteSecret"
+	// ConsoleServiceListWebAppsProcedure is the fully-qualified name of the ConsoleService's
+	// ListWebApps RPC.
+	ConsoleServiceListWebAppsProcedure = "/taramanji.cloud.v1.ConsoleService/ListWebApps"
+	// ConsoleServicePreviewWebAppProcedure is the fully-qualified name of the ConsoleService's
+	// PreviewWebApp RPC.
+	ConsoleServicePreviewWebAppProcedure = "/taramanji.cloud.v1.ConsoleService/PreviewWebApp"
+	// ConsoleServiceApplyWebAppProcedure is the fully-qualified name of the ConsoleService's
+	// ApplyWebApp RPC.
+	ConsoleServiceApplyWebAppProcedure = "/taramanji.cloud.v1.ConsoleService/ApplyWebApp"
+	// ConsoleServiceDeleteWebAppProcedure is the fully-qualified name of the ConsoleService's
+	// DeleteWebApp RPC.
+	ConsoleServiceDeleteWebAppProcedure = "/taramanji.cloud.v1.ConsoleService/DeleteWebApp"
+	// ConsoleServiceListWebAppBuildsProcedure is the fully-qualified name of the ConsoleService's
+	// ListWebAppBuilds RPC.
+	ConsoleServiceListWebAppBuildsProcedure = "/taramanji.cloud.v1.ConsoleService/ListWebAppBuilds"
+	// ConsoleServiceGetWebAppBuildLogProcedure is the fully-qualified name of the ConsoleService's
+	// GetWebAppBuildLog RPC.
+	ConsoleServiceGetWebAppBuildLogProcedure = "/taramanji.cloud.v1.ConsoleService/GetWebAppBuildLog"
+	// ConsoleServiceRebuildWebAppProcedure is the fully-qualified name of the ConsoleService's
+	// RebuildWebApp RPC.
+	ConsoleServiceRebuildWebAppProcedure = "/taramanji.cloud.v1.ConsoleService/RebuildWebApp"
+	// ConsoleServicePinWebAppBuildProcedure is the fully-qualified name of the ConsoleService's
+	// PinWebAppBuild RPC.
+	ConsoleServicePinWebAppBuildProcedure = "/taramanji.cloud.v1.ConsoleService/PinWebAppBuild"
+	// ConsoleServiceListDomainsProcedure is the fully-qualified name of the ConsoleService's
+	// ListDomains RPC.
+	ConsoleServiceListDomainsProcedure = "/taramanji.cloud.v1.ConsoleService/ListDomains"
+	// ConsoleServiceApplyDomainProcedure is the fully-qualified name of the ConsoleService's
+	// ApplyDomain RPC.
+	ConsoleServiceApplyDomainProcedure = "/taramanji.cloud.v1.ConsoleService/ApplyDomain"
+	// ConsoleServiceDeleteDomainProcedure is the fully-qualified name of the ConsoleService's
+	// DeleteDomain RPC.
+	ConsoleServiceDeleteDomainProcedure = "/taramanji.cloud.v1.ConsoleService/DeleteDomain"
+	// ConsoleServiceListQueuesProcedure is the fully-qualified name of the ConsoleService's ListQueues
+	// RPC.
+	ConsoleServiceListQueuesProcedure = "/taramanji.cloud.v1.ConsoleService/ListQueues"
+	// ConsoleServicePreviewQueueProcedure is the fully-qualified name of the ConsoleService's
+	// PreviewQueue RPC.
+	ConsoleServicePreviewQueueProcedure = "/taramanji.cloud.v1.ConsoleService/PreviewQueue"
+	// ConsoleServiceApplyQueueProcedure is the fully-qualified name of the ConsoleService's ApplyQueue
+	// RPC.
+	ConsoleServiceApplyQueueProcedure = "/taramanji.cloud.v1.ConsoleService/ApplyQueue"
+	// ConsoleServiceDeleteQueueProcedure is the fully-qualified name of the ConsoleService's
+	// DeleteQueue RPC.
+	ConsoleServiceDeleteQueueProcedure = "/taramanji.cloud.v1.ConsoleService/DeleteQueue"
+	// ConsoleServiceListQueueMessagesProcedure is the fully-qualified name of the ConsoleService's
+	// ListQueueMessages RPC.
+	ConsoleServiceListQueueMessagesProcedure = "/taramanji.cloud.v1.ConsoleService/ListQueueMessages"
+	// ConsoleServiceSendQueueMessageProcedure is the fully-qualified name of the ConsoleService's
+	// SendQueueMessage RPC.
+	ConsoleServiceSendQueueMessageProcedure = "/taramanji.cloud.v1.ConsoleService/SendQueueMessage"
+	// ConsoleServiceRedriveQueueProcedure is the fully-qualified name of the ConsoleService's
+	// RedriveQueue RPC.
+	ConsoleServiceRedriveQueueProcedure = "/taramanji.cloud.v1.ConsoleService/RedriveQueue"
+	// ConsoleServicePurgeQueueProcedure is the fully-qualified name of the ConsoleService's PurgeQueue
+	// RPC.
+	ConsoleServicePurgeQueueProcedure = "/taramanji.cloud.v1.ConsoleService/PurgeQueue"
 	// ConsoleServiceListDeploymentsProcedure is the fully-qualified name of the ConsoleService's
 	// ListDeployments RPC.
 	ConsoleServiceListDeploymentsProcedure = "/taramanji.cloud.v1.ConsoleService/ListDeployments"
@@ -194,6 +251,40 @@ type ConsoleServiceClient interface {
 	UpdateSecret(context.Context, *connect.Request[v1.UpdateSecretRequest]) (*connect.Response[v1.UpdateSecretResponse], error)
 	// どの関数にもつながれていないシークレットだけ消せる
 	DeleteSecret(context.Context, *connect.Request[v1.DeleteSecretRequest]) (*connect.Response[v1.DeleteSecretResponse], error)
+	// ---- Web アプリ（AWS の Amplify Hosting にあたる）----
+	// GitHub のブランチを、push のたびにビルドして配る（<環境>/webapps/<名前>.yaml の WebApp。CRD）。
+	// ビルドと配信はコントローラーの中のオペレーターがする。コンソールは定義をコミットし、様子を読むだけ
+	ListWebApps(context.Context, *connect.Request[v1.ListWebAppsRequest]) (*connect.Response[v1.ListWebAppsResponse], error)
+	PreviewWebApp(context.Context, *connect.Request[v1.PreviewWebAppRequest]) (*connect.Response[v1.PreviewWebAppResponse], error)
+	ApplyWebApp(context.Context, *connect.Request[v1.ApplyWebAppRequest]) (*connect.Response[v1.ApplyWebAppResponse], error)
+	DeleteWebApp(context.Context, *connect.Request[v1.DeleteWebAppRequest]) (*connect.Response[v1.DeleteWebAppResponse], error)
+	// 1 つの Web アプリのビルド（新しい順）
+	ListWebAppBuilds(context.Context, *connect.Request[v1.ListWebAppBuildsRequest]) (*connect.Response[v1.ListWebAppBuildsResponse], error)
+	GetWebAppBuildLog(context.Context, *connect.Request[v1.GetWebAppBuildLogRequest]) (*connect.Response[v1.GetWebAppBuildLogResponse], error)
+	// 今のコミットを、もう一度ビルドする
+	RebuildWebApp(context.Context, *connect.Request[v1.RebuildWebAppRequest]) (*connect.Response[v1.RebuildWebAppResponse], error)
+	// 配るビルドを固定する（ロールバック）。build が空なら固定をやめて、最新に戻す
+	PinWebAppBuild(context.Context, *connect.Request[v1.PinWebAppBuildRequest]) (*connect.Response[v1.PinWebAppBuildResponse], error)
+	// ---- サブドメイン（AWS の Route 53 の ALIAS レコードにあたる）----
+	// <ラベル>.taramanji.com を、CDN・API・Web アプリ・公開バケットに向ける（<環境>/domains/<ラベル>.yaml の HTTPRoute）。
+	// 公開しないものは、Cloudflare Access に登録してから DNS を作る
+	ListDomains(context.Context, *connect.Request[v1.ListDomainsRequest]) (*connect.Response[v1.ListDomainsResponse], error)
+	ApplyDomain(context.Context, *connect.Request[v1.ApplyDomainRequest]) (*connect.Response[v1.ApplyDomainResponse], error)
+	DeleteDomain(context.Context, *connect.Request[v1.DeleteDomainRequest]) (*connect.Response[v1.DeleteDomainResponse], error)
+	// ---- キュー（AWS の SQS にあたる）----
+	// 関数・Web アプリ・バケットの変更からメッセージを受け取り、関数を呼ぶ（<環境>/queues/<名前>.yaml の Queue。CRD）
+	ListQueues(context.Context, *connect.Request[v1.ListQueuesRequest]) (*connect.Response[v1.ListQueuesResponse], error)
+	PreviewQueue(context.Context, *connect.Request[v1.PreviewQueueRequest]) (*connect.Response[v1.PreviewQueueResponse], error)
+	ApplyQueue(context.Context, *connect.Request[v1.ApplyQueueRequest]) (*connect.Response[v1.ApplyQueueResponse], error)
+	DeleteQueue(context.Context, *connect.Request[v1.DeleteQueueRequest]) (*connect.Response[v1.DeleteQueueResponse], error)
+	// 取り出さずに、新しいものから 50 件見る（dead なら失敗したもの）
+	ListQueueMessages(context.Context, *connect.Request[v1.ListQueueMessagesRequest]) (*connect.Response[v1.ListQueueMessagesResponse], error)
+	// 試しに 1 つ入れる
+	SendQueueMessage(context.Context, *connect.Request[v1.SendQueueMessageRequest]) (*connect.Response[v1.SendQueueMessageResponse], error)
+	// 失敗したメッセージを、初めからやり直す
+	RedriveQueue(context.Context, *connect.Request[v1.RedriveQueueRequest]) (*connect.Response[v1.RedriveQueueResponse], error)
+	// メッセージを全部消す（dead なら、失敗したものだけ）
+	PurgeQueue(context.Context, *connect.Request[v1.PurgeQueueRequest]) (*connect.Response[v1.PurgeQueueResponse], error)
 	// ---- デプロイの様子 ----
 	// コントローラー（デプロイヤー）が、リポジトリの YAML をクラスターに入れた結果と履歴（Argo CD は使わない）
 	ListDeployments(context.Context, *connect.Request[v1.ListDeploymentsRequest]) (*connect.Response[v1.ListDeploymentsResponse], error)
@@ -404,6 +495,120 @@ func NewConsoleServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(consoleServiceMethods.ByName("DeleteSecret")),
 			connect.WithClientOptions(opts...),
 		),
+		listWebApps: connect.NewClient[v1.ListWebAppsRequest, v1.ListWebAppsResponse](
+			httpClient,
+			baseURL+ConsoleServiceListWebAppsProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("ListWebApps")),
+			connect.WithClientOptions(opts...),
+		),
+		previewWebApp: connect.NewClient[v1.PreviewWebAppRequest, v1.PreviewWebAppResponse](
+			httpClient,
+			baseURL+ConsoleServicePreviewWebAppProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("PreviewWebApp")),
+			connect.WithClientOptions(opts...),
+		),
+		applyWebApp: connect.NewClient[v1.ApplyWebAppRequest, v1.ApplyWebAppResponse](
+			httpClient,
+			baseURL+ConsoleServiceApplyWebAppProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("ApplyWebApp")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteWebApp: connect.NewClient[v1.DeleteWebAppRequest, v1.DeleteWebAppResponse](
+			httpClient,
+			baseURL+ConsoleServiceDeleteWebAppProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("DeleteWebApp")),
+			connect.WithClientOptions(opts...),
+		),
+		listWebAppBuilds: connect.NewClient[v1.ListWebAppBuildsRequest, v1.ListWebAppBuildsResponse](
+			httpClient,
+			baseURL+ConsoleServiceListWebAppBuildsProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("ListWebAppBuilds")),
+			connect.WithClientOptions(opts...),
+		),
+		getWebAppBuildLog: connect.NewClient[v1.GetWebAppBuildLogRequest, v1.GetWebAppBuildLogResponse](
+			httpClient,
+			baseURL+ConsoleServiceGetWebAppBuildLogProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("GetWebAppBuildLog")),
+			connect.WithClientOptions(opts...),
+		),
+		rebuildWebApp: connect.NewClient[v1.RebuildWebAppRequest, v1.RebuildWebAppResponse](
+			httpClient,
+			baseURL+ConsoleServiceRebuildWebAppProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("RebuildWebApp")),
+			connect.WithClientOptions(opts...),
+		),
+		pinWebAppBuild: connect.NewClient[v1.PinWebAppBuildRequest, v1.PinWebAppBuildResponse](
+			httpClient,
+			baseURL+ConsoleServicePinWebAppBuildProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("PinWebAppBuild")),
+			connect.WithClientOptions(opts...),
+		),
+		listDomains: connect.NewClient[v1.ListDomainsRequest, v1.ListDomainsResponse](
+			httpClient,
+			baseURL+ConsoleServiceListDomainsProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("ListDomains")),
+			connect.WithClientOptions(opts...),
+		),
+		applyDomain: connect.NewClient[v1.ApplyDomainRequest, v1.ApplyDomainResponse](
+			httpClient,
+			baseURL+ConsoleServiceApplyDomainProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("ApplyDomain")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteDomain: connect.NewClient[v1.DeleteDomainRequest, v1.DeleteDomainResponse](
+			httpClient,
+			baseURL+ConsoleServiceDeleteDomainProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("DeleteDomain")),
+			connect.WithClientOptions(opts...),
+		),
+		listQueues: connect.NewClient[v1.ListQueuesRequest, v1.ListQueuesResponse](
+			httpClient,
+			baseURL+ConsoleServiceListQueuesProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("ListQueues")),
+			connect.WithClientOptions(opts...),
+		),
+		previewQueue: connect.NewClient[v1.PreviewQueueRequest, v1.PreviewQueueResponse](
+			httpClient,
+			baseURL+ConsoleServicePreviewQueueProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("PreviewQueue")),
+			connect.WithClientOptions(opts...),
+		),
+		applyQueue: connect.NewClient[v1.ApplyQueueRequest, v1.ApplyQueueResponse](
+			httpClient,
+			baseURL+ConsoleServiceApplyQueueProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("ApplyQueue")),
+			connect.WithClientOptions(opts...),
+		),
+		deleteQueue: connect.NewClient[v1.DeleteQueueRequest, v1.DeleteQueueResponse](
+			httpClient,
+			baseURL+ConsoleServiceDeleteQueueProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("DeleteQueue")),
+			connect.WithClientOptions(opts...),
+		),
+		listQueueMessages: connect.NewClient[v1.ListQueueMessagesRequest, v1.ListQueueMessagesResponse](
+			httpClient,
+			baseURL+ConsoleServiceListQueueMessagesProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("ListQueueMessages")),
+			connect.WithClientOptions(opts...),
+		),
+		sendQueueMessage: connect.NewClient[v1.SendQueueMessageRequest, v1.SendQueueMessageResponse](
+			httpClient,
+			baseURL+ConsoleServiceSendQueueMessageProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("SendQueueMessage")),
+			connect.WithClientOptions(opts...),
+		),
+		redriveQueue: connect.NewClient[v1.RedriveQueueRequest, v1.RedriveQueueResponse](
+			httpClient,
+			baseURL+ConsoleServiceRedriveQueueProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("RedriveQueue")),
+			connect.WithClientOptions(opts...),
+		),
+		purgeQueue: connect.NewClient[v1.PurgeQueueRequest, v1.PurgeQueueResponse](
+			httpClient,
+			baseURL+ConsoleServicePurgeQueueProcedure,
+			connect.WithSchema(consoleServiceMethods.ByName("PurgeQueue")),
+			connect.WithClientOptions(opts...),
+		),
 		listDeployments: connect.NewClient[v1.ListDeploymentsRequest, v1.ListDeploymentsResponse](
 			httpClient,
 			baseURL+ConsoleServiceListDeploymentsProcedure,
@@ -453,6 +658,25 @@ type consoleServiceClient struct {
 	createSecret        *connect.Client[v1.CreateSecretRequest, v1.CreateSecretResponse]
 	updateSecret        *connect.Client[v1.UpdateSecretRequest, v1.UpdateSecretResponse]
 	deleteSecret        *connect.Client[v1.DeleteSecretRequest, v1.DeleteSecretResponse]
+	listWebApps         *connect.Client[v1.ListWebAppsRequest, v1.ListWebAppsResponse]
+	previewWebApp       *connect.Client[v1.PreviewWebAppRequest, v1.PreviewWebAppResponse]
+	applyWebApp         *connect.Client[v1.ApplyWebAppRequest, v1.ApplyWebAppResponse]
+	deleteWebApp        *connect.Client[v1.DeleteWebAppRequest, v1.DeleteWebAppResponse]
+	listWebAppBuilds    *connect.Client[v1.ListWebAppBuildsRequest, v1.ListWebAppBuildsResponse]
+	getWebAppBuildLog   *connect.Client[v1.GetWebAppBuildLogRequest, v1.GetWebAppBuildLogResponse]
+	rebuildWebApp       *connect.Client[v1.RebuildWebAppRequest, v1.RebuildWebAppResponse]
+	pinWebAppBuild      *connect.Client[v1.PinWebAppBuildRequest, v1.PinWebAppBuildResponse]
+	listDomains         *connect.Client[v1.ListDomainsRequest, v1.ListDomainsResponse]
+	applyDomain         *connect.Client[v1.ApplyDomainRequest, v1.ApplyDomainResponse]
+	deleteDomain        *connect.Client[v1.DeleteDomainRequest, v1.DeleteDomainResponse]
+	listQueues          *connect.Client[v1.ListQueuesRequest, v1.ListQueuesResponse]
+	previewQueue        *connect.Client[v1.PreviewQueueRequest, v1.PreviewQueueResponse]
+	applyQueue          *connect.Client[v1.ApplyQueueRequest, v1.ApplyQueueResponse]
+	deleteQueue         *connect.Client[v1.DeleteQueueRequest, v1.DeleteQueueResponse]
+	listQueueMessages   *connect.Client[v1.ListQueueMessagesRequest, v1.ListQueueMessagesResponse]
+	sendQueueMessage    *connect.Client[v1.SendQueueMessageRequest, v1.SendQueueMessageResponse]
+	redriveQueue        *connect.Client[v1.RedriveQueueRequest, v1.RedriveQueueResponse]
+	purgeQueue          *connect.Client[v1.PurgeQueueRequest, v1.PurgeQueueResponse]
 	listDeployments     *connect.Client[v1.ListDeploymentsRequest, v1.ListDeploymentsResponse]
 	syncAlerts          *connect.Client[v1.SyncAlertsRequest, v1.SyncAlertsResponse]
 }
@@ -617,6 +841,101 @@ func (c *consoleServiceClient) DeleteSecret(ctx context.Context, req *connect.Re
 	return c.deleteSecret.CallUnary(ctx, req)
 }
 
+// ListWebApps calls taramanji.cloud.v1.ConsoleService.ListWebApps.
+func (c *consoleServiceClient) ListWebApps(ctx context.Context, req *connect.Request[v1.ListWebAppsRequest]) (*connect.Response[v1.ListWebAppsResponse], error) {
+	return c.listWebApps.CallUnary(ctx, req)
+}
+
+// PreviewWebApp calls taramanji.cloud.v1.ConsoleService.PreviewWebApp.
+func (c *consoleServiceClient) PreviewWebApp(ctx context.Context, req *connect.Request[v1.PreviewWebAppRequest]) (*connect.Response[v1.PreviewWebAppResponse], error) {
+	return c.previewWebApp.CallUnary(ctx, req)
+}
+
+// ApplyWebApp calls taramanji.cloud.v1.ConsoleService.ApplyWebApp.
+func (c *consoleServiceClient) ApplyWebApp(ctx context.Context, req *connect.Request[v1.ApplyWebAppRequest]) (*connect.Response[v1.ApplyWebAppResponse], error) {
+	return c.applyWebApp.CallUnary(ctx, req)
+}
+
+// DeleteWebApp calls taramanji.cloud.v1.ConsoleService.DeleteWebApp.
+func (c *consoleServiceClient) DeleteWebApp(ctx context.Context, req *connect.Request[v1.DeleteWebAppRequest]) (*connect.Response[v1.DeleteWebAppResponse], error) {
+	return c.deleteWebApp.CallUnary(ctx, req)
+}
+
+// ListWebAppBuilds calls taramanji.cloud.v1.ConsoleService.ListWebAppBuilds.
+func (c *consoleServiceClient) ListWebAppBuilds(ctx context.Context, req *connect.Request[v1.ListWebAppBuildsRequest]) (*connect.Response[v1.ListWebAppBuildsResponse], error) {
+	return c.listWebAppBuilds.CallUnary(ctx, req)
+}
+
+// GetWebAppBuildLog calls taramanji.cloud.v1.ConsoleService.GetWebAppBuildLog.
+func (c *consoleServiceClient) GetWebAppBuildLog(ctx context.Context, req *connect.Request[v1.GetWebAppBuildLogRequest]) (*connect.Response[v1.GetWebAppBuildLogResponse], error) {
+	return c.getWebAppBuildLog.CallUnary(ctx, req)
+}
+
+// RebuildWebApp calls taramanji.cloud.v1.ConsoleService.RebuildWebApp.
+func (c *consoleServiceClient) RebuildWebApp(ctx context.Context, req *connect.Request[v1.RebuildWebAppRequest]) (*connect.Response[v1.RebuildWebAppResponse], error) {
+	return c.rebuildWebApp.CallUnary(ctx, req)
+}
+
+// PinWebAppBuild calls taramanji.cloud.v1.ConsoleService.PinWebAppBuild.
+func (c *consoleServiceClient) PinWebAppBuild(ctx context.Context, req *connect.Request[v1.PinWebAppBuildRequest]) (*connect.Response[v1.PinWebAppBuildResponse], error) {
+	return c.pinWebAppBuild.CallUnary(ctx, req)
+}
+
+// ListDomains calls taramanji.cloud.v1.ConsoleService.ListDomains.
+func (c *consoleServiceClient) ListDomains(ctx context.Context, req *connect.Request[v1.ListDomainsRequest]) (*connect.Response[v1.ListDomainsResponse], error) {
+	return c.listDomains.CallUnary(ctx, req)
+}
+
+// ApplyDomain calls taramanji.cloud.v1.ConsoleService.ApplyDomain.
+func (c *consoleServiceClient) ApplyDomain(ctx context.Context, req *connect.Request[v1.ApplyDomainRequest]) (*connect.Response[v1.ApplyDomainResponse], error) {
+	return c.applyDomain.CallUnary(ctx, req)
+}
+
+// DeleteDomain calls taramanji.cloud.v1.ConsoleService.DeleteDomain.
+func (c *consoleServiceClient) DeleteDomain(ctx context.Context, req *connect.Request[v1.DeleteDomainRequest]) (*connect.Response[v1.DeleteDomainResponse], error) {
+	return c.deleteDomain.CallUnary(ctx, req)
+}
+
+// ListQueues calls taramanji.cloud.v1.ConsoleService.ListQueues.
+func (c *consoleServiceClient) ListQueues(ctx context.Context, req *connect.Request[v1.ListQueuesRequest]) (*connect.Response[v1.ListQueuesResponse], error) {
+	return c.listQueues.CallUnary(ctx, req)
+}
+
+// PreviewQueue calls taramanji.cloud.v1.ConsoleService.PreviewQueue.
+func (c *consoleServiceClient) PreviewQueue(ctx context.Context, req *connect.Request[v1.PreviewQueueRequest]) (*connect.Response[v1.PreviewQueueResponse], error) {
+	return c.previewQueue.CallUnary(ctx, req)
+}
+
+// ApplyQueue calls taramanji.cloud.v1.ConsoleService.ApplyQueue.
+func (c *consoleServiceClient) ApplyQueue(ctx context.Context, req *connect.Request[v1.ApplyQueueRequest]) (*connect.Response[v1.ApplyQueueResponse], error) {
+	return c.applyQueue.CallUnary(ctx, req)
+}
+
+// DeleteQueue calls taramanji.cloud.v1.ConsoleService.DeleteQueue.
+func (c *consoleServiceClient) DeleteQueue(ctx context.Context, req *connect.Request[v1.DeleteQueueRequest]) (*connect.Response[v1.DeleteQueueResponse], error) {
+	return c.deleteQueue.CallUnary(ctx, req)
+}
+
+// ListQueueMessages calls taramanji.cloud.v1.ConsoleService.ListQueueMessages.
+func (c *consoleServiceClient) ListQueueMessages(ctx context.Context, req *connect.Request[v1.ListQueueMessagesRequest]) (*connect.Response[v1.ListQueueMessagesResponse], error) {
+	return c.listQueueMessages.CallUnary(ctx, req)
+}
+
+// SendQueueMessage calls taramanji.cloud.v1.ConsoleService.SendQueueMessage.
+func (c *consoleServiceClient) SendQueueMessage(ctx context.Context, req *connect.Request[v1.SendQueueMessageRequest]) (*connect.Response[v1.SendQueueMessageResponse], error) {
+	return c.sendQueueMessage.CallUnary(ctx, req)
+}
+
+// RedriveQueue calls taramanji.cloud.v1.ConsoleService.RedriveQueue.
+func (c *consoleServiceClient) RedriveQueue(ctx context.Context, req *connect.Request[v1.RedriveQueueRequest]) (*connect.Response[v1.RedriveQueueResponse], error) {
+	return c.redriveQueue.CallUnary(ctx, req)
+}
+
+// PurgeQueue calls taramanji.cloud.v1.ConsoleService.PurgeQueue.
+func (c *consoleServiceClient) PurgeQueue(ctx context.Context, req *connect.Request[v1.PurgeQueueRequest]) (*connect.Response[v1.PurgeQueueResponse], error) {
+	return c.purgeQueue.CallUnary(ctx, req)
+}
+
 // ListDeployments calls taramanji.cloud.v1.ConsoleService.ListDeployments.
 func (c *consoleServiceClient) ListDeployments(ctx context.Context, req *connect.Request[v1.ListDeploymentsRequest]) (*connect.Response[v1.ListDeploymentsResponse], error) {
 	return c.listDeployments.CallUnary(ctx, req)
@@ -686,6 +1005,40 @@ type ConsoleServiceHandler interface {
 	UpdateSecret(context.Context, *connect.Request[v1.UpdateSecretRequest]) (*connect.Response[v1.UpdateSecretResponse], error)
 	// どの関数にもつながれていないシークレットだけ消せる
 	DeleteSecret(context.Context, *connect.Request[v1.DeleteSecretRequest]) (*connect.Response[v1.DeleteSecretResponse], error)
+	// ---- Web アプリ（AWS の Amplify Hosting にあたる）----
+	// GitHub のブランチを、push のたびにビルドして配る（<環境>/webapps/<名前>.yaml の WebApp。CRD）。
+	// ビルドと配信はコントローラーの中のオペレーターがする。コンソールは定義をコミットし、様子を読むだけ
+	ListWebApps(context.Context, *connect.Request[v1.ListWebAppsRequest]) (*connect.Response[v1.ListWebAppsResponse], error)
+	PreviewWebApp(context.Context, *connect.Request[v1.PreviewWebAppRequest]) (*connect.Response[v1.PreviewWebAppResponse], error)
+	ApplyWebApp(context.Context, *connect.Request[v1.ApplyWebAppRequest]) (*connect.Response[v1.ApplyWebAppResponse], error)
+	DeleteWebApp(context.Context, *connect.Request[v1.DeleteWebAppRequest]) (*connect.Response[v1.DeleteWebAppResponse], error)
+	// 1 つの Web アプリのビルド（新しい順）
+	ListWebAppBuilds(context.Context, *connect.Request[v1.ListWebAppBuildsRequest]) (*connect.Response[v1.ListWebAppBuildsResponse], error)
+	GetWebAppBuildLog(context.Context, *connect.Request[v1.GetWebAppBuildLogRequest]) (*connect.Response[v1.GetWebAppBuildLogResponse], error)
+	// 今のコミットを、もう一度ビルドする
+	RebuildWebApp(context.Context, *connect.Request[v1.RebuildWebAppRequest]) (*connect.Response[v1.RebuildWebAppResponse], error)
+	// 配るビルドを固定する（ロールバック）。build が空なら固定をやめて、最新に戻す
+	PinWebAppBuild(context.Context, *connect.Request[v1.PinWebAppBuildRequest]) (*connect.Response[v1.PinWebAppBuildResponse], error)
+	// ---- サブドメイン（AWS の Route 53 の ALIAS レコードにあたる）----
+	// <ラベル>.taramanji.com を、CDN・API・Web アプリ・公開バケットに向ける（<環境>/domains/<ラベル>.yaml の HTTPRoute）。
+	// 公開しないものは、Cloudflare Access に登録してから DNS を作る
+	ListDomains(context.Context, *connect.Request[v1.ListDomainsRequest]) (*connect.Response[v1.ListDomainsResponse], error)
+	ApplyDomain(context.Context, *connect.Request[v1.ApplyDomainRequest]) (*connect.Response[v1.ApplyDomainResponse], error)
+	DeleteDomain(context.Context, *connect.Request[v1.DeleteDomainRequest]) (*connect.Response[v1.DeleteDomainResponse], error)
+	// ---- キュー（AWS の SQS にあたる）----
+	// 関数・Web アプリ・バケットの変更からメッセージを受け取り、関数を呼ぶ（<環境>/queues/<名前>.yaml の Queue。CRD）
+	ListQueues(context.Context, *connect.Request[v1.ListQueuesRequest]) (*connect.Response[v1.ListQueuesResponse], error)
+	PreviewQueue(context.Context, *connect.Request[v1.PreviewQueueRequest]) (*connect.Response[v1.PreviewQueueResponse], error)
+	ApplyQueue(context.Context, *connect.Request[v1.ApplyQueueRequest]) (*connect.Response[v1.ApplyQueueResponse], error)
+	DeleteQueue(context.Context, *connect.Request[v1.DeleteQueueRequest]) (*connect.Response[v1.DeleteQueueResponse], error)
+	// 取り出さずに、新しいものから 50 件見る（dead なら失敗したもの）
+	ListQueueMessages(context.Context, *connect.Request[v1.ListQueueMessagesRequest]) (*connect.Response[v1.ListQueueMessagesResponse], error)
+	// 試しに 1 つ入れる
+	SendQueueMessage(context.Context, *connect.Request[v1.SendQueueMessageRequest]) (*connect.Response[v1.SendQueueMessageResponse], error)
+	// 失敗したメッセージを、初めからやり直す
+	RedriveQueue(context.Context, *connect.Request[v1.RedriveQueueRequest]) (*connect.Response[v1.RedriveQueueResponse], error)
+	// メッセージを全部消す（dead なら、失敗したものだけ）
+	PurgeQueue(context.Context, *connect.Request[v1.PurgeQueueRequest]) (*connect.Response[v1.PurgeQueueResponse], error)
 	// ---- デプロイの様子 ----
 	// コントローラー（デプロイヤー）が、リポジトリの YAML をクラスターに入れた結果と履歴（Argo CD は使わない）
 	ListDeployments(context.Context, *connect.Request[v1.ListDeploymentsRequest]) (*connect.Response[v1.ListDeploymentsResponse], error)
@@ -892,6 +1245,120 @@ func NewConsoleServiceHandler(svc ConsoleServiceHandler, opts ...connect.Handler
 		connect.WithSchema(consoleServiceMethods.ByName("DeleteSecret")),
 		connect.WithHandlerOptions(opts...),
 	)
+	consoleServiceListWebAppsHandler := connect.NewUnaryHandler(
+		ConsoleServiceListWebAppsProcedure,
+		svc.ListWebApps,
+		connect.WithSchema(consoleServiceMethods.ByName("ListWebApps")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServicePreviewWebAppHandler := connect.NewUnaryHandler(
+		ConsoleServicePreviewWebAppProcedure,
+		svc.PreviewWebApp,
+		connect.WithSchema(consoleServiceMethods.ByName("PreviewWebApp")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServiceApplyWebAppHandler := connect.NewUnaryHandler(
+		ConsoleServiceApplyWebAppProcedure,
+		svc.ApplyWebApp,
+		connect.WithSchema(consoleServiceMethods.ByName("ApplyWebApp")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServiceDeleteWebAppHandler := connect.NewUnaryHandler(
+		ConsoleServiceDeleteWebAppProcedure,
+		svc.DeleteWebApp,
+		connect.WithSchema(consoleServiceMethods.ByName("DeleteWebApp")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServiceListWebAppBuildsHandler := connect.NewUnaryHandler(
+		ConsoleServiceListWebAppBuildsProcedure,
+		svc.ListWebAppBuilds,
+		connect.WithSchema(consoleServiceMethods.ByName("ListWebAppBuilds")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServiceGetWebAppBuildLogHandler := connect.NewUnaryHandler(
+		ConsoleServiceGetWebAppBuildLogProcedure,
+		svc.GetWebAppBuildLog,
+		connect.WithSchema(consoleServiceMethods.ByName("GetWebAppBuildLog")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServiceRebuildWebAppHandler := connect.NewUnaryHandler(
+		ConsoleServiceRebuildWebAppProcedure,
+		svc.RebuildWebApp,
+		connect.WithSchema(consoleServiceMethods.ByName("RebuildWebApp")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServicePinWebAppBuildHandler := connect.NewUnaryHandler(
+		ConsoleServicePinWebAppBuildProcedure,
+		svc.PinWebAppBuild,
+		connect.WithSchema(consoleServiceMethods.ByName("PinWebAppBuild")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServiceListDomainsHandler := connect.NewUnaryHandler(
+		ConsoleServiceListDomainsProcedure,
+		svc.ListDomains,
+		connect.WithSchema(consoleServiceMethods.ByName("ListDomains")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServiceApplyDomainHandler := connect.NewUnaryHandler(
+		ConsoleServiceApplyDomainProcedure,
+		svc.ApplyDomain,
+		connect.WithSchema(consoleServiceMethods.ByName("ApplyDomain")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServiceDeleteDomainHandler := connect.NewUnaryHandler(
+		ConsoleServiceDeleteDomainProcedure,
+		svc.DeleteDomain,
+		connect.WithSchema(consoleServiceMethods.ByName("DeleteDomain")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServiceListQueuesHandler := connect.NewUnaryHandler(
+		ConsoleServiceListQueuesProcedure,
+		svc.ListQueues,
+		connect.WithSchema(consoleServiceMethods.ByName("ListQueues")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServicePreviewQueueHandler := connect.NewUnaryHandler(
+		ConsoleServicePreviewQueueProcedure,
+		svc.PreviewQueue,
+		connect.WithSchema(consoleServiceMethods.ByName("PreviewQueue")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServiceApplyQueueHandler := connect.NewUnaryHandler(
+		ConsoleServiceApplyQueueProcedure,
+		svc.ApplyQueue,
+		connect.WithSchema(consoleServiceMethods.ByName("ApplyQueue")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServiceDeleteQueueHandler := connect.NewUnaryHandler(
+		ConsoleServiceDeleteQueueProcedure,
+		svc.DeleteQueue,
+		connect.WithSchema(consoleServiceMethods.ByName("DeleteQueue")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServiceListQueueMessagesHandler := connect.NewUnaryHandler(
+		ConsoleServiceListQueueMessagesProcedure,
+		svc.ListQueueMessages,
+		connect.WithSchema(consoleServiceMethods.ByName("ListQueueMessages")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServiceSendQueueMessageHandler := connect.NewUnaryHandler(
+		ConsoleServiceSendQueueMessageProcedure,
+		svc.SendQueueMessage,
+		connect.WithSchema(consoleServiceMethods.ByName("SendQueueMessage")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServiceRedriveQueueHandler := connect.NewUnaryHandler(
+		ConsoleServiceRedriveQueueProcedure,
+		svc.RedriveQueue,
+		connect.WithSchema(consoleServiceMethods.ByName("RedriveQueue")),
+		connect.WithHandlerOptions(opts...),
+	)
+	consoleServicePurgeQueueHandler := connect.NewUnaryHandler(
+		ConsoleServicePurgeQueueProcedure,
+		svc.PurgeQueue,
+		connect.WithSchema(consoleServiceMethods.ByName("PurgeQueue")),
+		connect.WithHandlerOptions(opts...),
+	)
 	consoleServiceListDeploymentsHandler := connect.NewUnaryHandler(
 		ConsoleServiceListDeploymentsProcedure,
 		svc.ListDeployments,
@@ -970,6 +1437,44 @@ func NewConsoleServiceHandler(svc ConsoleServiceHandler, opts ...connect.Handler
 			consoleServiceUpdateSecretHandler.ServeHTTP(w, r)
 		case ConsoleServiceDeleteSecretProcedure:
 			consoleServiceDeleteSecretHandler.ServeHTTP(w, r)
+		case ConsoleServiceListWebAppsProcedure:
+			consoleServiceListWebAppsHandler.ServeHTTP(w, r)
+		case ConsoleServicePreviewWebAppProcedure:
+			consoleServicePreviewWebAppHandler.ServeHTTP(w, r)
+		case ConsoleServiceApplyWebAppProcedure:
+			consoleServiceApplyWebAppHandler.ServeHTTP(w, r)
+		case ConsoleServiceDeleteWebAppProcedure:
+			consoleServiceDeleteWebAppHandler.ServeHTTP(w, r)
+		case ConsoleServiceListWebAppBuildsProcedure:
+			consoleServiceListWebAppBuildsHandler.ServeHTTP(w, r)
+		case ConsoleServiceGetWebAppBuildLogProcedure:
+			consoleServiceGetWebAppBuildLogHandler.ServeHTTP(w, r)
+		case ConsoleServiceRebuildWebAppProcedure:
+			consoleServiceRebuildWebAppHandler.ServeHTTP(w, r)
+		case ConsoleServicePinWebAppBuildProcedure:
+			consoleServicePinWebAppBuildHandler.ServeHTTP(w, r)
+		case ConsoleServiceListDomainsProcedure:
+			consoleServiceListDomainsHandler.ServeHTTP(w, r)
+		case ConsoleServiceApplyDomainProcedure:
+			consoleServiceApplyDomainHandler.ServeHTTP(w, r)
+		case ConsoleServiceDeleteDomainProcedure:
+			consoleServiceDeleteDomainHandler.ServeHTTP(w, r)
+		case ConsoleServiceListQueuesProcedure:
+			consoleServiceListQueuesHandler.ServeHTTP(w, r)
+		case ConsoleServicePreviewQueueProcedure:
+			consoleServicePreviewQueueHandler.ServeHTTP(w, r)
+		case ConsoleServiceApplyQueueProcedure:
+			consoleServiceApplyQueueHandler.ServeHTTP(w, r)
+		case ConsoleServiceDeleteQueueProcedure:
+			consoleServiceDeleteQueueHandler.ServeHTTP(w, r)
+		case ConsoleServiceListQueueMessagesProcedure:
+			consoleServiceListQueueMessagesHandler.ServeHTTP(w, r)
+		case ConsoleServiceSendQueueMessageProcedure:
+			consoleServiceSendQueueMessageHandler.ServeHTTP(w, r)
+		case ConsoleServiceRedriveQueueProcedure:
+			consoleServiceRedriveQueueHandler.ServeHTTP(w, r)
+		case ConsoleServicePurgeQueueProcedure:
+			consoleServicePurgeQueueHandler.ServeHTTP(w, r)
 		case ConsoleServiceListDeploymentsProcedure:
 			consoleServiceListDeploymentsHandler.ServeHTTP(w, r)
 		case ConsoleServiceSyncAlertsProcedure:
@@ -1109,6 +1614,82 @@ func (UnimplementedConsoleServiceHandler) UpdateSecret(context.Context, *connect
 
 func (UnimplementedConsoleServiceHandler) DeleteSecret(context.Context, *connect.Request[v1.DeleteSecretRequest]) (*connect.Response[v1.DeleteSecretResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.DeleteSecret is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) ListWebApps(context.Context, *connect.Request[v1.ListWebAppsRequest]) (*connect.Response[v1.ListWebAppsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.ListWebApps is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) PreviewWebApp(context.Context, *connect.Request[v1.PreviewWebAppRequest]) (*connect.Response[v1.PreviewWebAppResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.PreviewWebApp is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) ApplyWebApp(context.Context, *connect.Request[v1.ApplyWebAppRequest]) (*connect.Response[v1.ApplyWebAppResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.ApplyWebApp is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) DeleteWebApp(context.Context, *connect.Request[v1.DeleteWebAppRequest]) (*connect.Response[v1.DeleteWebAppResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.DeleteWebApp is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) ListWebAppBuilds(context.Context, *connect.Request[v1.ListWebAppBuildsRequest]) (*connect.Response[v1.ListWebAppBuildsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.ListWebAppBuilds is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) GetWebAppBuildLog(context.Context, *connect.Request[v1.GetWebAppBuildLogRequest]) (*connect.Response[v1.GetWebAppBuildLogResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.GetWebAppBuildLog is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) RebuildWebApp(context.Context, *connect.Request[v1.RebuildWebAppRequest]) (*connect.Response[v1.RebuildWebAppResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.RebuildWebApp is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) PinWebAppBuild(context.Context, *connect.Request[v1.PinWebAppBuildRequest]) (*connect.Response[v1.PinWebAppBuildResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.PinWebAppBuild is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) ListDomains(context.Context, *connect.Request[v1.ListDomainsRequest]) (*connect.Response[v1.ListDomainsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.ListDomains is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) ApplyDomain(context.Context, *connect.Request[v1.ApplyDomainRequest]) (*connect.Response[v1.ApplyDomainResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.ApplyDomain is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) DeleteDomain(context.Context, *connect.Request[v1.DeleteDomainRequest]) (*connect.Response[v1.DeleteDomainResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.DeleteDomain is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) ListQueues(context.Context, *connect.Request[v1.ListQueuesRequest]) (*connect.Response[v1.ListQueuesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.ListQueues is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) PreviewQueue(context.Context, *connect.Request[v1.PreviewQueueRequest]) (*connect.Response[v1.PreviewQueueResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.PreviewQueue is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) ApplyQueue(context.Context, *connect.Request[v1.ApplyQueueRequest]) (*connect.Response[v1.ApplyQueueResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.ApplyQueue is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) DeleteQueue(context.Context, *connect.Request[v1.DeleteQueueRequest]) (*connect.Response[v1.DeleteQueueResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.DeleteQueue is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) ListQueueMessages(context.Context, *connect.Request[v1.ListQueueMessagesRequest]) (*connect.Response[v1.ListQueueMessagesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.ListQueueMessages is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) SendQueueMessage(context.Context, *connect.Request[v1.SendQueueMessageRequest]) (*connect.Response[v1.SendQueueMessageResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.SendQueueMessage is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) RedriveQueue(context.Context, *connect.Request[v1.RedriveQueueRequest]) (*connect.Response[v1.RedriveQueueResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.RedriveQueue is not implemented"))
+}
+
+func (UnimplementedConsoleServiceHandler) PurgeQueue(context.Context, *connect.Request[v1.PurgeQueueRequest]) (*connect.Response[v1.PurgeQueueResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("taramanji.cloud.v1.ConsoleService.PurgeQueue is not implemented"))
 }
 
 func (UnimplementedConsoleServiceHandler) ListDeployments(context.Context, *connect.Request[v1.ListDeploymentsRequest]) (*connect.Response[v1.ListDeploymentsResponse], error) {

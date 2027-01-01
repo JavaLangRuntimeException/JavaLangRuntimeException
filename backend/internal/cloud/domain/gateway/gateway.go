@@ -84,6 +84,9 @@ const (
 	KindCDN       = "cdn"
 	KindDatabases = "databases"
 	KindSecrets   = "secrets"
+	KindWebApps   = "webapps"
+	KindDomains   = "domains"
+	KindQueues    = "queues"
 )
 
 // ResourceFile はアプリ用のリポジトリにある、リソース（関数・API）1 つの YAML
@@ -177,6 +180,9 @@ type ObjectStore interface {
 	Buckets(ctx context.Context) ([]BucketUsage, error)
 	List(ctx context.Context, bucket, prefix string) (objects []StoredObject, truncated bool, err error)
 	Delete(ctx context.Context, bucket, key string) error
+	// Put は小さなもの（ビルドのログなど）を置く。Get は limit バイトまで読む
+	Put(ctx context.Context, bucket, key string, body []byte) error
+	Get(ctx context.Context, bucket, key string, limit int64) ([]byte, error)
 	// Proxy は PUT / GET / HEAD をそのままストレージに渡す（アップロード・ダウンロード）
 	Proxy(w http.ResponseWriter, r *http.Request, bucket, key string)
 }
@@ -222,6 +228,8 @@ type ResourceState interface {
 type ResourceCluster interface {
 	ResourceState
 	AnnotateConfigMap(ctx context.Context, name, key, value string) error
+	// Queues は共有の namespace のキューの名前（CRD のないクラスターでは空）
+	Queues(ctx context.Context) ([]string, error)
 	Namespaces(ctx context.Context, labelSelector string) ([]LabeledObject, error)
 	PutNamespace(ctx context.Context, name string, labels map[string]string) error
 	DeleteNamespace(ctx context.Context, name string) error
@@ -298,4 +306,33 @@ type Applier interface {
 type ResourceRepo interface {
 	ResourceStore
 	ResourceSource
+}
+
+// QueueStats はキューの今のメッセージの数
+type QueueStats struct {
+	Visible  int64 `json:"visible"`
+	InFlight int64 `json:"inFlight"`
+	Dead     int64 `json:"dead"`
+	OldestMs int64 `json:"oldestMs"`
+}
+
+// QueueMessage はキューのメッセージ（BodyBase64 は、本文が UTF-8 でないとき）
+type QueueMessage struct {
+	ID          string    `json:"id"`
+	Body        string    `json:"body"`
+	BodyBase64  string    `json:"bodyBase64"`
+	ContentType string    `json:"contentType"`
+	Source      string    `json:"source"`
+	Receives    int32     `json:"receives"`
+	SentAt      time.Time `json:"sentAt"`
+	LastError   string    `json:"lastError"`
+}
+
+// QueueAdmin はコンソールからのキューの操作（cloud-queue）
+type QueueAdmin interface {
+	Stats(ctx context.Context) (map[string]QueueStats, error)
+	Messages(ctx context.Context, queue string, dead bool) ([]QueueMessage, error)
+	Send(ctx context.Context, queue string, body []byte) (string, error)
+	Redrive(ctx context.Context, queue string) (int64, error)
+	Purge(ctx context.Context, queue string, dead bool) (int64, error)
 }

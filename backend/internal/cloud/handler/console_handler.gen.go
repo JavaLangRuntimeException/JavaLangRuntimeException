@@ -119,7 +119,7 @@ func (h *ConsoleHandler) GetHostingOptions(ctx context.Context, req *connect.Req
 			out = append(out, consoleInstanceFamilyToPb(v))
 		}
 		return out
-	}(out.InstanceFamilies), StorageEnabled: out.StorageEnabled, DnsEnabled: out.DnsEnabled, DatabasesEnabled: out.DatabasesEnabled, SecretsEnabled: out.SecretsEnabled}), nil
+	}(out.InstanceFamilies), StorageEnabled: out.StorageEnabled, DnsEnabled: out.DnsEnabled, DatabasesEnabled: out.DatabasesEnabled, SecretsEnabled: out.SecretsEnabled, WebAppsEnabled: out.WebAppsEnabled, WebHostSuffix: out.WebHostSuffix, NodeVersions: out.NodeVersions, DomainZone: out.DomainZone, DomainLoginEnabled: out.DomainLoginEnabled, QueuesEnabled: out.QueuesEnabled, PublicApiHostSuffix: out.PublicApiHostSuffix, PublicCdnHostSuffix: out.PublicCdnHostSuffix, ServerTypes: out.ServerTypes, DefaultServerType: out.DefaultServerType}), nil
 }
 
 func (h *ConsoleHandler) ListFunctions(ctx context.Context, req *connect.Request[cloudv1.ListFunctionsRequest]) (*connect.Response[cloudv1.ListFunctionsResponse], error) {
@@ -208,7 +208,7 @@ func (h *ConsoleHandler) ApplyApi(ctx context.Context, req *connect.Request[clou
 	if err != nil {
 		return nil, errs.ToConnect(ctx, err)
 	}
-	return connect.NewResponse(&cloudv1.ApplyApiResponse{Api: consoleApiToPb(out.API), DnsProblem: out.DnsProblem}), nil
+	return connect.NewResponse(&cloudv1.ApplyApiResponse{Api: consoleApiToPb(out.API), DnsProblem: out.DnsProblem, CacheProblem: out.CacheProblem}), nil
 }
 
 func (h *ConsoleHandler) DeleteApi(ctx context.Context, req *connect.Request[cloudv1.DeleteApiRequest]) (*connect.Response[cloudv1.DeleteApiResponse], error) {
@@ -476,6 +476,250 @@ func (h *ConsoleHandler) DeleteSecret(ctx context.Context, req *connect.Request[
 		return nil, errs.ToConnect(ctx, err)
 	}
 	return connect.NewResponse(&cloudv1.DeleteSecretResponse{}), nil
+}
+
+func (h *ConsoleHandler) ListWebApps(ctx context.Context, req *connect.Request[cloudv1.ListWebAppsRequest]) (*connect.Response[cloudv1.ListWebAppsResponse], error) {
+	out, err := h.usecase.ListWebApps(ctx, usecase.ListWebAppsInput{})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.ListWebAppsResponse{WebApps: func(l []*usecase.WebApp) []*cloudv1.WebApp {
+		if l == nil {
+			return nil
+		}
+		out := make([]*cloudv1.WebApp, 0, len(l))
+		for _, v := range l {
+			out = append(out, consoleWebAppToPb(v))
+		}
+		return out
+	}(out.WebApps)}), nil
+}
+
+func (h *ConsoleHandler) PreviewWebApp(ctx context.Context, req *connect.Request[cloudv1.PreviewWebAppRequest]) (*connect.Response[cloudv1.PreviewWebAppResponse], error) {
+	out, err := h.usecase.PreviewWebApp(ctx, usecase.PreviewWebAppInput{
+		Spec: consolePbToWebAppSpec(req.Msg.GetSpec()),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.PreviewWebAppResponse{Yaml: out.Yaml}), nil
+}
+
+func (h *ConsoleHandler) ApplyWebApp(ctx context.Context, req *connect.Request[cloudv1.ApplyWebAppRequest]) (*connect.Response[cloudv1.ApplyWebAppResponse], error) {
+	out, err := h.usecase.ApplyWebApp(ctx, usecase.ApplyWebAppInput{
+		Spec:     consolePbToWebAppSpec(req.Msg.GetSpec()),
+		Yaml:     req.Msg.GetYaml(),
+		Revision: req.Msg.GetRevision(),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.ApplyWebAppResponse{WebApp: consoleWebAppToPb(out.WebApp), DnsProblem: out.DnsProblem, CacheProblem: out.CacheProblem}), nil
+}
+
+func (h *ConsoleHandler) DeleteWebApp(ctx context.Context, req *connect.Request[cloudv1.DeleteWebAppRequest]) (*connect.Response[cloudv1.DeleteWebAppResponse], error) {
+	out, err := h.usecase.DeleteWebApp(ctx, usecase.DeleteWebAppInput{
+		Name:     req.Msg.GetName(),
+		Revision: req.Msg.GetRevision(),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.DeleteWebAppResponse{DnsProblem: out.DnsProblem, CacheProblem: out.CacheProblem}), nil
+}
+
+func (h *ConsoleHandler) ListWebAppBuilds(ctx context.Context, req *connect.Request[cloudv1.ListWebAppBuildsRequest]) (*connect.Response[cloudv1.ListWebAppBuildsResponse], error) {
+	out, err := h.usecase.ListWebAppBuilds(ctx, usecase.ListWebAppBuildsInput{
+		Name: req.Msg.GetName(),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.ListWebAppBuildsResponse{Builds: func(l []*usecase.WebAppBuild) []*cloudv1.WebAppBuild {
+		if l == nil {
+			return nil
+		}
+		out := make([]*cloudv1.WebAppBuild, 0, len(l))
+		for _, v := range l {
+			out = append(out, consoleWebAppBuildToPb(v))
+		}
+		return out
+	}(out.Builds)}), nil
+}
+
+func (h *ConsoleHandler) GetWebAppBuildLog(ctx context.Context, req *connect.Request[cloudv1.GetWebAppBuildLogRequest]) (*connect.Response[cloudv1.GetWebAppBuildLogResponse], error) {
+	out, err := h.usecase.GetWebAppBuildLog(ctx, usecase.GetWebAppBuildLogInput{
+		Name:   req.Msg.GetName(),
+		Build:  req.Msg.GetBuild(),
+		Server: req.Msg.GetServer(),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.GetWebAppBuildLogResponse{Log: out.Log}), nil
+}
+
+func (h *ConsoleHandler) RebuildWebApp(ctx context.Context, req *connect.Request[cloudv1.RebuildWebAppRequest]) (*connect.Response[cloudv1.RebuildWebAppResponse], error) {
+	out, err := h.usecase.RebuildWebApp(ctx, usecase.RebuildWebAppInput{
+		Name:   req.Msg.GetName(),
+		Branch: req.Msg.GetBranch(),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.RebuildWebAppResponse{WebApp: consoleWebAppToPb(out.WebApp)}), nil
+}
+
+func (h *ConsoleHandler) PinWebAppBuild(ctx context.Context, req *connect.Request[cloudv1.PinWebAppBuildRequest]) (*connect.Response[cloudv1.PinWebAppBuildResponse], error) {
+	out, err := h.usecase.PinWebAppBuild(ctx, usecase.PinWebAppBuildInput{
+		Name:   req.Msg.GetName(),
+		Branch: req.Msg.GetBranch(),
+		Build:  req.Msg.GetBuild(),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.PinWebAppBuildResponse{WebApp: consoleWebAppToPb(out.WebApp)}), nil
+}
+
+func (h *ConsoleHandler) ListDomains(ctx context.Context, req *connect.Request[cloudv1.ListDomainsRequest]) (*connect.Response[cloudv1.ListDomainsResponse], error) {
+	out, err := h.usecase.ListDomains(ctx, usecase.ListDomainsInput{})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.ListDomainsResponse{Domains: func(l []*usecase.Domain) []*cloudv1.Domain {
+		if l == nil {
+			return nil
+		}
+		out := make([]*cloudv1.Domain, 0, len(l))
+		for _, v := range l {
+			out = append(out, consoleDomainToPb(v))
+		}
+		return out
+	}(out.Domains)}), nil
+}
+
+func (h *ConsoleHandler) ApplyDomain(ctx context.Context, req *connect.Request[cloudv1.ApplyDomainRequest]) (*connect.Response[cloudv1.ApplyDomainResponse], error) {
+	out, err := h.usecase.ApplyDomain(ctx, usecase.ApplyDomainInput{
+		Spec:     consolePbToDomainSpec(req.Msg.GetSpec()),
+		Revision: req.Msg.GetRevision(),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.ApplyDomainResponse{Domain: consoleDomainToPb(out.Domain), DnsProblem: out.DnsProblem, CacheProblem: out.CacheProblem}), nil
+}
+
+func (h *ConsoleHandler) DeleteDomain(ctx context.Context, req *connect.Request[cloudv1.DeleteDomainRequest]) (*connect.Response[cloudv1.DeleteDomainResponse], error) {
+	out, err := h.usecase.DeleteDomain(ctx, usecase.DeleteDomainInput{
+		Name:     req.Msg.GetName(),
+		Revision: req.Msg.GetRevision(),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.DeleteDomainResponse{DnsProblem: out.DnsProblem, CacheProblem: out.CacheProblem}), nil
+}
+
+func (h *ConsoleHandler) ListQueues(ctx context.Context, req *connect.Request[cloudv1.ListQueuesRequest]) (*connect.Response[cloudv1.ListQueuesResponse], error) {
+	out, err := h.usecase.ListQueues(ctx, usecase.ListQueuesInput{})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.ListQueuesResponse{Queues: func(l []*usecase.Queue) []*cloudv1.Queue {
+		if l == nil {
+			return nil
+		}
+		out := make([]*cloudv1.Queue, 0, len(l))
+		for _, v := range l {
+			out = append(out, consoleQueueToPb(v))
+		}
+		return out
+	}(out.Queues)}), nil
+}
+
+func (h *ConsoleHandler) PreviewQueue(ctx context.Context, req *connect.Request[cloudv1.PreviewQueueRequest]) (*connect.Response[cloudv1.PreviewQueueResponse], error) {
+	out, err := h.usecase.PreviewQueue(ctx, usecase.PreviewQueueInput{
+		Spec: consolePbToQueueSpec(req.Msg.GetSpec()),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.PreviewQueueResponse{Yaml: out.Yaml}), nil
+}
+
+func (h *ConsoleHandler) ApplyQueue(ctx context.Context, req *connect.Request[cloudv1.ApplyQueueRequest]) (*connect.Response[cloudv1.ApplyQueueResponse], error) {
+	out, err := h.usecase.ApplyQueue(ctx, usecase.ApplyQueueInput{
+		Spec:     consolePbToQueueSpec(req.Msg.GetSpec()),
+		Yaml:     req.Msg.GetYaml(),
+		Revision: req.Msg.GetRevision(),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.ApplyQueueResponse{Queue: consoleQueueToPb(out.Queue)}), nil
+}
+
+func (h *ConsoleHandler) DeleteQueue(ctx context.Context, req *connect.Request[cloudv1.DeleteQueueRequest]) (*connect.Response[cloudv1.DeleteQueueResponse], error) {
+	if err := h.usecase.DeleteQueue(ctx, usecase.DeleteQueueInput{
+		Name:     req.Msg.GetName(),
+		Revision: req.Msg.GetRevision(),
+	}); err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.DeleteQueueResponse{}), nil
+}
+
+func (h *ConsoleHandler) ListQueueMessages(ctx context.Context, req *connect.Request[cloudv1.ListQueueMessagesRequest]) (*connect.Response[cloudv1.ListQueueMessagesResponse], error) {
+	out, err := h.usecase.ListQueueMessages(ctx, usecase.ListQueueMessagesInput{
+		Name: req.Msg.GetName(),
+		Dead: req.Msg.GetDead(),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.ListQueueMessagesResponse{Messages: func(l []*usecase.QueueMessage) []*cloudv1.QueueMessage {
+		if l == nil {
+			return nil
+		}
+		out := make([]*cloudv1.QueueMessage, 0, len(l))
+		for _, v := range l {
+			out = append(out, consoleQueueMessageToPb(v))
+		}
+		return out
+	}(out.Messages)}), nil
+}
+
+func (h *ConsoleHandler) SendQueueMessage(ctx context.Context, req *connect.Request[cloudv1.SendQueueMessageRequest]) (*connect.Response[cloudv1.SendQueueMessageResponse], error) {
+	out, err := h.usecase.SendQueueMessage(ctx, usecase.SendQueueMessageInput{
+		Name: req.Msg.GetName(),
+		Body: req.Msg.GetBody(),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.SendQueueMessageResponse{Id: out.ID}), nil
+}
+
+func (h *ConsoleHandler) RedriveQueue(ctx context.Context, req *connect.Request[cloudv1.RedriveQueueRequest]) (*connect.Response[cloudv1.RedriveQueueResponse], error) {
+	out, err := h.usecase.RedriveQueue(ctx, usecase.RedriveQueueInput{
+		Name: req.Msg.GetName(),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.RedriveQueueResponse{Count: out.Count}), nil
+}
+
+func (h *ConsoleHandler) PurgeQueue(ctx context.Context, req *connect.Request[cloudv1.PurgeQueueRequest]) (*connect.Response[cloudv1.PurgeQueueResponse], error) {
+	out, err := h.usecase.PurgeQueue(ctx, usecase.PurgeQueueInput{
+		Name: req.Msg.GetName(),
+		Dead: req.Msg.GetDead(),
+	})
+	if err != nil {
+		return nil, errs.ToConnect(ctx, err)
+	}
+	return connect.NewResponse(&cloudv1.PurgeQueueResponse{Count: out.Count}), nil
 }
 
 func (h *ConsoleHandler) ListDeployments(ctx context.Context, req *connect.Request[cloudv1.ListDeploymentsRequest]) (*connect.Response[cloudv1.ListDeploymentsResponse], error) {
@@ -818,6 +1062,7 @@ func consolePbToFunctionSpec(p *cloudv1.FunctionSpec) *usecase.FunctionSpec {
 			}
 			return out
 		}(p.GetSecrets()),
+		Queues: p.GetQueues(),
 	}
 }
 
@@ -856,6 +1101,7 @@ func consoleFunctionSpecToPb(u *usecase.FunctionSpec) *cloudv1.FunctionSpec {
 			}
 			return out
 		}(u.Secrets),
+		Queues: u.Queues,
 	}
 }
 
@@ -897,6 +1143,7 @@ func consolePbToFunction(p *cloudv1.Function) *usecase.Function {
 		Ready:           p.GetReady(),
 		Desired:         p.GetDesired(),
 		Apis:            p.GetApis(),
+		Triggers:        p.GetTriggers(),
 	}
 }
 
@@ -912,6 +1159,7 @@ func consoleFunctionToPb(u *usecase.Function) *cloudv1.Function {
 		Ready:           u.Ready,
 		Desired:         u.Desired,
 		Apis:            u.Apis,
+		Triggers:        u.Triggers,
 	}
 }
 
@@ -983,6 +1231,7 @@ func consolePbToApiSpec(p *cloudv1.ApiSpec) *usecase.ApiSpec {
 			}
 			return out
 		}(p.GetKeys()),
+		Public: p.GetPublic(),
 	}
 }
 
@@ -1014,6 +1263,7 @@ func consoleApiSpecToPb(u *usecase.ApiSpec) *cloudv1.ApiSpec {
 			}
 			return out
 		}(u.Keys),
+		Public: u.Public,
 	}
 }
 
@@ -1022,9 +1272,10 @@ func consolePbToApi(p *cloudv1.Api) *usecase.Api {
 		return nil
 	}
 	return &usecase.Api{
-		Spec:   consolePbToApiSpec(p.GetSpec()),
-		Source: consolePbToSource(p.GetSource()),
-		Host:   p.GetHost(),
+		Spec:       consolePbToApiSpec(p.GetSpec()),
+		Source:     consolePbToSource(p.GetSource()),
+		Host:       p.GetHost(),
+		PublicHost: p.GetPublicHost(),
 	}
 }
 
@@ -1033,9 +1284,10 @@ func consoleApiToPb(u *usecase.Api) *cloudv1.Api {
 		return nil
 	}
 	return &cloudv1.Api{
-		Spec:   consoleApiSpecToPb(u.Spec),
-		Source: consoleSourceToPb(u.Source),
-		Host:   u.Host,
+		Spec:       consoleApiSpecToPb(u.Spec),
+		Source:     consoleSourceToPb(u.Source),
+		Host:       u.Host,
+		PublicHost: u.PublicHost,
 	}
 }
 
@@ -1140,6 +1392,7 @@ func consolePbToDistributionSpec(p *cloudv1.DistributionSpec) *usecase.Distribut
 			return out
 		}(p.GetBehaviors()),
 		Aliases: p.GetAliases(),
+		Public:  p.GetPublic(),
 	}
 }
 
@@ -1164,6 +1417,7 @@ func consoleDistributionSpecToPb(u *usecase.DistributionSpec) *cloudv1.Distribut
 			return out
 		}(u.Behaviors),
 		Aliases: u.Aliases,
+		Public:  u.Public,
 	}
 }
 
@@ -1172,9 +1426,10 @@ func consolePbToDistribution(p *cloudv1.Distribution) *usecase.Distribution {
 		return nil
 	}
 	return &usecase.Distribution{
-		Spec:   consolePbToDistributionSpec(p.GetSpec()),
-		Source: consolePbToSource(p.GetSource()),
-		Host:   p.GetHost(),
+		Spec:       consolePbToDistributionSpec(p.GetSpec()),
+		Source:     consolePbToSource(p.GetSource()),
+		Host:       p.GetHost(),
+		PublicHost: p.GetPublicHost(),
 	}
 }
 
@@ -1183,9 +1438,10 @@ func consoleDistributionToPb(u *usecase.Distribution) *cloudv1.Distribution {
 		return nil
 	}
 	return &cloudv1.Distribution{
-		Spec:   consoleDistributionSpecToPb(u.Spec),
-		Source: consoleSourceToPb(u.Source),
-		Host:   u.Host,
+		Spec:       consoleDistributionSpecToPb(u.Spec),
+		Source:     consoleSourceToPb(u.Source),
+		Host:       u.Host,
+		PublicHost: u.PublicHost,
 	}
 }
 
@@ -1229,6 +1485,7 @@ func consolePbToSecret(p *cloudv1.Secret) *usecase.Secret {
 		Status:    p.GetStatus(),
 		Ready:     p.GetReady(),
 		Functions: p.GetFunctions(),
+		WebApps:   p.GetWebApps(),
 	}
 }
 
@@ -1242,6 +1499,487 @@ func consoleSecretToPb(u *usecase.Secret) *cloudv1.Secret {
 		Status:    u.Status,
 		Ready:     u.Ready,
 		Functions: u.Functions,
+		WebApps:   u.WebApps,
+	}
+}
+
+func consolePbToWebAppApi(p *cloudv1.WebAppApi) *usecase.WebAppApi {
+	if p == nil {
+		return nil
+	}
+	return &usecase.WebAppApi{
+		Path: p.GetPath(),
+		API:  p.GetApi(),
+	}
+}
+
+func consoleWebAppApiToPb(u *usecase.WebAppApi) *cloudv1.WebAppApi {
+	if u == nil {
+		return nil
+	}
+	return &cloudv1.WebAppApi{
+		Path: u.Path,
+		Api:  u.API,
+	}
+}
+
+func consolePbToWebAppBranch(p *cloudv1.WebAppBranch) *usecase.WebAppBranch {
+	if p == nil {
+		return nil
+	}
+	return &usecase.WebAppBranch{
+		Name:      p.GetName(),
+		Public:    p.GetPublic(),
+		AutoBuild: p.GetAutoBuild(),
+		Pin:       p.GetPin(),
+	}
+}
+
+func consoleWebAppBranchToPb(u *usecase.WebAppBranch) *cloudv1.WebAppBranch {
+	if u == nil {
+		return nil
+	}
+	return &cloudv1.WebAppBranch{
+		Name:      u.Name,
+		Public:    u.Public,
+		AutoBuild: u.AutoBuild,
+		Pin:       u.Pin,
+	}
+}
+
+func consolePbToWebAppSpec(p *cloudv1.WebAppSpec) *usecase.WebAppSpec {
+	if p == nil {
+		return nil
+	}
+	return &usecase.WebAppSpec{
+		Name:           p.GetName(),
+		Repository:     p.GetRepository(),
+		TokenSecret:    p.GetTokenSecret(),
+		AppRoot:        p.GetAppRoot(),
+		NodeVersion:    p.GetNodeVersion(),
+		InstallCommand: p.GetInstallCommand(),
+		BuildCommand:   p.GetBuildCommand(),
+		OutputDir:      p.GetOutputDir(),
+		Spa:            p.GetSpa(),
+		Env: func(l []*cloudv1.EnvVar) []*usecase.EnvVar {
+			if l == nil {
+				return nil
+			}
+			out := make([]*usecase.EnvVar, 0, len(l))
+			for _, v := range l {
+				out = append(out, consolePbToEnvVar(v))
+			}
+			return out
+		}(p.GetEnv()),
+		Secrets: func(l []*cloudv1.SecretEnv) []*usecase.SecretEnv {
+			if l == nil {
+				return nil
+			}
+			out := make([]*usecase.SecretEnv, 0, len(l))
+			for _, v := range l {
+				out = append(out, consolePbToSecretEnv(v))
+			}
+			return out
+		}(p.GetSecrets()),
+		Apis: func(l []*cloudv1.WebAppApi) []*usecase.WebAppApi {
+			if l == nil {
+				return nil
+			}
+			out := make([]*usecase.WebAppApi, 0, len(l))
+			for _, v := range l {
+				out = append(out, consolePbToWebAppApi(v))
+			}
+			return out
+		}(p.GetApis()),
+		Branches: func(l []*cloudv1.WebAppBranch) []*usecase.WebAppBranch {
+			if l == nil {
+				return nil
+			}
+			out := make([]*usecase.WebAppBranch, 0, len(l))
+			for _, v := range l {
+				out = append(out, consolePbToWebAppBranch(v))
+			}
+			return out
+		}(p.GetBranches()),
+		Ssr:          p.GetSsr(),
+		StartCommand: p.GetStartCommand(),
+		InstanceType: p.GetInstanceType(),
+		Databases:    p.GetDatabases(),
+		Buckets:      p.GetBuckets(),
+		Queues:       p.GetQueues(),
+	}
+}
+
+func consoleWebAppSpecToPb(u *usecase.WebAppSpec) *cloudv1.WebAppSpec {
+	if u == nil {
+		return nil
+	}
+	return &cloudv1.WebAppSpec{
+		Name:           u.Name,
+		Repository:     u.Repository,
+		TokenSecret:    u.TokenSecret,
+		AppRoot:        u.AppRoot,
+		NodeVersion:    u.NodeVersion,
+		InstallCommand: u.InstallCommand,
+		BuildCommand:   u.BuildCommand,
+		OutputDir:      u.OutputDir,
+		Spa:            u.Spa,
+		Env: func(l []*usecase.EnvVar) []*cloudv1.EnvVar {
+			if l == nil {
+				return nil
+			}
+			out := make([]*cloudv1.EnvVar, 0, len(l))
+			for _, v := range l {
+				out = append(out, consoleEnvVarToPb(v))
+			}
+			return out
+		}(u.Env),
+		Secrets: func(l []*usecase.SecretEnv) []*cloudv1.SecretEnv {
+			if l == nil {
+				return nil
+			}
+			out := make([]*cloudv1.SecretEnv, 0, len(l))
+			for _, v := range l {
+				out = append(out, consoleSecretEnvToPb(v))
+			}
+			return out
+		}(u.Secrets),
+		Apis: func(l []*usecase.WebAppApi) []*cloudv1.WebAppApi {
+			if l == nil {
+				return nil
+			}
+			out := make([]*cloudv1.WebAppApi, 0, len(l))
+			for _, v := range l {
+				out = append(out, consoleWebAppApiToPb(v))
+			}
+			return out
+		}(u.Apis),
+		Branches: func(l []*usecase.WebAppBranch) []*cloudv1.WebAppBranch {
+			if l == nil {
+				return nil
+			}
+			out := make([]*cloudv1.WebAppBranch, 0, len(l))
+			for _, v := range l {
+				out = append(out, consoleWebAppBranchToPb(v))
+			}
+			return out
+		}(u.Branches),
+		Ssr:          u.Ssr,
+		StartCommand: u.StartCommand,
+		InstanceType: u.InstanceType,
+		Databases:    u.Databases,
+		Buckets:      u.Buckets,
+		Queues:       u.Queues,
+	}
+}
+
+func consolePbToWebAppBranchState(p *cloudv1.WebAppBranchState) *usecase.WebAppBranchState {
+	if p == nil {
+		return nil
+	}
+	return &usecase.WebAppBranchState{
+		Name:        p.GetName(),
+		Host:        p.GetHost(),
+		Head:        p.GetHead(),
+		Latest:      p.GetLatest(),
+		LatestPhase: p.GetLatestPhase(),
+		Active:      p.GetActive(),
+	}
+}
+
+func consoleWebAppBranchStateToPb(u *usecase.WebAppBranchState) *cloudv1.WebAppBranchState {
+	if u == nil {
+		return nil
+	}
+	return &cloudv1.WebAppBranchState{
+		Name:        u.Name,
+		Host:        u.Host,
+		Head:        u.Head,
+		Latest:      u.Latest,
+		LatestPhase: u.LatestPhase,
+		Active:      u.Active,
+	}
+}
+
+func consolePbToWebApp(p *cloudv1.WebApp) *usecase.WebApp {
+	if p == nil {
+		return nil
+	}
+	return &usecase.WebApp{
+		Spec:   consolePbToWebAppSpec(p.GetSpec()),
+		Source: consolePbToSource(p.GetSource()),
+		Branches: func(l []*cloudv1.WebAppBranchState) []*usecase.WebAppBranchState {
+			if l == nil {
+				return nil
+			}
+			out := make([]*usecase.WebAppBranchState, 0, len(l))
+			for _, v := range l {
+				out = append(out, consolePbToWebAppBranchState(v))
+			}
+			return out
+		}(p.GetBranches()),
+		Problem: p.GetProblem(),
+	}
+}
+
+func consoleWebAppToPb(u *usecase.WebApp) *cloudv1.WebApp {
+	if u == nil {
+		return nil
+	}
+	return &cloudv1.WebApp{
+		Spec:   consoleWebAppSpecToPb(u.Spec),
+		Source: consoleSourceToPb(u.Source),
+		Branches: func(l []*usecase.WebAppBranchState) []*cloudv1.WebAppBranchState {
+			if l == nil {
+				return nil
+			}
+			out := make([]*cloudv1.WebAppBranchState, 0, len(l))
+			for _, v := range l {
+				out = append(out, consoleWebAppBranchStateToPb(v))
+			}
+			return out
+		}(u.Branches),
+		Problem: u.Problem,
+	}
+}
+
+func consolePbToWebAppBuild(p *cloudv1.WebAppBuild) *usecase.WebAppBuild {
+	if p == nil {
+		return nil
+	}
+	return &usecase.WebAppBuild{
+		Name:       p.GetName(),
+		Branch:     p.GetBranch(),
+		Commit:     p.GetCommit(),
+		Phase:      p.GetPhase(),
+		Message:    p.GetMessage(),
+		CreatedMs:  p.GetCreatedMs(),
+		StartedMs:  p.GetStartedMs(),
+		FinishedMs: p.GetFinishedMs(),
+		Active:     p.GetActive(),
+	}
+}
+
+func consoleWebAppBuildToPb(u *usecase.WebAppBuild) *cloudv1.WebAppBuild {
+	if u == nil {
+		return nil
+	}
+	return &cloudv1.WebAppBuild{
+		Name:       u.Name,
+		Branch:     u.Branch,
+		Commit:     u.Commit,
+		Phase:      u.Phase,
+		Message:    u.Message,
+		CreatedMs:  u.CreatedMs,
+		StartedMs:  u.StartedMs,
+		FinishedMs: u.FinishedMs,
+		Active:     u.Active,
+	}
+}
+
+func consolePbToDomainSpec(p *cloudv1.DomainSpec) *usecase.DomainSpec {
+	if p == nil {
+		return nil
+	}
+	return &usecase.DomainSpec{
+		Name:       p.GetName(),
+		TargetType: p.GetTargetType(),
+		Target:     p.GetTarget(),
+		Branch:     p.GetBranch(),
+		Public:     p.GetPublic(),
+	}
+}
+
+func consoleDomainSpecToPb(u *usecase.DomainSpec) *cloudv1.DomainSpec {
+	if u == nil {
+		return nil
+	}
+	return &cloudv1.DomainSpec{
+		Name:       u.Name,
+		TargetType: u.TargetType,
+		Target:     u.Target,
+		Branch:     u.Branch,
+		Public:     u.Public,
+	}
+}
+
+func consolePbToDomain(p *cloudv1.Domain) *usecase.Domain {
+	if p == nil {
+		return nil
+	}
+	return &usecase.Domain{
+		Spec:   consolePbToDomainSpec(p.GetSpec()),
+		Source: consolePbToSource(p.GetSource()),
+		Host:   p.GetHost(),
+	}
+}
+
+func consoleDomainToPb(u *usecase.Domain) *cloudv1.Domain {
+	if u == nil {
+		return nil
+	}
+	return &cloudv1.Domain{
+		Spec:   consoleDomainSpecToPb(u.Spec),
+		Source: consoleSourceToPb(u.Source),
+		Host:   u.Host,
+	}
+}
+
+func consolePbToQueueTrigger(p *cloudv1.QueueTrigger) *usecase.QueueTrigger {
+	if p == nil {
+		return nil
+	}
+	return &usecase.QueueTrigger{
+		Function:    p.GetFunction(),
+		Path:        p.GetPath(),
+		Concurrency: p.GetConcurrency(),
+	}
+}
+
+func consoleQueueTriggerToPb(u *usecase.QueueTrigger) *cloudv1.QueueTrigger {
+	if u == nil {
+		return nil
+	}
+	return &cloudv1.QueueTrigger{
+		Function:    u.Function,
+		Path:        u.Path,
+		Concurrency: u.Concurrency,
+	}
+}
+
+func consolePbToQueueSource(p *cloudv1.QueueSource) *usecase.QueueSource {
+	if p == nil {
+		return nil
+	}
+	return &usecase.QueueSource{
+		Bucket: p.GetBucket(),
+		Prefix: p.GetPrefix(),
+		Suffix: p.GetSuffix(),
+		Events: p.GetEvents(),
+	}
+}
+
+func consoleQueueSourceToPb(u *usecase.QueueSource) *cloudv1.QueueSource {
+	if u == nil {
+		return nil
+	}
+	return &cloudv1.QueueSource{
+		Bucket: u.Bucket,
+		Prefix: u.Prefix,
+		Suffix: u.Suffix,
+		Events: u.Events,
+	}
+}
+
+func consolePbToQueueSpec(p *cloudv1.QueueSpec) *usecase.QueueSpec {
+	if p == nil {
+		return nil
+	}
+	return &usecase.QueueSpec{
+		Name:              p.GetName(),
+		VisibilitySeconds: p.GetVisibilitySeconds(),
+		MaxReceives:       p.GetMaxReceives(),
+		RetentionDays:     p.GetRetentionDays(),
+		Trigger:           consolePbToQueueTrigger(p.GetTrigger()),
+		Sources: func(l []*cloudv1.QueueSource) []*usecase.QueueSource {
+			if l == nil {
+				return nil
+			}
+			out := make([]*usecase.QueueSource, 0, len(l))
+			for _, v := range l {
+				out = append(out, consolePbToQueueSource(v))
+			}
+			return out
+		}(p.GetSources()),
+	}
+}
+
+func consoleQueueSpecToPb(u *usecase.QueueSpec) *cloudv1.QueueSpec {
+	if u == nil {
+		return nil
+	}
+	return &cloudv1.QueueSpec{
+		Name:              u.Name,
+		VisibilitySeconds: u.VisibilitySeconds,
+		MaxReceives:       u.MaxReceives,
+		RetentionDays:     u.RetentionDays,
+		Trigger:           consoleQueueTriggerToPb(u.Trigger),
+		Sources: func(l []*usecase.QueueSource) []*cloudv1.QueueSource {
+			if l == nil {
+				return nil
+			}
+			out := make([]*cloudv1.QueueSource, 0, len(l))
+			for _, v := range l {
+				out = append(out, consoleQueueSourceToPb(v))
+			}
+			return out
+		}(u.Sources),
+	}
+}
+
+func consolePbToQueue(p *cloudv1.Queue) *usecase.Queue {
+	if p == nil {
+		return nil
+	}
+	return &usecase.Queue{
+		Spec:       consolePbToQueueSpec(p.GetSpec()),
+		Source:     consolePbToSource(p.GetSource()),
+		Visible:    p.GetVisible(),
+		InFlight:   p.GetInFlight(),
+		Dead:       p.GetDead(),
+		OldestMs:   p.GetOldestMs(),
+		StatsReady: p.GetStatsReady(),
+		Functions:  p.GetFunctions(),
+		WebApps:    p.GetWebApps(),
+	}
+}
+
+func consoleQueueToPb(u *usecase.Queue) *cloudv1.Queue {
+	if u == nil {
+		return nil
+	}
+	return &cloudv1.Queue{
+		Spec:       consoleQueueSpecToPb(u.Spec),
+		Source:     consoleSourceToPb(u.Source),
+		Visible:    u.Visible,
+		InFlight:   u.InFlight,
+		Dead:       u.Dead,
+		OldestMs:   u.OldestMs,
+		StatsReady: u.StatsReady,
+		Functions:  u.Functions,
+		WebApps:    u.WebApps,
+	}
+}
+
+func consolePbToQueueMessage(p *cloudv1.QueueMessage) *usecase.QueueMessage {
+	if p == nil {
+		return nil
+	}
+	return &usecase.QueueMessage{
+		ID:          p.GetId(),
+		Body:        p.GetBody(),
+		Binary:      p.GetBinary(),
+		ContentType: p.GetContentType(),
+		Source:      p.GetSource(),
+		Receives:    p.GetReceives(),
+		SentMs:      p.GetSentMs(),
+		LastError:   p.GetLastError(),
+	}
+}
+
+func consoleQueueMessageToPb(u *usecase.QueueMessage) *cloudv1.QueueMessage {
+	if u == nil {
+		return nil
+	}
+	return &cloudv1.QueueMessage{
+		Id:          u.ID,
+		Body:        u.Body,
+		Binary:      u.Binary,
+		ContentType: u.ContentType,
+		Source:      u.Source,
+		Receives:    u.Receives,
+		SentMs:      u.SentMs,
+		LastError:   u.LastError,
 	}
 }
 
