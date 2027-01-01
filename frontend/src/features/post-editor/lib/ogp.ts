@@ -82,7 +82,7 @@ export async function drawOgp(canvas: HTMLCanvasElement, logo: string, { title, 
   const meta = [date, ...tags].filter(Boolean).join("  ·  ");
   // フォントは使う文字の分だけ読まれる。読めなければ、別の書体で作らずに失敗させる
   const wanted: [string, string][] = [
-    [`600 80px ${SANS}`, `${title}…taramanji blog`],
+    [`600 80px ${SANS}`, `${title}…taramanji Times`],
     [`400 26px ${SANS}`, meta || "a"],
     [`400 26px ${MONO}`, `${COMMANDS.join("")}blogs.taramanji.com`],
   ];
@@ -103,7 +103,7 @@ export async function drawOgp(canvas: HTMLCanvasElement, logo: string, { title, 
   g.drawImage(mark, 44, 52, 90, 56);
   g.font = `600 38px ${SANS}`;
   g.fillStyle = "#f3f2ee";
-  g.fillText("taramanji blog", 148, 93);
+  g.fillText("taramanji Times", 148, 93);
 
   const { size, lines } = fitTitle(title, (s, px) => {
     g.font = `600 ${px}px ${SANS}`;

@@ -14,7 +14,7 @@ export default function BlogAdminPostPage() {
   if (isLoading || !user) return <AdminLoading />;
   return (
     <>
-      <title>{withEnvTitle(`${slug} | taramanji blog admin`)}</title>
+      <title>{withEnvTitle(`${slug} | taramanji Times admin`)}</title>
       <AdminShell title={t({ ja: "ブログの管理", en: "Blog admin" })} email={user.email} crossLink={{ href: "/", label: t({ ja: "ブログを見る", en: "View blog" }) }}>
         <PostEditor key={slug} slug={slug} />
       </AdminShell>

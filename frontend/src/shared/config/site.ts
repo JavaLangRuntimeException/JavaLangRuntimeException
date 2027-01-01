@@ -25,7 +25,7 @@ const BLOG_HOSTS = [PROD.blogs, ...ENVS.map((e) => e.blogs), "blogs.localhost"];
 export const isBlogHost = () => BLOG_HOSTS.includes(window.location.hostname);
 
 /** 技術ブログの名前（ヘッダー・記事の一覧に出す） */
-export const BLOG_NAME = "taramanji blog";
+export const BLOG_NAME = "taramanji Times";
 
 /** いまの環境のサイト・管理画面・技術ブログの URL */
 export function siteOrigins() {

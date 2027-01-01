@@ -21,7 +21,7 @@ export default function BlogPostPage() {
   if (!post) return <NotFoundPage />;
   return (
     <>
-      <title>{withEnvTitle(`${post.title} | taramanji blog`)}</title>
+      <title>{withEnvTitle(`${post.title} | taramanji Times`)}</title>
       <PostArticle post={post} />
     </>
   );
