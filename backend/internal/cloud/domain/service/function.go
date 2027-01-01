@@ -75,6 +75,8 @@ type FunctionSpec struct {
 	// Databases・Buckets はつなぐデータベースとバケットの名前。接続先の Secret を、接頭辞を付けた環境変数として入れる
 	Databases []string
 	Buckets   []string
+	// Queues はつなぐキューの名前（入れる・自分で取り出す）。QUEUE_<名前>_URL と QUEUE_<名前>_TOKEN が入る
+	Queues []string
 	// Secrets は環境変数に入れるシークレット（API キーなど）。値は YAML に書かず、コントローラーが関数の namespace に置く Secret から入る
 	Secrets []SecretRef
 }
@@ -104,7 +106,7 @@ func (s FunctionSpec) Normalize() FunctionSpec {
 			s.MemoryBytes = t.MemoryBytes
 		}
 	}
-	s.Databases, s.Buckets = connections(s.Databases), connections(s.Buckets)
+	s.Databases, s.Buckets, s.Queues = connections(s.Databases), connections(s.Buckets), connections(s.Queues)
 	if len(s.Secrets) == 0 {
 		s.Secrets = nil
 	}
@@ -184,6 +186,11 @@ func (s FunctionSpec) Validate() error {
 	for _, b := range s.Buckets {
 		if !ValidName(b) {
 			return fieldErr("buckets", "バケット %q の名前が正しくありません", b)
+		}
+	}
+	for _, q := range s.Queues {
+		if !ValidName(q) {
+			return fieldErr("queues", "キュー %q の名前が正しくありません", q)
 		}
 	}
 	for _, n := range s.Notify {
@@ -332,6 +339,7 @@ const (
 	RegistrationMemory  = "memoryMiB"
 	RegistrationDBs     = "databases"
 	RegistrationBuckets = "buckets"
+	RegistrationQueues  = "queues"
 )
 
 // Registration は登録の中身（コントローラーが namespace の囲いと接続先の Secret を作るのに使う）
@@ -341,6 +349,7 @@ type Registration struct {
 	MemoryBytes int64
 	Databases   []string
 	Buckets     []string
+	Queues      []string
 	Secrets     []string
 }
 
@@ -353,6 +362,9 @@ func (s FunctionSpec) RegistrationData() map[string]string {
 	if names := s.SecretNames(); len(names) > 0 {
 		data[RegistrationSecrets] = strings.Join(names, ",")
 	}
+	if len(s.Queues) > 0 {
+		data[RegistrationQueues] = strings.Join(s.Queues, ",")
+	}
 	return data
 }
 
@@ -364,8 +376,8 @@ func ParseRegistration(name string, data map[string]string) (Registration, bool)
 		return Registration{}, false
 	}
 	r := Registration{Name: name, CPUMillis: cpu, MemoryBytes: mem * mib, Databases: splitList(data[RegistrationDBs]), Buckets: splitList(data[RegistrationBuckets]),
-		Secrets: splitList(data[RegistrationSecrets])}
-	for _, n := range slices.Concat(r.Databases, r.Buckets, r.Secrets) {
+		Queues: splitList(data[RegistrationQueues]), Secrets: splitList(data[RegistrationSecrets])}
+	for _, n := range slices.Concat(r.Databases, r.Buckets, r.Queues, r.Secrets) {
 		if !ValidName(n) {
 			return Registration{}, false
 		}
@@ -413,6 +425,9 @@ func RenderFunctionYAML(s FunctionSpec, ns string) (string, error) {
 	}
 	for _, b := range s.Buckets {
 		c.EnvFrom = append(c.EnvFrom, envFrom(BucketEnvPrefix(b), BucketSecretName(b)))
+	}
+	for _, q := range s.Queues {
+		c.EnvFrom = append(c.EnvFrom, envFrom(QueueEnvPrefix(q), QueueObjectName(q)))
 	}
 	// requests = limits（メモリは LimitRange が同じ値を求める。CPU もそろえて、予約した分をそのまま使える上限にする）
 	res := map[string]string{"cpu": cpuQuantity(s.CPUMillis), "memory": memQuantity(s.MemoryBytes)}
@@ -632,9 +647,11 @@ func ParseFunctionYAML(name, src, ns string) (*ParsedFunction, error) {
 			spec.Databases = append(spec.Databases, n)
 		} else if n, ok := strings.CutPrefix(e.SecretRef.Name, "bucket-"); ok {
 			spec.Buckets = append(spec.Buckets, n)
+		} else if n, ok := strings.CutPrefix(e.SecretRef.Name, "queue-"); ok {
+			spec.Queues = append(spec.Queues, n)
 		} else {
 			// アプリ用 namespace のほかの Secret（別のリソースの接続先など）を勝手に読ませない
-			return nil, fieldErr("yaml", "envFrom の secretRef は、つなぐデータベース（db-<名前>）かバケット（bucket-<名前>）だけにしてください")
+			return nil, fieldErr("yaml", "envFrom の secretRef は、つなぐデータベース（db-<名前>）・バケット（bucket-<名前>）・キュー（queue-<名前>）だけにしてください")
 		}
 	}
 	if spec.CPUMillis, err = parseCPU(c.Resources.Limits["cpu"]); err != nil {

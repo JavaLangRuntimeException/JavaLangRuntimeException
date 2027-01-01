@@ -70,7 +70,7 @@ export function SecretsPage() {
                     <tr>
                       <th className="px-4 py-2 font-semibold">名前</th>
                       <th className="px-4 py-2 font-semibold">状態</th>
-                      <th className="px-4 py-2 font-semibold">つないでいる関数</th>
+                      <th className="px-4 py-2 font-semibold">使っている関数・Web アプリ</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line [&>tr:hover]:bg-surface-2">
@@ -86,7 +86,7 @@ export function SecretsPage() {
                           <td className="px-4 py-2.5">
                             <Status level={st.level} label={st.label} />
                           </td>
-                          <td className="px-4 py-2.5">{s.functions.length > 0 ? <Mono>{s.functions.join(", ")}</Mono> : <span className="text-muted">なし</span>}</td>
+                          <td className="px-4 py-2.5">{s.functions.length + s.webApps.length > 0 ? <Mono>{[...s.functions, ...s.webApps].join(", ")}</Mono> : <span className="text-muted">なし</span>}</td>
                         </tr>
                       );
                     })}
@@ -195,6 +195,8 @@ function Detail({ secret, onClose }: { secret: Secret; onClose: () => void }) {
           <dd className="text-ink-2">表示できません（暗号化したものだけを置いています）。変えるときは下で上書きします。</dd>
           <dt className="text-muted">つないでいる関数</dt>
           <dd>{secret.functions.length > 0 ? <Mono>{secret.functions.join(", ")}</Mono> : "なし"}</dd>
+          <dt className="text-muted">使っている Web アプリ</dt>
+          <dd>{secret.webApps.length > 0 ? <Mono>{secret.webApps.join(", ")}</Mono> : "なし"}</dd>
           <dt className="text-muted">YAML</dt>
           <dd>
             <a href={secret.source?.url} target="_blank" rel="noreferrer" className="text-accent hover:underline">
@@ -223,7 +225,7 @@ function Detail({ secret, onClose }: { secret: Secret; onClose: () => void }) {
           }}
         >
           <p className="text-ink-2">
-            新しい値を暗号化してコミットします。つないでいる関数は、動いていれば 1 分ほどで新しい値の Pod に入れ替わります（0 台なら、次に起きたときから新しい値です）。
+            新しい値を暗号化してコミットします。つないでいる関数は、動いていれば 1 分ほどで新しい値の Pod に入れ替わります（0 台なら、次に起きたときから新しい値です）。Web アプリには、次のビルドから入ります。
           </p>
           <ValueField label="新しい値" value={value} onChange={setValue} />
           {update.isError && (
@@ -246,7 +248,7 @@ function Detail({ secret, onClose }: { secret: Secret; onClose: () => void }) {
 
       <Panel title="シークレットを消す">
         <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-          <p className="text-ink-2">どの関数にもつながれていないときだけ消せます。git の履歴には暗号化したものが残るので、漏れた値は消すだけでなく、発行元で無効にしてください。</p>
+          <p className="text-ink-2">どの関数・Web アプリにも使われていないときだけ消せます。git の履歴には暗号化したものが残るので、漏れた値は消すだけでなく、発行元で無効にしてください。</p>
           <button
             type="button"
             className={`${btnDanger} ml-auto`}

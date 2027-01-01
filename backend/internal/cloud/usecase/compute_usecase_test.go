@@ -291,6 +291,17 @@ func (f *fakeObjects) Delete(_ context.Context, bucket, key string) error {
 	return gateway.ErrObjectNotFound
 }
 
+func (f *fakeObjects) Put(context.Context, string, string, []byte) error { return nil }
+
+func (f *fakeObjects) Get(_ context.Context, bucket, key string, _ int64) ([]byte, error) {
+	for _, o := range f.objects[bucket] {
+		if o.Key == key {
+			return []byte("saved " + key), nil
+		}
+	}
+	return nil, gateway.ErrObjectNotFound
+}
+
 func (f *fakeObjects) Proxy(http.ResponseWriter, *http.Request, string, string) {}
 
 // API キーと CORS: キーそのものは作ったときに 1 回だけ返り、YAML にはハッシュだけ。フォームで保存してもキーは残る
@@ -707,7 +718,7 @@ func TestCDNAliases(t *testing.T) {
 	if out, err := uc.DeleteDistribution(ctx, DeleteDistributionInput{Name: "vrst", Revision: again.Distribution.Source.Revision}); err != nil || out.DnsProblem != "" {
 		t.Fatalf("delete: %+v %v", out, err)
 	}
-	if strings.Join(log.steps, " | ") != "dns- vrst-cdn-cloud.taramanji.com | dns- docs.taramanji.com | access " || dns.hosts["docs.taramanji.com"] {
+	if strings.Join(log.steps, " | ") != "dns- vrst-cdn-cloud.taramanji.com | dns- vrst-edge-cloud.taramanji.com | dns- docs.taramanji.com | access " || dns.hosts["docs.taramanji.com"] {
 		t.Fatalf("消す順番: %v", log.steps)
 	}
 	// Access がなければ、独自ドメインは使えない
@@ -793,7 +804,7 @@ func TestCachePurge(t *testing.T) {
 		t.Fatalf("update: %v %v", err, purger.hosts)
 	}
 	purger.hosts = nil
-	if _, err := uc.DeleteDistribution(ctx, DeleteDistributionInput{Name: "www", Revision: updated.Distribution.Source.Revision}); err != nil || !reflect.DeepEqual(purger.hosts, []string{"www-cdn-cloud.taramanji.com"}) {
+	if _, err := uc.DeleteDistribution(ctx, DeleteDistributionInput{Name: "www", Revision: updated.Distribution.Source.Revision}); err != nil || !reflect.DeepEqual(purger.hosts, []string{"www-cdn-cloud.taramanji.com", "www-edge-cloud.taramanji.com"}) {
 		t.Fatalf("delete cdn: %v %v", err, purger.hosts)
 	}
 

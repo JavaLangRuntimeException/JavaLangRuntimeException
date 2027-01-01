@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/shared/api/clients", () => ({ contentApi: {} }));
 import type { ArticleOgp } from "@/entities/article";
 import { descriptionFromBody } from "@/entities/article";
-import { selectArticles, visibleArticles, type LoadedPages } from "./select";
+import { selectArticles, visibleArticles, withPosts, type LoadedPages } from "./select";
 
 const a = (n: number, title = `記事 ${n}`): ArticleOgp => ({ title, description: "", url: `https://qiita.com/x/items/${n}` });
 const page = (from: number, count: number, title?: (n: number) => string) => Array.from({ length: count }, (_, i) => a(from + i, title?.(from + i)));
@@ -59,5 +59,32 @@ describe("visibleArticles / descriptionFromBody", () => {
   it("Markdown を除いて 200 文字", () => {
     expect(descriptionFromBody("# 見出し\n**太字** と `code` と [リンク](https://x)\n```\nblock\n```")).toBe("見出し 太字 と  と リンク");
     expect(descriptionFromBody("あ".repeat(250))).toBe("あ".repeat(200) + "...");
+  });
+});
+
+describe("withPosts（ブログの記事を混ぜる）", () => {
+  const q = (n: number, date: string): ArticleOgp => ({ ...a(n), date, source: "qiita" });
+  const post = (slug: string, date: string): ArticleOgp => ({ title: slug, description: "", url: `https://blogs.taramanji.com/${slug}`, date, source: "blog" });
+  const titles = (items?: ArticleOgp[]) => items?.map((x) => x.title);
+  const p1 = [q(1, "2026-12-20"), q(2, "2026-12-10")];
+
+  it("日付順に混ぜて切り直す。同じ日はブログが先", () => {
+    const { pages } = withPosts(new Map([[1, p1], [2, [q(3, "2026-11-01")]]]), [post("new", "2026-12-31"), post("same", "2026-12-10"), post("old", "2026-01-01")], 2);
+    expect([...pages.values()].map(titles)).toEqual([["new", "記事 1"], ["same", "記事 2"], ["記事 3", "old"], []]);
+  });
+
+  it("Qiita の続きがあるうちは、取得済みより古いブログの記事をページに出さない（検索の対象には入れる）", () => {
+    const { pages, all } = withPosts(new Map([[1, p1]]), [post("old", "2026-01-01")], 2);
+    expect(titles(pages.get(1))).toEqual(["記事 1", "記事 2"]);
+    expect(pages.has(2)).toBe(false);
+    expect(titles(all)).toEqual(["記事 1", "記事 2", "old"]);
+  });
+
+  it("Qiita が 0 件でもブログの記事を出す", () => {
+    expect(selectArticles({ ...base, pages: new Map([[1, []]]), posts: [post("new", "2026-12-31")] })).toMatchObject({ totalPages: 1, nextDisabled: true, items: [{ title: "new" }] });
+  });
+
+  it("日付が取れない Qiita の記事は、ブログの後", () => {
+    expect(titles(withPosts(new Map([[1, [a(1)]]]), [post("new", "2026-12-31")], 2).all)).toEqual(["new", "記事 1"]);
   });
 });

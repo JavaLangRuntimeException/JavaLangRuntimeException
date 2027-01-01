@@ -35,6 +35,8 @@ export async function fetchBlogPage(page: number, perPage = BLOG_PER_PAGE): Prom
       url: item.url,
       images: ogp?.images || [],
       tags: item.tags.map((t) => t.name),
+      date: item.createdAt.slice(0, 10),
+      source: "qiita",
     };
   });
 }

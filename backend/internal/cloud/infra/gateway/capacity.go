@@ -70,12 +70,12 @@ type podItem struct {
 
 // functionPods は全部の関数の namespace の Pod
 func (k *Kube) functionPods(ctx context.Context) ([]podItem, error) {
-	fns, err := k.functionNamespaces(ctx)
+	namespaces, err := k.workloadNamespaces(ctx)
 	if err != nil {
 		return nil, err
 	}
 	out := []podItem{}
-	for _, f := range fns {
+	for _, f := range namespaces {
 		var list struct {
 			Items []podItem `json:"items"`
 		}
@@ -118,12 +118,12 @@ type podMetricsList struct {
 }
 
 func (k *Kube) AppPods(ctx context.Context) ([]gateway.PodUsage, error) {
-	fns, err := k.functionNamespaces(ctx)
+	namespaces, err := k.workloadNamespaces(ctx)
 	if err != nil {
 		return nil, err
 	}
 	out := []gateway.PodUsage{}
-	for _, f := range fns {
+	for _, f := range namespaces {
 		ns := url.PathEscape(f.namespace)
 		var pods struct {
 			Items []podItem `json:"items"`

@@ -187,6 +187,7 @@ func contentPbToQiitaItem(p *contentv1.QiitaItem) *usecase.QiitaItem {
 			}
 			return out
 		}(p.GetTags()),
+		CreatedAt: p.GetCreatedAt(),
 	}
 }
 
@@ -208,6 +209,7 @@ func contentQiitaItemToPb(u *usecase.QiitaItem) *contentv1.QiitaItem {
 			}
 			return out
 		}(u.Tags),
+		CreatedAt: u.CreatedAt,
 	}
 }
 

@@ -32,7 +32,7 @@ const (
 )
 
 // Kinds はリポジトリのディレクトリ（入れる順。シークレットは、それを読む関数より先）
-var Kinds = []string{gateway.KindDatabases, gateway.KindBuckets, gateway.KindSecrets, gateway.KindFunctions, gateway.KindAPIs, gateway.KindCDN}
+var Kinds = []string{gateway.KindDatabases, gateway.KindBuckets, gateway.KindSecrets, gateway.KindFunctions, gateway.KindAPIs, gateway.KindCDN, gateway.KindWebApps, gateway.KindQueues, gateway.KindDomains}
 
 type (
 	Status = service.DeployStatus
@@ -253,6 +253,12 @@ func (d *Deployer) objects(kind string, f gateway.ResourceFile) ([]object, error
 		_, err = service.ParseDatabaseYAML(f.Name, f.YAML)
 	case gateway.KindSecrets:
 		err = service.ParseSecretYAML(f.Name, f.YAML)
+	case gateway.KindWebApps:
+		_, err = service.ParseWebAppYAML(f.Name, f.YAML)
+	case gateway.KindQueues:
+		_, err = service.ParseQueueYAML(f.Name, f.YAML)
+	case gateway.KindDomains:
+		_, err = service.ParseDomainYAML(f.Name, f.YAML, d.c.Target)
 	default:
 		err = fmt.Errorf("知らない種類 %q", kind)
 	}

@@ -8,6 +8,7 @@ import (
 	"net/url"
 
 	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/domain/gateway"
+	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/domain/service"
 )
 
 var _ gateway.Applier = (*Kube)(nil)
@@ -36,6 +37,10 @@ var deployKinds = map[string]kindAPI{
 	"HTTPRoute":             {"gateway.networking.k8s.io", "v1", "httproutes"},
 	// シークレット（暗号化した値。Sealed Secrets が復号して、共有の namespace に Secret を作る）
 	"SealedSecret": {"bitnami.com", "v1alpha1", "sealedsecrets"},
+	// Web アプリの定義（CRD。deploy/cloud/cluster）。ビルドと配信はオペレーター（internal/cloud/webapp）がする
+	"WebApp": {service.WebAppGroup, service.WebAppVersion, "webapps"},
+	// キューの定義（CRD）。メッセージは cloud-queue が持つ
+	"Queue": {service.WebAppGroup, service.WebAppVersion, "queues"},
 }
 
 func (a kindAPI) prefix() string {
@@ -45,8 +50,12 @@ func (a kindAPI) prefix() string {
 	return "/apis/" + a.group + "/" + a.version
 }
 
+func (a kindAPI) collection(ns string) string {
+	return a.prefix() + "/namespaces/" + url.PathEscape(ns) + "/" + a.resource
+}
+
 func (a kindAPI) objectPath(ns, name string) string {
-	return a.prefix() + "/namespaces/" + url.PathEscape(ns) + "/" + a.resource + "/" + url.PathEscape(name)
+	return a.collection(ns) + "/" + url.PathEscape(name)
 }
 
 func (k *Kube) Apply(ctx context.Context, obj map[string]any) error {
@@ -83,6 +92,10 @@ func (k *Kube) Managed(ctx context.Context, env string) ([]gateway.ManagedObject
 			} `json:"items"`
 		}
 		if err := k.get(ctx, api.prefix()+"/"+api.resource+"?labelSelector="+sel, &list); err != nil {
+			// CRD がまだ入っていないクラスターでは、1 つもないのと同じ（ほかの種類の片付けを止めない）
+			if api.group == service.WebAppGroup && isNotFound(err) {
+				continue
+			}
 			return nil, err
 		}
 		for _, it := range list.Items {

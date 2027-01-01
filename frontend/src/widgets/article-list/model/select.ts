@@ -1,4 +1,4 @@
-import type { ArticleOgp } from "@/entities/article";
+import { mergeByDate, type ArticleOgp } from "@/entities/article";
 import { CHEAT_SHEET_SERIES, getSeriesFilterKeyword } from "@/features/blog-series";
 
 /** 取得済みのページ（ページ番号 → 記事）。未取得のページは入れない */
@@ -17,6 +17,29 @@ export function allArticles(pages: LoadedPages): ArticleOgp[] {
     }
   }
   return out;
+}
+
+/**
+ * ブログの記事を Qiita の記事に日付順で混ぜ、perPage 件ずつに切り直す。
+ *  - pages: 並びが決まったページ。Qiita の続きがまだあるうちは、取得済みの最後の記事より古いブログの記事の位置は決まらないので入れない
+ *  - all: 検索・シリーズの対象（位置が決まっていないブログの記事も入れる）
+ */
+export function withPosts(pages: LoadedPages, posts: ArticleOgp[], perPage: number): { pages: LoadedPages; all: ArticleOgp[] } {
+  if (posts.length === 0) return { pages, all: allArticles(pages) };
+  const qiita: ArticleOgp[] = [];
+  let end = false;
+  for (let p = 1; pages.has(p) && !end; p++) {
+    const page = pages.get(p) ?? [];
+    qiita.push(...page);
+    end = page.length < perPage;
+  }
+  const all = mergeByDate(posts, allArticles(new Map([[1, qiita]])));
+  const settled = end ? all : all.slice(0, all.findLastIndex((a) => a.source !== "blog") + 1);
+  const out: LoadedPages = new Map();
+  // 終わりは「perPage 未満のページ」で分かるので、ちょうど割り切れるときは空のページを足す
+  const count = Math.floor(settled.length / perPage) + (end ? 1 : 0);
+  for (let i = 0; i < count; i++) out.set(i + 1, settled.slice(i * perPage, (i + 1) * perPage));
+  return { pages: out, all };
 }
 
 const matchesSearch = (search: string) => {
@@ -40,18 +63,21 @@ export type ArticleView = {
  *  - 未選択: そのページの記事
  */
 export function selectArticles(args: {
+  /** Qiita の取得済みのページ */
   pages: LoadedPages;
+  /** ブログの記事（新しい順） */
+  posts?: ArticleOgp[];
   cheatSheet: ArticleOgp[];
   series: string;
   search: string;
   currentPage: number;
   perPage: number;
 }): ArticleView {
-  const { pages, cheatSheet, series, search, currentPage, perPage } = args;
+  const { cheatSheet, series, search, currentPage, perPage } = args;
+  const { pages, all } = withPosts(args.pages, args.posts ?? [], perPage);
   const searching = search.trim() !== "";
   const pool = () => {
     if (series === CHEAT_SHEET_SERIES) return cheatSheet;
-    const all = allArticles(pages);
     if (!series) return all;
     const keyword = getSeriesFilterKeyword(series);
     return all.filter((a) => (a.title || "").includes(keyword));

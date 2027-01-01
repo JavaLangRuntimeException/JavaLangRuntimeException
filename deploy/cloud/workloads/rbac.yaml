@@ -13,6 +13,10 @@ rules:
   - apiGroups: ["bitnami.com"]
     resources: ["sealedsecrets"]
     verbs: ["get", "list"]
+  # Web アプリとビルドの様子を読む
+  - apiGroups: ["cloud.taramanji.com"]
+    resources: ["webapps", "webappbuilds"]
+    verbs: ["get", "list"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -62,6 +66,17 @@ rules:
   - apiGroups: [""]
     resources: ["secrets"]
     verbs: ["get", "list", "create", "update", "delete"]
+  # Web アプリ: デプロイヤーが定義を入れる・消す。オペレーターがビルドを作り、様子（status）を書く
+  - apiGroups: ["cloud.taramanji.com"]
+    resources: ["webapps", "webappbuilds"]
+    verbs: ["get", "list", "watch", "create", "patch", "delete"]
+  # キューの定義をデプロイヤーが入れる・消す。コントローラーが接続先の Secret を作る
+  - apiGroups: ["cloud.taramanji.com"]
+    resources: ["queues"]
+    verbs: ["get", "list", "create", "patch", "delete"]
+  - apiGroups: ["cloud.taramanji.com"]
+    resources: ["webapps/status", "webappbuilds/status"]
+    verbs: ["patch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -74,4 +89,27 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: cloud-ctl
+    namespace: taramanji-cloud
+---
+# キュー（cloud-queue）が、キューの定義を読む
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cloud-queue
+rules:
+  - apiGroups: ["cloud.taramanji.com"]
+    resources: ["queues"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cloud-queue
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: cloud-queue
+subjects:
+  - kind: ServiceAccount
+    name: cloud-queue
     namespace: taramanji-cloud

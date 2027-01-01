@@ -42,7 +42,7 @@ export const articles: Article[] = [
         <H2 id="what">何ができるか</H2>
         <P>
           taramanji cloud は、家の Mac mini の上で動く、自分専用の小さなクラウドです。AWS の Lambda・API Gateway・S3・CloudFront・RDS / ElastiCache
-          にあたるものを、このコンソールから作れます。
+          ・Amplify Hosting・Route 53・SQS にあたるものを、このコンソールから作れます。
         </P>
         <Table
           rows={[
@@ -50,7 +50,10 @@ export const articles: Article[] = [
             [<To to="/functions">関数</To>, "Lambda", "コンテナイメージを、リクエストが来たときだけ動かす"],
             [<To to="/apis">API Gateway</To>, "API Gateway", "ホスト名とパスを、関数に結びつけて公開する"],
             [<To to="/storage">ストレージ</To>, "S3", "ファイルを置くバケット"],
-            [<To to="/cdn">CDN</To>, "CloudFront", "バケットや API Gateway を自分だけに出し（ログインあり）、Cloudflare にキャッシュさせる"],
+            [<To to="/cdn">CDN</To>, "CloudFront", "バケットや API Gateway を出し、Cloudflare にキャッシュさせる。自分だけか公開かを選べる"],
+            [<To to="/webapps">Web アプリ</To>, "Amplify Hosting", "GitHub のブランチを、push のたびにビルドして配る（SSR も）"],
+            [<To to="/domains">サブドメイン</To>, "Route 53", "taramanji.com のサブドメインを、上のどれかに向ける"],
+            [<To to="/queues">キュー</To>, "SQS", "メッセージをためて、関数を順番に呼ぶ"],
             [<To to="/databases">データベース</To>, "RDS / ElastiCache", "PostgreSQL と Redis を切り出して、関数につなぐ"],
           ]}
         />
@@ -79,12 +82,17 @@ export const articles: Article[] = [
             ["コンソール", <C>cloud.taramanji.com</C>, "あり（自分だけ）", "管理"],
             ["CDN", cdnHost, "あり（自分だけ）", "自分だけのアプリ。画面と /api をパスごとの元でまとめる"],
             ["API Gateway", apiHost, "あり（自分だけ）", "API を単体で使う。ブラウザ以外からは cloudflared access curl"],
+            ["CDN（公開）", <C>&lt;名前&gt;-edge-cloud.taramanji.com</C>, "なし（誰でも）", "人に見せるもの。公開を選んだ CDN だけ"],
+            ["API Gateway（公開）", <C>&lt;名前&gt;-api-cloud.taramanji.com</C>, "なし（API キーは付けられる）", "Webhook、ほかの人や CI が呼ぶ API。公開を選んだ API だけ"],
+            ["Web アプリ", <C>&lt;ブランチ&gt;--&lt;名前&gt;-cdn-cloud.taramanji.com</C>, "あり（自分だけ）", "作っている途中のサイト、自分用の画面"],
+            ["Web アプリ（公開）", <C>&lt;ブランチ&gt;--&lt;名前&gt;-web-cloud.taramanji.com</C>, "なし（誰でも）", "人に見せるサイト。公開を選んだブランチだけ"],
             ["公開バケット", storageHost, "なし（誰でも）", "画像やサイトの配信。公開をオンにしたバケットだけ"],
+            ["サブドメイン", <C>&lt;ラベル&gt;.taramanji.com</C>, "選べる", "覚えやすい名前で出す"],
           ]}
         />
-        <Note kind="warn" title="公開バケットだけは、誰でも届きます">
-          公開をオンにしたバケットのファイルは、URL を知っている人なら誰でも読めます（一覧は出ません）。秘密のファイルは置かないでください。
-          CDN と API Gateway は、開くと Google のログインが出て、管理者のアカウントだけが通ります。ブラウザ以外から呼ぶときは <C>cloudflared access curl</C> を使います。
+        <Note kind="warn" title="公開したものは、誰でも届きます">
+          公開を選んだバケット・CDN・API・Web アプリは、URL を知っている人なら誰でも使えます（ファイルの一覧は出ません）。秘密のファイルは置かないでください。
+          公開していないものは、開くと Google のログインが出て、管理者のアカウントだけが通ります。ブラウザ以外から呼ぶときは <C>cloudflared access curl</C> を使います。
         </Note>
 
         <H2 id="yaml">設定は YAML で残る</H2>
@@ -257,7 +265,7 @@ CMD ["node", "server.js"]
       { id: "upload", label: "2. ファイルを置く" },
       { id: "cdn", label: "3. CDN を作る" },
       { id: "paths", label: "4. API を同じホスト名にまとめる" },
-      { id: "domain", label: "5. 独自ドメインを付ける" },
+      { id: "domain", label: "5. 公開する・サブドメインを付ける" },
       { id: "cache", label: "キャッシュのしくみ" },
       { id: "purge", label: "キャッシュの消去" },
     ],
@@ -320,21 +328,21 @@ CMD ["node", "server.js"]
             パスはそのまま元に渡ります。<C>/api/users</C> なら、API にも <C>/api/users</C> が届きます（<C>/api</C> は取り除きません）。
           </li>
           <li>
-            CDN（ログイン済み）を通ったリクエストには、API キーは要りません（API Gateway が、CDN から来たことを署名で確かめます）。<C>-apigw-cloud</C> の URL に直接来たものには、API の設定どおり API キーを求めます。
+            ログインの要る CDN を通ったリクエストには、API キーは要りません（API Gateway が、CDN から来たことを署名で確かめます）。公開の CDN を通ったものと、API の URL に直接来たものには、API の設定どおり API キーを求めます。
           </li>
           <li>関数には、ログインした人の JWT（<C>Cf-Access-Jwt-Assertion</C>）と、CDN のホスト名（<C>X-Forwarded-Host</C>）が届きます。</li>
           <li>既定のほかに 15 個まで足せます。行ごとに、元・キャッシュの長さ・SPA を決められます。</li>
         </UL>
 
-        <H2 id="domain">5. 独自ドメインを付ける</H2>
+        <H2 id="domain">5. 公開する・サブドメインを付ける</H2>
         <P>
-          CDN を作ったあとで、<C>https://qa.taramanji.com</C> のような名前でも開けるようにできます（CloudFront の代替ドメイン名と同じ）。CDN の編集画面の「独自ドメイン」でラベル（例:{" "}
-          <C>qa</C>）を足して「保存」を押します。
+          CDN の編集画面の「見られる人」を「公開」にすると、ログインなしの <C>&lt;名前&gt;-edge-cloud.taramanji.com</C> が増えます。<C>https://shop.taramanji.com</C> のような名前を付けるときは、<To to="/domains">Domains</To> で CDN に向けます。API・Web アプリ・公開バケットにも同じように向けられます。
         </P>
         <UL>
-          <li>保存すると、先に Cloudflare Access に登録してから DNS を作ります。<C>&lt;名前&gt;-cdn-cloud</C> と同じく、開くとログインが出ます。</li>
+          <li>サブドメインごとに「自分だけ」か「公開」を選べます。公開のサブドメインは、公開しているものにだけ向けられます。</li>
+          <li>「自分だけ」なら、先に Cloudflare Access に登録してから DNS を作ります。ログインなしで見える瞬間はありません。</li>
           <li>使えるのは <C>&lt;ラベル&gt;.taramanji.com</C>（1 階層）だけです。www・gws・stg・cloud など、taramanji.com が使っている名前や、ほかの DNS レコードがある名前は使えません。</li>
-          <li>1 つの CDN に 5 個まで。同じ名前は、ほかの CDN では使えません。外すと DNS を消してから Access から外します。</li>
+          <li>サブドメインが向いているあいだは、向いている先を消せません。先にサブドメインを変えてください。</li>
         </UL>
 
         <H2 id="cache">キャッシュのしくみ</H2>
@@ -358,6 +366,181 @@ CMD ["node", "server.js"]
             消せるのは Cloudflare に残った分だけです。ブラウザが持っている分は、キャッシュの長さが切れるまで見えることがあります（確かめるときはシークレットウィンドウで開きます）。
           </li>
           <li>Cloudflare の無料プランでは、ホスト名ごとの消去は 1 分に 5 回までです。</li>
+        </UL>
+      </>
+    ),
+  },
+  {
+    slug: "web-app",
+    title: "GitHub のサイトを push で公開する",
+    summary: "リポジトリとブランチを選ぶと、push のたびにビルドして URL に出す。だれに見せるかはブランチごとに選べます。",
+    minutes: 10,
+    icon: "webapps",
+    kind: "tutorial",
+    toc: [
+      { id: "what", label: "何をしてくれるか" },
+      { id: "create", label: "1. Web アプリを作る" },
+      { id: "ssr", label: "サーバーで動かす（SSR）" },
+      { id: "visibility", label: "2. だれに見せるか選ぶ" },
+      { id: "build", label: "3. ビルドを見る" },
+      { id: "rollback", label: "前のビルドに戻す" },
+      { id: "backend", label: "API とつなぐ" },
+      { id: "private", label: "非公開のリポジトリ" },
+      { id: "how", label: "しくみ" },
+      { id: "cannot", label: "できないこと" },
+    ],
+    body: () => (
+      <>
+        <H2 id="what">何をしてくれるか</H2>
+        <P>
+          AWS の Amplify Hosting にあたります。GitHub のブランチを 30 秒ごとに見て、新しいコミットがあればビルドし、成功したら URL の中身を切り替えます。失敗したときは、前のビルドを出し続けます。
+          React・Vue（Vite）・Astro・Next.js の静的書き出しなど、ファイルに書き出せるサイトと素の HTML のほか、Next.js・Nuxt・SvelteKit のようにサーバーで動かすもの（SSR）も置けます。
+        </P>
+
+        <H2 id="create">1. Web アプリを作る</H2>
+        <Steps>
+          <li>
+            <To to="/webapps">Web Apps</To> を開き、「Web アプリを作る」を押します。
+          </li>
+          <li>
+            名前（例: <C>shop</C>）と、GitHub のリポジトリ（<C>owner/name</C>）を入れます。
+          </li>
+          <li>ブランチの名前を確かめて「作る」を押します。ビルドの欄は、空のままで動くことがほとんどです。</li>
+        </Steps>
+        <P>
+          1 つのリポジトリにアプリがいくつかあるときは、「アプリの場所」にそのディレクトリを入れます。画面側でルーティングしないサイト（Astro など）では、「SPA」を外してください。
+        </P>
+
+        <H2 id="ssr">サーバーで動かす（SSR）</H2>
+        <P>「動かし方」を「サーバー（SSR）」にすると、ビルドしたものを Node.js で動かします。Next.js の standalone、Nuxt などの <C>.output</C>、<C>package.json</C> の <C>start</C> は自動で見つけます。</P>
+        <UL>
+          <li>新しいサーバーが動き始めてから切り替えます。起動しなければ、そのビルドは「失敗」になり、前のものを出し続けます。</li>
+          <li>リクエストがしばらくないと 0 台になり、次のリクエストで起きます。そのときは数秒待ちます。</li>
+          <li>「つなぐ」で選んだデータベース・バケット・キューの接続先が、動いているサーバーの環境変数に入ります。ビルドのあいだは使えません。</li>
+          <li>自分で書いたサーバーは、環境変数 <C>PORT</C> のポートで待ち受けてください。ファイルに書いたものは残りません。</li>
+        </UL>
+
+        <H2 id="visibility">2. だれに見せるか選ぶ</H2>
+        <Table
+          rows={[
+            ["選び方", "URL", "見られる人"],
+            ["自分だけ（はじめの設定）", <C>main--shop-cdn-cloud.taramanji.com</C>, "ログインした管理者だけ"],
+            ["公開（上の URL に加えて）", <C>main--shop-web-cloud.taramanji.com</C>, "URL を知っている人はだれでも"],
+          ]}
+        />
+        <P>ブランチごとに選べます。たとえば main は公開、作っている途中のブランチは自分だけ、とできます。あとから切り替えられます。公開をやめると、公開の URL だけが使えなくなります。短い名前を付けたいときは、<To to="/domains">Domains</To> でブランチに向けます。</P>
+
+        <H2 id="build">3. ビルドを見る</H2>
+        <P>
+          Web アプリの名前を押すと、ビルドの一覧とログが出ます。ビルドは 1 つずつ動くので、ほかが動いているあいだは「待っています」になります。待っているあいだに次の push が来たら、古いほうは飛ばします。
+        </P>
+
+        <H2 id="rollback">前のビルドに戻す</H2>
+        <P>
+          一覧の「これに戻す」を押すと、ビルドし直さずに、そのビルドに戻ります。戻したブランチは、そのビルドに固定されます。新しい push でビルドはしますが、切り替わりません。「固定をやめて最新にする」で元の動きに戻ります。
+        </P>
+
+        <H2 id="backend">API とつなぐ</H2>
+        <P>
+          サーバーの処理は <To to="/guide/first-function">関数</To> と API で作り、「API に渡すパス」で <C>/api</C> などをその API に向けます。画面と同じホスト名なので、CORS の設定は要りません。
+        </P>
+        <Note kind="warn" title="公開したサイトの API も、だれでも呼べます">
+          公開したブランチの <C>/api</C> は、ログインなしで届きます。呼ばせたくない API は API キーを付けるか、つながないでください。API キーを画面の中に書くと、だれでも読めます。
+        </Note>
+
+        <H2 id="private">非公開のリポジトリ</H2>
+        <Steps>
+          <li>GitHub で fine-grained personal access token を作ります。対象はそのリポジトリだけ、権限は Contents の Read-only だけにします。</li>
+          <li>
+            <To to="/secrets">Secrets Manager</To> に、そのトークンを入れたシークレットを作ります。
+          </li>
+          <li>Web アプリの「リポジトリのトークン」で、それを選びます。</li>
+        </Steps>
+        <Note kind="warn" title="ビルドに渡した値は、サイトに埋め込まれることがあります">
+          環境変数もシークレットも、ビルドがファイルに書き込めば、サイトを見られる人が読めます。<C>VITE_</C> や <C>NEXT_PUBLIC_</C> で始まる名前は、必ず埋め込まれるものと考えてください。
+        </Note>
+
+        <H2 id="how">しくみ</H2>
+        <UL>
+          <li>
+            定義は <C>&lt;環境&gt;/webapps/&lt;名前&gt;.yaml</C> の <C>WebApp</C>、1 回分のビルドは <C>WebAppBuild</C> です。どちらも Kubernetes に足した独自の種類（CRD）で、コントローラーの中のオペレーターが見ています。
+          </li>
+          <li>ビルドは Job で、取得 → ビルド → 配置の 3 段に分かれます。リポジトリのトークンは取得だけ、置き場のトークンは配置だけが持ち、ビルドのコマンド（と npm の依存）には渡りません。</li>
+          <li>できたファイルはビルドごとに別の場所に置き、URL の向き先（HTTPRoute）を変えて切り替えます。切り替えの途中で、新旧のファイルが混ざりません。</li>
+        </UL>
+
+        <H2 id="cannot">できないこと</H2>
+        <UL>
+          <li>サーバーは Node.js だけで、1 つのブランチに 1 台です。ほかの言語は、コンテナにして関数で動かしてください。</li>
+          <li>GitHub のほかからは取り込めません。手元のファイルを置くだけなら、<To to="/guide/static-site">バケットと CDN</To> を使ってください。</li>
+          <li>プルリクエストごとのプレビューは自動では作りません。見たいブランチを足してください。</li>
+        </UL>
+      </>
+    ),
+  },
+  {
+    slug: "queue",
+    title: "ファイルを置いたら関数を動かす",
+    summary: "バケット → キュー → 関数 → キュー → 関数 とつなぎ、失敗したときにやり直すまで。",
+    minutes: 10,
+    icon: "queues",
+    kind: "tutorial",
+    toc: [
+      { id: "why", label: "キューは何のためか" },
+      { id: "create", label: "1. キューを作る" },
+      { id: "function", label: "2. 関数で受け取る" },
+      { id: "chain", label: "3. 次の関数に渡す" },
+      { id: "fail", label: "失敗したとき" },
+      { id: "pull", label: "自分で取り出す" },
+      { id: "care", label: "気をつけること" },
+    ],
+    body: () => (
+      <>
+        <H2 id="why">キューは何のためか</H2>
+        <P>
+          キューは、メッセージをためておく場所です。入れる側は、すぐに次のことができます。受け取る側の関数は、自分のペースで 1 つずつ処理します。関数が失敗しても、メッセージは残っているのでやり直せます。AWS の SQS にあたります。
+        </P>
+
+        <H2 id="create">1. キューを作る</H2>
+        <Steps>
+          <li>
+            <To to="/queues">Queues</To> を開き、「キューを作る」を押します。名前は、例えば <C>uploads</C> にします。
+          </li>
+          <li>「バケットの変更を入れる」でバケットを足します。「始まり」を <C>img/</C> にすると、そのフォルダーのファイルだけになります。</li>
+          <li>「呼ぶ関数」で、動かしたい関数を選びます。</li>
+        </Steps>
+
+        <H2 id="function">2. 関数で受け取る</H2>
+        <P>ファイルを置くと、関数にこの JSON が <C>POST</C> で届きます。2xx を返すと終わりで、メッセージは消えます。</P>
+        <Code lang="json">{`{"event":"created","bucket":"in","key":"img/a.png","size":5120,"at":"2027-01-01T03:07:53Z"}`}</Code>
+        <P>
+          この呼び出しはクラスターの中だけを通ります。関数を API Gateway で外に出す必要はありません。キューから来たかどうかは <C>X-Cloud-Event</C> で分かります（外から同じヘッダーを付けても届きません）。ファイルの中身を読むには、関数の「つなぐ」でバケットもつなぎます。
+        </P>
+
+        <H2 id="chain">3. 次の関数に渡す</H2>
+        <P>もう 1 つキュー（例: <C>results</C>）を作り、次の関数を呼ぶようにします。はじめの関数の「つなぐ」で <C>results</C> を選ぶと、入れるための URL とトークンが環境変数に入ります。</P>
+        <Code lang="js">{`await fetch(process.env.QUEUE_RESULTS_URL, {
+  method: "POST",
+  headers: { Authorization: "Bearer " + process.env.QUEUE_RESULTS_TOKEN, "Content-Type": "application/json" },
+  body: JSON.stringify({ key, width }),
+});`}</Code>
+
+        <H2 id="fail">失敗したとき</H2>
+        <UL>
+          <li>関数が 2xx のほかを返すか、「処理を待つ秒数」を過ぎると、少し間をあけてやり直します。間は、失敗するたびに長くなります（5 秒から 15 分まで）。</li>
+          <li>「あきらめる回数」だけ失敗したら、「失敗したメッセージ」に移ります。理由も残ります。関数を直してから「全部やり直す」を押してください。</li>
+          <li>メモリの枠が足りなくて関数を起こせなかったときは、失敗に数えません。空くまで待ちます。</li>
+        </UL>
+
+        <H2 id="pull">自分で取り出す</H2>
+        <P>「呼ぶ関数」を選ばなければ、つないだ関数や Web アプリが、好きなときに取り出せます。使い方はキューの画面の「関数・Web アプリから使う」にあります。</P>
+
+        <H2 id="care">気をつけること</H2>
+        <UL>
+          <li>同じメッセージが 2 回届くことがあります。<C>X-Cloud-Message-Id</C> を見るなどして、2 回処理しても困らないようにしてください。</li>
+          <li>順番どおりに届くとは限りません。</li>
+          <li>受け取ったバケットと同じバケットにファイルを書くと、そのファイルでまた呼ばれます。書く先は別のバケットにしてください。</li>
+          <li>メッセージは 256 KiB までです。大きなものはバケットに置き、名前だけを入れます。</li>
         </UL>
       </>
     ),
@@ -602,6 +785,7 @@ env:
             ["バケット", <C>&lt;環境&gt;/buckets/&lt;名前&gt;.yaml</C>, "ConfigMap"],
             ["CDN", <C>&lt;環境&gt;/cdn/&lt;名前&gt;.yaml</C>, "HTTPRoute"],
             ["データベース", <C>&lt;環境&gt;/databases/&lt;名前&gt;.yaml</C>, "ConfigMap"],
+            ["Web アプリ", <C>&lt;環境&gt;/webapps/&lt;名前&gt;.yaml</C>, "WebApp（taramanji cloud の CRD）"],
             ["シークレット", <C>&lt;環境&gt;/secrets/&lt;名前&gt;.yaml</C>, "SealedSecret（暗号化した値）"],
           ]}
         />
@@ -790,15 +974,16 @@ spec:
 
         <H2 id="isolation">囲い</H2>
         <UL>
-          <li>CDN（{cdnHost}）と API Gateway（{apiHost}）は Cloudflare Access の後ろにあり、使えるのは管理者のアカウントだけです。公開をオンにしたバケットだけ、ログインなしです。</li>
+          <li>CDN（{cdnHost}）と API Gateway（{apiHost}）は Cloudflare Access の後ろにあり、使えるのは管理者のアカウントだけです。公開を選んだものには、ログインなしのホスト名が別に付きます。</li>
           <li>
             関数は 1 つずつ別の namespace（<C>taramanji-cloud-fn-&lt;名前&gt;</C>）で動きます。namespace と囲い（量の上限・通信の制限・Pod Security・権限）は
             コントローラーが作り、YAML のリポジトリからは作れません。
           </li>
           <li>データベースとバケットの接続先（パスワード・トークン）は、それをつないだ関数の namespace にだけ置かれます。ほかの関数からは読めません。</li>
-          <li>関数は、API Gateway からのリクエストだけを受けます。ほかの関数から直接は呼べません。</li>
-          <li>関数から出られるのは、つないだデータベースとバケット、インターネットだけです。taramanji.com のサービス・Kubernetes の API・家の LAN には届きません。</li>
+          <li>関数は、API Gateway からのリクエストだけを受けます。ほかの関数から直接は呼べないので、<To to="/guide/queue">キュー</To>を通します。</li>
+          <li>関数から出られるのは、つないだデータベース・バケット・キューと、インターネットだけです。taramanji.com のサービス・Kubernetes の API・家の LAN には届きません。</li>
           <li>特権コンテナ・hostPath・NodePort は使えません。</li>
+          <li>Web アプリのビルドは、ビルドだけの namespace（<C>taramanji-cloud-builds</C>）で、関数より低い優先度で動きます。同時に 1 つ、1 回 20 分・メモリ 1.5 GiB までです。</li>
         </UL>
 
         <H2 id="todo">まだできないこと</H2>
@@ -806,6 +991,9 @@ spec:
           <li>負荷に合わせて関数の台数を増やす（今は 1 台まで）</li>
           <li>自分で決める秘密の環境変数、GHCR・Docker Hub 以外の非公開のイメージ</li>
           <li>データベースのバックアップ</li>
+          <li>Web アプリの、プルリクエストごとのプレビュー</li>
+          <li>taramanji.com のほかのドメイン、2 階層のサブドメイン</li>
+          <li>順番を守るキュー（FIFO）、時刻を決めて関数を動かすこと</li>
           <li>公開バケットの署名付き URL（期限付きで非公開のファイルを渡す）</li>
         </UL>
       </>

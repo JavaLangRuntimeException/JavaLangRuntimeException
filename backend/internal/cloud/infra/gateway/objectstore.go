@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -101,6 +102,43 @@ func (o *objectStore) Delete(ctx context.Context, bucket, key string) error {
 		return gateway.ErrObjectNotFound
 	}
 	return fmt.Errorf("storage DELETE: HTTP %d", res.StatusCode)
+}
+
+func (o *objectStore) Put(ctx context.Context, bucket, key string, body []byte) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, o.objectURL(bucket, key).String(), bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+o.token)
+	res, err := o.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusNoContent {
+		return fmt.Errorf("storage PUT: HTTP %d", res.StatusCode)
+	}
+	return nil
+}
+
+func (o *objectStore) Get(ctx context.Context, bucket, key string, limit int64) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, o.objectURL(bucket, key).String(), nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+o.token)
+	res, err := o.http.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	switch res.StatusCode {
+	case http.StatusOK:
+		return io.ReadAll(io.LimitReader(res.Body, limit))
+	case http.StatusNotFound:
+		return nil, gateway.ErrObjectNotFound
+	}
+	return nil, fmt.Errorf("storage GET: HTTP %d", res.StatusCode)
 }
 
 func (o *objectStore) Proxy(w http.ResponseWriter, r *http.Request, bucket, key string) {

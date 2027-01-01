@@ -117,6 +117,10 @@ func (u *ConsoleUsecaseImpl) CreateBucket(ctx context.Context, in CreateBucketIn
 		_, err := service.ParseBucketYAML(in.Name, "", u.d.APITarget)
 		return nil, invalid(err)
 	}
+	// webapp-<名前> は、Web アプリのビルドの置き場
+	if strings.HasPrefix(in.Name, service.WebAppBucketPrefix) {
+		return nil, errs.NewValidationError("name", service.WebAppBucketPrefix+" で始まる名前は、Web アプリが使います").WithCode("invalid")
+	}
 	y, err := service.RenderBucketYAML(in.Name, in.Public, u.d.APITarget)
 	if err != nil {
 		return nil, errs.NewInternalError(err)
@@ -152,6 +156,10 @@ func (u *ConsoleUsecaseImpl) UpdateBucket(ctx context.Context, in UpdateBucketIn
 	y, err := service.RenderBucketYAML(in.Name, in.Public, u.d.APITarget)
 	if err != nil {
 		return nil, errs.NewInternalError(err)
+	}
+	// 公開をやめると配信そのものがなくなるので、ログインありのサブドメインも使えなくなる
+	if err := u.checkDomains(ctx, service.TargetBucket, in.Name, func(service.DomainSpec) bool { return in.Public }); err != nil {
+		return nil, err
 	}
 	rev, err := store.Put(ctx, gateway.KindBuckets, in.Name, y, in.Revision, u.commitMessage(ctx, "update", "bucket", in.Name))
 	if err != nil {
@@ -193,6 +201,23 @@ func (u *ConsoleUsecaseImpl) DeleteBucket(ctx context.Context, in DeleteBucketIn
 	}
 	if used := connectedBy(fns, bucketsOf)[in.Name]; len(used) > 0 {
 		return nil, errs.New(errs.ErrorTypeBadRequest, fmt.Sprintf("関数 %v がこのバケットをつないでいます。先に関数から外してください", used)).WithCode("bucket_in_use")
+	}
+	webApps, err := u.webAppSpecs(ctx)
+	if err != nil {
+		return nil, storeErr(err)
+	}
+	if used := webAppsUsing(webApps, service.WebAppSpec.BucketNames)[in.Name]; len(used) > 0 {
+		return nil, errs.New(errs.ErrorTypeBadRequest, fmt.Sprintf("Web アプリ %v がこのバケットをつないでいます。先に外してください", used)).WithCode("bucket_in_use")
+	}
+	if err := u.checkDomains(ctx, service.TargetBucket, in.Name, noneStays); err != nil {
+		return nil, err
+	}
+	queues, err := u.queueSpecs(ctx)
+	if err != nil {
+		return nil, storeErr(err)
+	}
+	if used := queuesUsing(queues, service.QueueSpec.Buckets)[in.Name]; len(used) > 0 {
+		return nil, errs.New(errs.ErrorTypeBadRequest, fmt.Sprintf("キュー %v がこのバケットの変更を受け取っています。先にキューの設定を変えてください", used)).WithCode("bucket_in_use")
 	}
 	// 中身があるバケットは消させない（YAML を消しても、ストレージは中身のあるバケットを残す）。
 	// ストレージが動いていない・読めないときは、空かどうかわからないので消さない
@@ -299,7 +324,7 @@ func (u *ConsoleUsecaseImpl) PurgeCache(ctx context.Context, in PurgeCacheInput)
 		if err != nil {
 			return nil, invalid(err)
 		}
-		hosts := parsed.Spec.Hosts(u.d.APITarget)
+		hosts := u.withDomains(ctx, parsed.Spec.Hosts(u.d.APITarget))
 		return &PurgeCacheOutput{Hosts: hosts, Problem: u.purgeHosts(ctx, hosts)}, nil
 	default:
 		return nil, errs.NewValidationError("kind", "bucket か cdn を指定してください").WithCode("invalid")
@@ -335,7 +360,7 @@ func (u *ConsoleUsecaseImpl) bucketHosts(ctx context.Context, bucket string) (ho
 			spa = append(spa, hs...)
 		}
 	}
-	return hosts, spa, nil
+	return u.withDomains(ctx, hosts), u.withDomains(ctx, spa), nil
 }
 
 // purgeHosts はホスト名ごとキャッシュを消す。消せなくても処理は戻さず、理由を返す（空なら問題なし）
@@ -385,7 +410,7 @@ func distributionSpecOf(s *DistributionSpec) service.DistributionSpec {
 	if s == nil {
 		return service.DistributionSpec{}
 	}
-	spec := service.DistributionSpec{Name: s.Name, OriginType: s.OriginType, Origin: s.Origin, CacheSeconds: s.CacheSeconds, SPA: s.Spa, Aliases: s.Aliases}
+	spec := service.DistributionSpec{Name: s.Name, OriginType: s.OriginType, Origin: s.Origin, CacheSeconds: s.CacheSeconds, SPA: s.Spa, Aliases: s.Aliases, Public: s.Public}
 	for _, b := range s.Behaviors {
 		if b != nil {
 			spec.Behaviors = append(spec.Behaviors, service.DistributionOrigin{Path: b.Path, OriginType: b.OriginType, Origin: b.Origin, CacheSeconds: b.CacheSeconds, SPA: b.Spa})
@@ -403,7 +428,10 @@ func (u *ConsoleUsecaseImpl) distributionOf(f gateway.ResourceFile) *Distributio
 		return d
 	}
 	sp := parsed.Spec
-	d.Spec = &DistributionSpec{Name: sp.Name, OriginType: sp.OriginType, Origin: sp.Origin, CacheSeconds: sp.CacheSeconds, Spa: sp.SPA}
+	d.Spec = &DistributionSpec{Name: sp.Name, OriginType: sp.OriginType, Origin: sp.Origin, CacheSeconds: sp.CacheSeconds, Spa: sp.SPA, Public: sp.Public}
+	if sp.Public {
+		d.PublicHost = u.d.APITarget.Host(service.HostEdge, f.Name)
+	}
 	for _, b := range sp.Behaviors {
 		d.Spec.Behaviors = append(d.Spec.Behaviors, &DistributionBehavior{Path: b.Path, OriginType: b.OriginType, Origin: b.Origin, CacheSeconds: b.CacheSeconds, Spa: b.SPA})
 	}
@@ -469,6 +497,10 @@ func (u *ConsoleUsecaseImpl) ApplyDistribution(ctx context.Context, in ApplyDist
 		}
 		spec = parsed.Spec
 	}
+	// <ブランチ>--<名前>-cdn-cloud は、公開しない Web アプリのホスト名
+	if in.Revision == "" && strings.Contains(name, "--") {
+		return nil, errs.NewValidationError("name", "-- の入った名前は、Web アプリのホスト名が使います").WithCode("invalid")
+	}
 	// ない元には向けられない（既定の元も、パスごとの元も）
 	for _, t := range []struct{ originType, kind, label string }{
 		{service.OriginBucket, gateway.KindBuckets, "バケット"}, {service.OriginAPI, gateway.KindAPIs, "API"},
@@ -494,6 +526,14 @@ func (u *ConsoleUsecaseImpl) ApplyDistribution(ctx context.Context, in ApplyDist
 	if err := u.hostFree(ctx, gateway.KindAPIs, name, in.Revision); err != nil {
 		return nil, err
 	}
+	if err := u.checkDomains(ctx, service.TargetCDN, name, publicStays(spec.Public)); err != nil {
+		return nil, err
+	}
+	closed := false
+	if cur, err := store.Get(ctx, gateway.KindCDN, name); err == nil && !spec.Public {
+		p, err := service.ParseDistributionYAML(name, cur.YAML, u.d.APITarget)
+		closed = err == nil && p.Spec.Public
+	}
 	// 独自ドメイン: Access に登録してから（ログインの後ろに置いてから）DNS を作る。外すときは DNS を消してから Access から外す
 	plan, err := u.planAliases(ctx, store, name, in.Revision, spec.Aliases)
 	if err != nil {
@@ -514,7 +554,11 @@ func (u *ConsoleUsecaseImpl) ApplyDistribution(ctx context.Context, in ApplyDist
 			problems = append(problems, p)
 		}
 	}
-	for _, h := range plan.removed {
+	gone := slices.Clone(plan.removed)
+	if closed {
+		gone = append(gone, u.d.APITarget.Host(service.HostEdge, name))
+	}
+	for _, h := range gone {
 		if p := u.removeDNS(ctx, h); p != "" {
 			problems = append(problems, p)
 		}
@@ -527,7 +571,7 @@ func (u *ConsoleUsecaseImpl) ApplyDistribution(ctx context.Context, in ApplyDist
 	out := &ApplyDistributionOutput{Distribution: u.distributionOf(gateway.ResourceFile{Name: name, YAML: y, Revision: rev}), DnsProblem: strings.Join(problems, "・")}
 	// 変えたら（元・キャッシュの長さなど）、前の設定で持っていたキャッシュを消す
 	if in.Revision != "" {
-		out.CacheProblem = u.purgeHosts(ctx, append(spec.Hosts(u.d.APITarget), plan.removed...))
+		out.CacheProblem = u.purgeHosts(ctx, append(u.withDomains(ctx, spec.Hosts(u.d.APITarget)), gone...))
 	}
 	return out, nil
 }
@@ -582,8 +626,18 @@ func (u *ConsoleUsecaseImpl) planAliases(ctx context.Context, store gateway.Reso
 			plan.others = append(plan.others, a)
 		}
 	}
+	// ログインありのサブドメインも、同じ Access のアプリで守っている（消さないように、いつも一緒に渡す）
+	domains, err := u.loginDomains(ctx, "")
+	if err != nil {
+		return plan, storeErr(err)
+	}
+	plan.others = append(plan.others, domains...)
 	for _, a := range want {
 		if !slices.Contains(old, a) {
+			label, _ := strings.CutSuffix(a, "."+zone)
+			if _, err := store.Get(ctx, gateway.KindDomains, label); err == nil {
+				return plan, errs.New(errs.ErrorTypeDuplicate, a+" はサブドメインで使っています").WithCode("host_taken")
+			}
 			plan.added = append(plan.added, a)
 		}
 	}
@@ -616,11 +670,15 @@ func (u *ConsoleUsecaseImpl) DeleteDistribution(ctx context.Context, in DeleteDi
 	if err != nil {
 		return nil, err
 	}
+	if err := u.checkDomains(ctx, service.TargetCDN, in.Name, noneStays); err != nil {
+		return nil, err
+	}
 	if err := store.Delete(ctx, gateway.KindCDN, in.Name, in.Revision, u.commitMessage(ctx, "delete", "cdn", in.Name)); err != nil {
 		return nil, storeErr(err)
 	}
 	problems := []string{}
-	for _, h := range append([]string{u.d.APITarget.Host(service.HostCDN, in.Name)}, plan.removed...) {
+	hosts := service.DistributionSpec{Name: in.Name, Public: true, Aliases: plan.removed}.Hosts(u.d.APITarget)
+	for _, h := range hosts {
 		if p := u.removeDNS(ctx, h); p != "" {
 			problems = append(problems, p)
 		}
@@ -630,6 +688,6 @@ func (u *ConsoleUsecaseImpl) DeleteDistribution(ctx context.Context, in DeleteDi
 			problems = append(problems, "Access から外せませんでした（ログインは要るままです）: "+err.Error())
 		}
 	}
-	cache := u.purgeHosts(ctx, append([]string{u.d.APITarget.Host(service.HostCDN, in.Name)}, plan.removed...))
+	cache := u.purgeHosts(ctx, hosts)
 	return &DeleteDistributionOutput{DnsProblem: strings.Join(problems, "・"), CacheProblem: cache}, nil
 }

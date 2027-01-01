@@ -7,6 +7,7 @@ import { btn, btnDanger, btnPrimary, Field, input, Legend, Status } from "@/comp
 import { EmptyState, Mono, PageHeader, Panel, Skeleton } from "@/components/Page";
 import { QueryError } from "@/components/QueryError";
 import { DeployBadge, DeployHistory } from "@/components/Deploy";
+import { VisibilityBadge, VisibilityField } from "@/components/Visibility";
 import { ResourceEditor } from "@/components/ResourceEditor";
 import { apiFormErrors, apiFormOf, apiSpecOf, emptyApiForm, type ApiForm } from "@/lib/hosting";
 import { dnsNote } from "@/pages/CdnPage";
@@ -32,7 +33,7 @@ export function ApisPage() {
         description={
           opt ? (
             <>
-              <Mono>https://&lt;名前&gt;{opt.apiHostSuffix}</Mono> で出し、パスごとに関数へ渡します（Cloudflare Access のログインあり）。関数が 0 台なら、最初のリクエストで起こします。
+              <Mono>https://&lt;名前&gt;{opt.apiHostSuffix}</Mono> で出し、パスごとに関数へ渡します。自分だけ（ログインあり）か、だれでも呼べるかを選べます。関数が 0 台なら、最初のリクエストで起こします。
             </>
           ) : (
             "ホスト名を付けて公開し、パスごとに関数へ渡します。"
@@ -116,7 +117,13 @@ function ApiTable({ apis, onOpen }: { apis: Api[]; onOpen: (api: Api) => void })
               <td className="px-4 py-2.5">
                 <a href={`https://${api.host}`} target="_blank" rel="noreferrer" className="font-mono text-[13px] text-accent hover:underline">
                   {api.host}
-                </a>
+                </a>{" "}
+                <VisibilityBadge isPublic={api.spec?.public === true} />
+                {api.publicHost && (
+                  <a href={`https://${api.publicHost}`} target="_blank" rel="noreferrer" className="block font-mono text-[13px] text-accent hover:underline">
+                    {api.publicHost}
+                  </a>
+                )}
               </td>
               <td className="px-4 py-2.5">
                 <DeployBadge kind="apis" name={api.spec?.name ?? ""} revision={api.source?.revision} />
@@ -167,6 +174,8 @@ function Editor({
   const setRoute = (i: number, patch: Partial<{ path: string; function: string }>) =>
     setForm((f) => ({ ...f, routes: f.routes.map((r, j) => (j === i ? { ...r, ...patch } : r)) }));
   const host = `${form.name.trim() || "<名前>"}${opt.apiHostSuffix}`;
+  const publicHost = `${form.name.trim() || "<名前>"}${opt.publicApiHostSuffix}`;
+  const hosts = form.public ? `${host} ${publicHost}` : host;
   const done = applyApi.data ?? deleteApi.data;
   // 一覧にない関数（消された・読めない）に渡しているルートも、選択肢に残して見えるようにする
   const choices = [...new Set([...functions, ...form.routes.map((r) => r.function).filter((n) => n !== "")])];
@@ -185,7 +194,7 @@ function Editor({
       onSave={(yaml) =>
         applyApi.mutate(
           { spec: yaml === null ? apiSpecOf(form) : { name: form.name.trim() }, yaml: yaml ?? "", revision: api?.source?.revision ?? "" },
-          { onSuccess: (res) => !dnsNote(opt.dnsEnabled, res.dnsProblem, host) && onClose() },
+          { onSuccess: (res) => !(dnsNote(opt.dnsEnabled, res.dnsProblem, hosts) || res.cacheProblem) && onClose() },
         )
       }
       onDelete={() => {
@@ -195,11 +204,11 @@ function Editor({
       onClose={onClose}
       saving={applyApi.isPending || deleteApi.isPending}
       error={applyApi.error ?? deleteApi.error}
-      warning={done ? dnsNote(opt.dnsEnabled, done.dnsProblem, host) : undefined}
+      warning={[done && dnsNote(opt.dnsEnabled, done.dnsProblem, hosts), applyApi.data?.cacheProblem].filter(Boolean).join(" ") || undefined}
     >
       <Field
         label="名前"
-        info={<>公開するホスト名の先頭です。<code>&lt;名前&gt;{opt.apiHostSuffix}</code> になり、DNS は作ったときに自動で登録されます。開くと Cloudflare Access のログインが出ます（自分だけ）。CDN と同じ名前は使えません。</>}
+        info={<>公開するホスト名の先頭です。<code>&lt;名前&gt;{opt.apiHostSuffix}</code> になり、DNS は作ったときに自動で登録されます。開くと Cloudflare Access のログインが出ます。CDN と同じ名前は使えません。</>}
         error={showErrors ? errors.name : undefined}
         hint={
           <>
@@ -207,12 +216,20 @@ function Editor({
               https://{form.name.trim() || "<名前>"}
               {opt.apiHostSuffix}
             </Mono>{" "}
-            で公開されます。この環境の中で重複できず、あとから変えられません
+            で出ます（ログインあり）。この環境の中で重複できず、あとから変えられません
           </>
         }
       >
         <input className={`${input} max-w-sm`} value={form.name} disabled={!isNew} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="shop" autoComplete="off" spellCheck={false} />
       </Field>
+
+      <VisibilityField
+        value={form.public}
+        onChange={(v) => setForm({ ...form, public: v })}
+        name="api-visibility"
+        publicHost={publicHost}
+        warning={form.auth === "none" ? "認証が「なし」なので、だれでも関数を呼べます。下の認証を API キーにするか、関数の側で利用者を確かめてください。" : "API キーが合うリクエストだけを関数に渡します。"}
+      />
 
       <fieldset>
         <Legend info={<>パスの先頭（前方一致）ごとに、渡し先の関数を決めます。<code>/api</code> は <code>/api</code> と <code>/api/…</code> に当たり、<code>/apiv2</code> には当たりません。複数当たるときは、長いパスが先です。どれにも当たらないパスは 404 になるので、<code>/</code> を 1 つ入れておくと安全です。</>}>ルート</Legend>
@@ -253,7 +270,7 @@ function Editor({
         <Legend
           info={
             <>
-              API Gateway は Cloudflare Access のログインの後ろにあります。「API キー」にすると、そのうえで API Gateway が <code>x-api-key</code> ヘッダーのキーを確かめ、違えば関数を起こさずに 401 を返します（CDN を通ったリクエストには求めません）。
+              「自分だけ」なら、Cloudflare Access のログインの後ろにあります。「API キー」にすると、API Gateway が <code>x-api-key</code> ヘッダーのキーを確かめ、違えば関数を起こさずに 401 を返します（ログインの要る CDN を通ったリクエストには求めません）。
               通ったときは、キーの名前が <code>X-Api-Key-Name</code> で関数に届きます（キーそのものは届きません）。キーは保存したあと、下の「API キー」で作ります。
               ブラウザの JavaScript に書いたキーは誰でも見られるので、ブラウザから呼ぶ API の利用者の確認は、関数側（ログインなど）で行ってください。
             </>
@@ -264,7 +281,7 @@ function Editor({
         <div className="flex flex-wrap gap-2">
           {(
             [
-              ["none", "なし", "ログインした人なら呼べる（Cloudflare Access）"],
+              ["none", "なし", form.public ? "だれでも呼べる" : "ログインした人なら呼べる（Cloudflare Access）"],
               ["api_key", "API キー", "x-api-key のキーが当たったときだけ関数に渡す"],
             ] as const
           ).map(([value, label, note]) => (
@@ -349,7 +366,7 @@ function KeysPanel({ api, onChange }: { api: Api; onChange: (api: Api) => void }
               </button>
             </div>
             <p className="mt-2 text-xs text-muted">
-              使い方: <code>curl -H "x-api-key: {shown.key.slice(0, 12)}…" https://{api.host}/</code>
+              使い方: <code>curl -H "x-api-key: {shown.key.slice(0, 12)}…" https://{api.publicHost || api.host}/</code>
             </p>
           </div>
         )}
