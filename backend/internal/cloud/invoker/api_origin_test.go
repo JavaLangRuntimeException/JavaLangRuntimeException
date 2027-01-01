@@ -65,20 +65,20 @@ func TestViaCDNSkipsAPIKey(t *testing.T) {
 		req.Header.Set(service.HeaderAuth, service.AuthAPIKey)
 		req.Header.Set(service.HeaderAPIKeys, "ci="+meta.Hash)
 		if sig != "" {
-			req.Header.Set(HeaderViaCDN, sig)
+			req.Header.Set(HeaderVia, sig)
 		}
 		rec := httptest.NewRecorder()
 		inv.ServeHTTP(rec, req)
 		return rec.Code
 	}
-	if code := send(inv.signCDN("shop-apigw-cloud.taramanji.com", now)); code != 200 {
+	if code := send(Sign(inv.c.InternalSecret, Via{Kind: ViaLogin, Host: "x"}, "shop-apigw-cloud.taramanji.com", now)); code != 200 {
 		t.Fatalf("CDN から: %d", code)
 	}
 	for name, sig := range map[string]string{
 		"なし":       "",
 		"偽物":       "1.deadbeef",
-		"ほかのホスト名宛": inv.signCDN("other-apigw-cloud.taramanji.com", now),
-		"古い":       inv.signCDN("shop-apigw-cloud.taramanji.com", now.Add(-2*time.Minute)),
+		"ほかのホスト名宛": Sign(inv.c.InternalSecret, Via{Kind: ViaLogin, Host: "x"}, "other-apigw-cloud.taramanji.com", now),
+		"古い":       Sign(inv.c.InternalSecret, Via{Kind: ViaLogin, Host: "x"}, "shop-apigw-cloud.taramanji.com", now.Add(-2*time.Minute)),
 		"形がおかしい":   "abc",
 	} {
 		if code := send(sig); code != http.StatusUnauthorized {
@@ -86,7 +86,7 @@ func TestViaCDNSkipsAPIKey(t *testing.T) {
 		}
 	}
 	// 鍵がなければ、署名があっても API キーを求める
-	sig := inv.signCDN("shop-apigw-cloud.taramanji.com", now)
+	sig := Sign(inv.c.InternalSecret, Via{Kind: ViaLogin, Host: "x"}, "shop-apigw-cloud.taramanji.com", now)
 	inv.c.InternalSecret = nil
 	if code := send(sig); code != http.StatusUnauthorized {
 		t.Fatalf("鍵なし: %d", code)
@@ -96,16 +96,17 @@ func TestViaCDNSkipsAPIKey(t *testing.T) {
 // CDN から渡し直すときに、署名を付ける（利用者が付けてきた値は消して付け直す）
 func TestAPIOriginSigns(t *testing.T) {
 	got := make(chan string, 1)
-	envoy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got <- r.Header.Get(HeaderViaCDN) }))
+	envoy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got <- r.Header.Get(HeaderVia) }))
 	defer envoy.Close()
 	u, _ := url.Parse(envoy.URL)
 	inv := New(Config{Scaler: &fakeScaler{fns: map[string]*gateway.FunctionState{}}, Upstream: func(string) *url.URL { return u }, IdleTimeout: time.Minute,
 		ColdStartTimeout: time.Second, GatewayURL: u, APIHost: func(n string) string { return n + "-apigw-cloud.taramanji.com" }, InternalSecret: []byte("k")})
 	req := httptest.NewRequest(http.MethodGet, "https://vrst-cdn-cloud.taramanji.com/api", nil)
 	req.Header.Set(service.HeaderAPIOrigin, "backend")
-	req.Header.Set(HeaderViaCDN, "forged")
+	req.Header.Set(HeaderVia, "forged")
 	inv.ServeHTTP(httptest.NewRecorder(), req)
-	if sig := <-got; !inv.verifyCDN(sig, "backend-apigw-cloud.taramanji.com") {
-		t.Fatalf("署名: %q", sig)
+	sig := <-got
+	if v, ok := Verify(inv.c.InternalSecret, sig, "backend-apigw-cloud.taramanji.com", time.Now()); !ok || v != (Via{Kind: ViaLogin, Host: "vrst-cdn-cloud.taramanji.com"}) {
+		t.Fatalf("署名: %q %+v", sig, v)
 	}
 }

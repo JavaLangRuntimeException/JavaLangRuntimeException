@@ -28,6 +28,8 @@ export type FunctionForm = {
   buckets: string[];
   /** 環境変数に入れるシークレット */
   secrets: SecretRow[];
+  /** つなぐキュー（入れる・自分で取り出す） */
+  queues: string[];
 };
 
 type ApiType = { name: string; cpuMillis: bigint | number; memory: bigint | number };
@@ -52,6 +54,7 @@ export function emptyForm(types: readonly TypeOption[]): FunctionForm {
     databases: [],
     buckets: [],
     secrets: [],
+    queues: [],
   };
 }
 
@@ -79,6 +82,7 @@ type ApiSpec = {
   databases: readonly string[];
   buckets: readonly string[];
   secrets: readonly { name: string; secret: string }[];
+  queues?: readonly string[];
 };
 
 export function formOf(spec: ApiSpec): FunctionForm {
@@ -95,6 +99,7 @@ export function formOf(spec: ApiSpec): FunctionForm {
     databases: [...spec.databases],
     buckets: [...spec.buckets],
     secrets: spec.secrets.map((s) => ({ name: s.name, secret: s.secret })),
+    queues: [...(spec.queues ?? [])],
   };
 }
 
@@ -112,6 +117,7 @@ export function specOf(form: FunctionForm) {
     notify: form.notify,
     databases: form.databases,
     buckets: form.buckets,
+    queues: form.queues,
     secrets: form.secrets.filter((s) => s.name.trim() !== "" || s.secret !== "").map((s) => ({ name: s.name.trim(), secret: s.secret })),
   };
 }
@@ -175,24 +181,25 @@ export type RouteRow = { path: string; function: string };
 export type ApiAuth = "none" | "api_key";
 
 /** corsOrigins は 1 行に 1 つ（https://x-storage-cloud.taramanji.com・http://localhost:5173・*） */
-export type ApiForm = { name: string; routes: RouteRow[]; auth: ApiAuth; corsOrigins: string };
+export type ApiForm = { name: string; routes: RouteRow[]; auth: ApiAuth; corsOrigins: string; /** ログインなしのホスト名でも出す */ public: boolean };
 
 /** 新しく作るときは、全部のパス（/）を 1 つの関数に渡すところから始める */
 export function emptyApiForm(functions: readonly string[]): ApiForm {
-  return { name: "", routes: [{ path: "/", function: functions[0] ?? "" }], auth: "none", corsOrigins: "" };
+  return { name: "", routes: [{ path: "/", function: functions[0] ?? "" }], auth: "none", corsOrigins: "", public: false };
 }
 
-export function apiFormOf(spec: { name: string; routes: readonly { path: string; function: string }[]; auth?: string; corsOrigins?: readonly string[] }): ApiForm {
+export function apiFormOf(spec: { name: string; routes: readonly { path: string; function: string }[]; auth?: string; corsOrigins?: readonly string[]; public?: boolean }): ApiForm {
   return {
     name: spec.name,
     routes: spec.routes.map((r) => ({ path: r.path, function: r.function })),
     auth: spec.auth === "api_key" ? "api_key" : "none",
     corsOrigins: (spec.corsOrigins ?? []).join("\n"),
+    public: spec.public === true,
   };
 }
 
 export function apiSpecOf(form: ApiForm) {
-  return { name: form.name.trim(), routes: form.routes.map((r) => ({ path: r.path.trim(), function: r.function })), auth: form.auth, corsOrigins: originsOf(form.corsOrigins) };
+  return { name: form.name.trim(), routes: form.routes.map((r) => ({ path: r.path.trim(), function: r.function })), auth: form.auth, corsOrigins: originsOf(form.corsOrigins), public: form.public };
 }
 
 /** 1 行に 1 つのオリジンを、小文字・末尾の / なし・重複なしにする */
@@ -244,8 +251,10 @@ export type DistributionForm = {
   cacheSeconds: string;
   spa: boolean;
   behaviors: BehaviorForm[];
-  /** 独自ドメイン（<ラベル>.taramanji.com）。CDN を作ったあとに足せる */
+  /** 前からある独自ドメイン。外すだけ（新しくは Domains で向ける） */
   aliases: string[];
+  /** ログインなしのホスト名でも出す */
+  public: boolean;
 };
 
 /** キャッシュの長さの選択肢（秒）。自由に入れることもできる */
@@ -261,7 +270,7 @@ export const cachePresets = [
 export const MAX_BEHAVIORS = 15;
 
 export function emptyDistributionForm(buckets: readonly string[]): DistributionForm {
-  return { name: "", originType: "bucket", origin: buckets[0] ?? "", cacheSeconds: "300", spa: false, behaviors: [], aliases: [] };
+  return { name: "", originType: "bucket", origin: buckets[0] ?? "", cacheSeconds: "300", spa: false, behaviors: [], aliases: [], public: false };
 }
 
 /** 足すパスの最初の値: API があれば /api → API（キャッシュしない）。なければバケット */
@@ -273,7 +282,7 @@ export function emptyBehavior(buckets: readonly string[], apis: readonly string[
 
 type OriginSpec = { originType: string; origin: string; cacheSeconds: number; spa: boolean };
 
-export function distributionFormOf(spec: OriginSpec & { name: string; behaviors?: (OriginSpec & { path: string })[]; aliases?: readonly string[] }): DistributionForm {
+export function distributionFormOf(spec: OriginSpec & { name: string; behaviors?: (OriginSpec & { path: string })[]; aliases?: readonly string[]; public?: boolean }): DistributionForm {
   const type = (t: string): OriginType => (t === "api" ? "api" : "bucket");
   return {
     name: spec.name,
@@ -283,6 +292,7 @@ export function distributionFormOf(spec: OriginSpec & { name: string; behaviors?
     spa: spec.spa,
     behaviors: (spec.behaviors ?? []).map((b) => ({ path: b.path, originType: type(b.originType), origin: b.origin, cacheSeconds: String(b.cacheSeconds), spa: b.spa })),
     aliases: [...(spec.aliases ?? [])],
+    public: spec.public === true,
   };
 }
 
@@ -309,6 +319,7 @@ export function distributionSpecOf(form: DistributionForm) {
       spa: b.originType === "bucket" && b.spa,
     })),
     aliases: form.aliases,
+    public: form.public,
   };
 }
 
@@ -394,8 +405,8 @@ export function envToken(name: string): string {
 }
 
 /** つないだ関数に入る環境変数の接頭辞（DB_MAIN_ / BUCKET_SITE_） */
-export function envPrefix(kind: "database" | "bucket", name: string): string {
-  return `${kind === "database" ? "DB" : "BUCKET"}_${envToken(name)}_`;
+export function envPrefix(kind: "database" | "bucket" | "queue", name: string): string {
+  return `${kind === "database" ? "DB" : kind === "bucket" ? "BUCKET" : "QUEUE"}_${envToken(name)}_`;
 }
 
 const engineLabels: Record<string, string> = { postgres: "PostgreSQL", redis: "Redis" };

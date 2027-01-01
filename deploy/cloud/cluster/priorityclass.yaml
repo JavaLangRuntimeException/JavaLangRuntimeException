@@ -8,3 +8,13 @@ value: -100
 preemptionPolicy: Never
 globalDefault: false
 description: taramanji cloud のアプリ（taramanji.com・gws より先に追い出される）
+---
+# Web アプリのビルドの優先度。関数（cloud-workload）よりも低い: メモリが足りなければ、ビルドから止める（Job がやり直す）
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: cloud-build
+value: -200
+preemptionPolicy: Never
+globalDefault: false
+description: taramanji cloud の Web アプリのビルド（いちばん先に追い出される）

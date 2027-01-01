@@ -1,0 +1,62 @@
+# オペレーター（cloud-ctl）: 落ちたサーバーの理由とログを読み、Deployment の変化を watch する。
+# Deployment・Service・Secret を作る・消すのは cluster/rbac.yaml の ClusterRole cloud-ctl に入っている
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cloud-ctl
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["watch"]
+  - apiGroups: [""]
+    resources: ["pods", "pods/log"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cloud-ctl
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: cloud-ctl }
+subjects:
+  - { kind: ServiceAccount, name: cloud-ctl, namespace: taramanji-cloud }
+---
+# API Gateway（cloud-gw）: 台数と、最後のリクエストの時刻の注釈だけ。コンソールの API（cloud-api）: 容量とログを読むだけ。
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cloud-gw
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "patch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments/scale"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cloud-gw
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: cloud-gw }
+subjects:
+  - { kind: ServiceAccount, name: cloud-gw, namespace: taramanji-cloud }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cloud-api
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "resourcequotas"]
+    verbs: ["get", "list"]
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cloud-api
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: cloud-api }
+subjects:
+  - { kind: ServiceAccount, name: cloud-api, namespace: taramanji-cloud }

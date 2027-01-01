@@ -143,6 +143,92 @@ type DeleteSecretInput struct {
 	Revision string
 }
 
+type ListWebAppsInput struct{}
+
+type PreviewWebAppInput struct {
+	Spec *WebAppSpec
+}
+
+type ApplyWebAppInput struct {
+	Spec     *WebAppSpec
+	Yaml     string
+	Revision string
+}
+
+type DeleteWebAppInput struct {
+	Name     string
+	Revision string
+}
+
+type ListWebAppBuildsInput struct {
+	Name string
+}
+
+type GetWebAppBuildLogInput struct {
+	Name   string
+	Build  string
+	Server bool
+}
+
+type RebuildWebAppInput struct {
+	Name   string
+	Branch string
+}
+
+type PinWebAppBuildInput struct {
+	Name   string
+	Branch string
+	Build  string
+}
+
+type ListDomainsInput struct{}
+
+type ApplyDomainInput struct {
+	Spec     *DomainSpec
+	Revision string
+}
+
+type DeleteDomainInput struct {
+	Name     string
+	Revision string
+}
+
+type ListQueuesInput struct{}
+
+type PreviewQueueInput struct {
+	Spec *QueueSpec
+}
+
+type ApplyQueueInput struct {
+	Spec     *QueueSpec
+	Yaml     string
+	Revision string
+}
+
+type DeleteQueueInput struct {
+	Name     string
+	Revision string
+}
+
+type ListQueueMessagesInput struct {
+	Name string
+	Dead bool
+}
+
+type SendQueueMessageInput struct {
+	Name string
+	Body string
+}
+
+type RedriveQueueInput struct {
+	Name string
+}
+
+type PurgeQueueInput struct {
+	Name string
+	Dead bool
+}
+
 type ListDeploymentsInput struct{}
 
 type SyncAlertsInput struct{}
@@ -169,29 +255,39 @@ type GetCapacityOutput struct {
 }
 
 type GetHostingOptionsOutput struct {
-	InstanceTypes      []*InstanceType   `json:"instance_types"`
-	AlertPresets       []*AlertPreset    `json:"alert_presets"`
-	NotifyChannels     []string          `json:"notify_channels"`
-	MinCpuMillis       int64             `json:"min_cpu_millis"`
-	MaxCpuMillis       int64             `json:"max_cpu_millis"`
-	MinMemory          int64             `json:"min_memory"`
-	MaxMemory          int64             `json:"max_memory"`
-	StoreEnabled       bool              `json:"store_enabled"`
-	AlertsEnabled      bool              `json:"alerts_enabled"`
-	Repository         string            `json:"repository"`
-	Directory          string            `json:"directory"`
-	IdleTimeoutSeconds int32             `json:"idle_timeout_seconds"`
-	HostSuffix         string            `json:"host_suffix"`
-	ApiHostSuffix      string            `json:"api_host_suffix"`
-	CdnHostSuffix      string            `json:"cdn_host_suffix"`
-	StorageHostSuffix  string            `json:"storage_host_suffix"`
-	CustomDomainZone   string            `json:"custom_domain_zone"`
-	CachePurgeEnabled  bool              `json:"cache_purge_enabled"`
-	InstanceFamilies   []*InstanceFamily `json:"instance_families"`
-	StorageEnabled     bool              `json:"storage_enabled"`
-	DnsEnabled         bool              `json:"dns_enabled"`
-	DatabasesEnabled   bool              `json:"databases_enabled"`
-	SecretsEnabled     bool              `json:"secrets_enabled"`
+	InstanceTypes       []*InstanceType   `json:"instance_types"`
+	AlertPresets        []*AlertPreset    `json:"alert_presets"`
+	NotifyChannels      []string          `json:"notify_channels"`
+	MinCpuMillis        int64             `json:"min_cpu_millis"`
+	MaxCpuMillis        int64             `json:"max_cpu_millis"`
+	MinMemory           int64             `json:"min_memory"`
+	MaxMemory           int64             `json:"max_memory"`
+	StoreEnabled        bool              `json:"store_enabled"`
+	AlertsEnabled       bool              `json:"alerts_enabled"`
+	Repository          string            `json:"repository"`
+	Directory           string            `json:"directory"`
+	IdleTimeoutSeconds  int32             `json:"idle_timeout_seconds"`
+	HostSuffix          string            `json:"host_suffix"`
+	ApiHostSuffix       string            `json:"api_host_suffix"`
+	CdnHostSuffix       string            `json:"cdn_host_suffix"`
+	StorageHostSuffix   string            `json:"storage_host_suffix"`
+	CustomDomainZone    string            `json:"custom_domain_zone"`
+	CachePurgeEnabled   bool              `json:"cache_purge_enabled"`
+	InstanceFamilies    []*InstanceFamily `json:"instance_families"`
+	StorageEnabled      bool              `json:"storage_enabled"`
+	DnsEnabled          bool              `json:"dns_enabled"`
+	DatabasesEnabled    bool              `json:"databases_enabled"`
+	SecretsEnabled      bool              `json:"secrets_enabled"`
+	WebAppsEnabled      bool              `json:"web_apps_enabled"`
+	WebHostSuffix       string            `json:"web_host_suffix"`
+	NodeVersions        []string          `json:"node_versions"`
+	DomainZone          string            `json:"domain_zone"`
+	DomainLoginEnabled  bool              `json:"domain_login_enabled"`
+	QueuesEnabled       bool              `json:"queues_enabled"`
+	PublicApiHostSuffix string            `json:"public_api_host_suffix"`
+	PublicCdnHostSuffix string            `json:"public_cdn_host_suffix"`
+	ServerTypes         []string          `json:"server_types"`
+	DefaultServerType   string            `json:"default_server_type"`
 }
 
 type ListFunctionsOutput struct {
@@ -220,8 +316,9 @@ type PreviewApiOutput struct {
 }
 
 type ApplyApiOutput struct {
-	API        *Api   `json:"api"`
-	DnsProblem string `json:"dns_problem"`
+	API          *Api   `json:"api"`
+	DnsProblem   string `json:"dns_problem"`
+	CacheProblem string `json:"cache_problem"`
 }
 
 type DeleteApiOutput struct {
@@ -311,6 +408,84 @@ type UpdateSecretOutput struct {
 	Secret *Secret `json:"secret"`
 }
 
+type ListWebAppsOutput struct {
+	WebApps []*WebApp `json:"web_apps"`
+}
+
+type PreviewWebAppOutput struct {
+	Yaml string `json:"yaml"`
+}
+
+type ApplyWebAppOutput struct {
+	WebApp       *WebApp `json:"web_app"`
+	DnsProblem   string  `json:"dns_problem"`
+	CacheProblem string  `json:"cache_problem"`
+}
+
+type DeleteWebAppOutput struct {
+	DnsProblem   string `json:"dns_problem"`
+	CacheProblem string `json:"cache_problem"`
+}
+
+type ListWebAppBuildsOutput struct {
+	Builds []*WebAppBuild `json:"builds"`
+}
+
+type GetWebAppBuildLogOutput struct {
+	Log string `json:"log"`
+}
+
+type RebuildWebAppOutput struct {
+	WebApp *WebApp `json:"web_app"`
+}
+
+type PinWebAppBuildOutput struct {
+	WebApp *WebApp `json:"web_app"`
+}
+
+type ListDomainsOutput struct {
+	Domains []*Domain `json:"domains"`
+}
+
+type ApplyDomainOutput struct {
+	Domain       *Domain `json:"domain"`
+	DnsProblem   string  `json:"dns_problem"`
+	CacheProblem string  `json:"cache_problem"`
+}
+
+type DeleteDomainOutput struct {
+	DnsProblem   string `json:"dns_problem"`
+	CacheProblem string `json:"cache_problem"`
+}
+
+type ListQueuesOutput struct {
+	Queues []*Queue `json:"queues"`
+}
+
+type PreviewQueueOutput struct {
+	Yaml string `json:"yaml"`
+}
+
+type ApplyQueueOutput struct {
+	Queue *Queue `json:"queue"`
+}
+
+type ListQueueMessagesOutput struct {
+	Messages []*QueueMessage `json:"messages"`
+}
+
+type SendQueueMessageOutput struct {
+	ID string `json:"id"`
+}
+
+type RedriveQueueOutput struct {
+	Count int64 `json:"count"`
+}
+
+type PurgeQueueOutput struct {
+	Count int64 `json:"count"`
+}
+
 type ListDeploymentsOutput struct {
 	Deployments []*Deployment `json:"deployments"`
 	Enabled     bool          `json:"enabled"`
@@ -334,9 +509,10 @@ type Amount struct {
 }
 
 type Api struct {
-	Spec   *ApiSpec `json:"spec"`
-	Source *Source  `json:"source"`
-	Host   string   `json:"host"`
+	Spec       *ApiSpec `json:"spec"`
+	Source     *Source  `json:"source"`
+	Host       string   `json:"host"`
+	PublicHost string   `json:"public_host"`
 }
 
 type ApiKey struct {
@@ -355,6 +531,7 @@ type ApiSpec struct {
 	Auth        string      `json:"auth"`
 	CorsOrigins []string    `json:"cors_origins"`
 	Keys        []*ApiKey   `json:"keys"`
+	Public      bool        `json:"public"`
 }
 
 type Bucket struct {
@@ -405,9 +582,10 @@ type DeploymentEvent struct {
 }
 
 type Distribution struct {
-	Spec   *DistributionSpec `json:"spec"`
-	Source *Source           `json:"source"`
-	Host   string            `json:"host"`
+	Spec       *DistributionSpec `json:"spec"`
+	Source     *Source           `json:"source"`
+	Host       string            `json:"host"`
+	PublicHost string            `json:"public_host"`
 }
 
 type DistributionBehavior struct {
@@ -426,6 +604,21 @@ type DistributionSpec struct {
 	Spa          bool                    `json:"spa"`
 	Behaviors    []*DistributionBehavior `json:"behaviors"`
 	Aliases      []string                `json:"aliases"`
+	Public       bool                    `json:"public"`
+}
+
+type Domain struct {
+	Spec   *DomainSpec `json:"spec"`
+	Source *Source     `json:"source"`
+	Host   string      `json:"host"`
+}
+
+type DomainSpec struct {
+	Name       string `json:"name"`
+	TargetType string `json:"target_type"`
+	Target     string `json:"target"`
+	Branch     string `json:"branch"`
+	Public     bool   `json:"public"`
 }
 
 type EnvVar struct {
@@ -441,6 +634,7 @@ type Function struct {
 	Ready           int32         `json:"ready"`
 	Desired         int32         `json:"desired"`
 	Apis            []string      `json:"apis"`
+	Triggers        []string      `json:"triggers"`
 }
 
 type FunctionSpec struct {
@@ -456,6 +650,7 @@ type FunctionSpec struct {
 	Databases    []string     `json:"databases"`
 	Buckets      []string     `json:"buckets"`
 	Secrets      []*SecretEnv `json:"secrets"`
+	Queues       []string     `json:"queues"`
 }
 
 type InstanceFamily struct {
@@ -486,6 +681,51 @@ type PodUsage struct {
 	CpuUsedMillis int64  `json:"cpu_used_millis"`
 }
 
+type Queue struct {
+	Spec       *QueueSpec `json:"spec"`
+	Source     *Source    `json:"source"`
+	Visible    int64      `json:"visible"`
+	InFlight   int64      `json:"in_flight"`
+	Dead       int64      `json:"dead"`
+	OldestMs   int64      `json:"oldest_ms"`
+	StatsReady bool       `json:"stats_ready"`
+	Functions  []string   `json:"functions"`
+	WebApps    []string   `json:"web_apps"`
+}
+
+type QueueMessage struct {
+	ID          string `json:"id"`
+	Body        string `json:"body"`
+	Binary      bool   `json:"binary"`
+	ContentType string `json:"content_type"`
+	Source      string `json:"source"`
+	Receives    int32  `json:"receives"`
+	SentMs      int64  `json:"sent_ms"`
+	LastError   string `json:"last_error"`
+}
+
+type QueueSource struct {
+	Bucket string   `json:"bucket"`
+	Prefix string   `json:"prefix"`
+	Suffix string   `json:"suffix"`
+	Events []string `json:"events"`
+}
+
+type QueueSpec struct {
+	Name              string         `json:"name"`
+	VisibilitySeconds int32          `json:"visibility_seconds"`
+	MaxReceives       int32          `json:"max_receives"`
+	RetentionDays     int32          `json:"retention_days"`
+	Trigger           *QueueTrigger  `json:"trigger"`
+	Sources           []*QueueSource `json:"sources"`
+}
+
+type QueueTrigger struct {
+	Function    string `json:"function"`
+	Path        string `json:"path"`
+	Concurrency int32  `json:"concurrency"`
+}
+
 type Quota struct {
 	Namespace     string  `json:"namespace"`
 	Memory        *Amount `json:"memory"`
@@ -500,6 +740,7 @@ type Secret struct {
 	Status    string   `json:"status"`
 	Ready     bool     `json:"ready"`
 	Functions []string `json:"functions"`
+	WebApps   []string `json:"web_apps"`
 }
 
 type SecretEnv struct {
@@ -535,6 +776,68 @@ type StorageObject struct {
 	Key        string `json:"key"`
 	Size       int64  `json:"size"`
 	ModifiedMs int64  `json:"modified_ms"`
+}
+
+type WebApp struct {
+	Spec     *WebAppSpec          `json:"spec"`
+	Source   *Source              `json:"source"`
+	Branches []*WebAppBranchState `json:"branches"`
+	Problem  string               `json:"problem"`
+}
+
+type WebAppApi struct {
+	Path string `json:"path"`
+	API  string `json:"api"`
+}
+
+type WebAppBranch struct {
+	Name      string `json:"name"`
+	Public    bool   `json:"public"`
+	AutoBuild bool   `json:"auto_build"`
+	Pin       string `json:"pin"`
+}
+
+type WebAppBranchState struct {
+	Name        string `json:"name"`
+	Host        string `json:"host"`
+	Head        string `json:"head"`
+	Latest      string `json:"latest"`
+	LatestPhase string `json:"latest_phase"`
+	Active      string `json:"active"`
+}
+
+type WebAppBuild struct {
+	Name       string `json:"name"`
+	Branch     string `json:"branch"`
+	Commit     string `json:"commit"`
+	Phase      string `json:"phase"`
+	Message    string `json:"message"`
+	CreatedMs  int64  `json:"created_ms"`
+	StartedMs  int64  `json:"started_ms"`
+	FinishedMs int64  `json:"finished_ms"`
+	Active     bool   `json:"active"`
+}
+
+type WebAppSpec struct {
+	Name           string          `json:"name"`
+	Repository     string          `json:"repository"`
+	TokenSecret    string          `json:"token_secret"`
+	AppRoot        string          `json:"app_root"`
+	NodeVersion    string          `json:"node_version"`
+	InstallCommand string          `json:"install_command"`
+	BuildCommand   string          `json:"build_command"`
+	OutputDir      string          `json:"output_dir"`
+	Spa            bool            `json:"spa"`
+	Env            []*EnvVar       `json:"env"`
+	Secrets        []*SecretEnv    `json:"secrets"`
+	Apis           []*WebAppApi    `json:"apis"`
+	Branches       []*WebAppBranch `json:"branches"`
+	Ssr            bool            `json:"ssr"`
+	StartCommand   string          `json:"start_command"`
+	InstanceType   string          `json:"instance_type"`
+	Databases      []string        `json:"databases"`
+	Buckets        []string        `json:"buckets"`
+	Queues         []string        `json:"queues"`
 }
 
 // ConsoleUsecase は ConsoleService の rpc 1 本につき 1 メソッドを持つ interface。
@@ -573,6 +876,25 @@ type ConsoleUsecase interface {
 	CreateSecret(ctx context.Context, input CreateSecretInput) (*CreateSecretOutput, error)
 	UpdateSecret(ctx context.Context, input UpdateSecretInput) (*UpdateSecretOutput, error)
 	DeleteSecret(ctx context.Context, input DeleteSecretInput) error
+	ListWebApps(ctx context.Context, input ListWebAppsInput) (*ListWebAppsOutput, error)
+	PreviewWebApp(ctx context.Context, input PreviewWebAppInput) (*PreviewWebAppOutput, error)
+	ApplyWebApp(ctx context.Context, input ApplyWebAppInput) (*ApplyWebAppOutput, error)
+	DeleteWebApp(ctx context.Context, input DeleteWebAppInput) (*DeleteWebAppOutput, error)
+	ListWebAppBuilds(ctx context.Context, input ListWebAppBuildsInput) (*ListWebAppBuildsOutput, error)
+	GetWebAppBuildLog(ctx context.Context, input GetWebAppBuildLogInput) (*GetWebAppBuildLogOutput, error)
+	RebuildWebApp(ctx context.Context, input RebuildWebAppInput) (*RebuildWebAppOutput, error)
+	PinWebAppBuild(ctx context.Context, input PinWebAppBuildInput) (*PinWebAppBuildOutput, error)
+	ListDomains(ctx context.Context, input ListDomainsInput) (*ListDomainsOutput, error)
+	ApplyDomain(ctx context.Context, input ApplyDomainInput) (*ApplyDomainOutput, error)
+	DeleteDomain(ctx context.Context, input DeleteDomainInput) (*DeleteDomainOutput, error)
+	ListQueues(ctx context.Context, input ListQueuesInput) (*ListQueuesOutput, error)
+	PreviewQueue(ctx context.Context, input PreviewQueueInput) (*PreviewQueueOutput, error)
+	ApplyQueue(ctx context.Context, input ApplyQueueInput) (*ApplyQueueOutput, error)
+	DeleteQueue(ctx context.Context, input DeleteQueueInput) error
+	ListQueueMessages(ctx context.Context, input ListQueueMessagesInput) (*ListQueueMessagesOutput, error)
+	SendQueueMessage(ctx context.Context, input SendQueueMessageInput) (*SendQueueMessageOutput, error)
+	RedriveQueue(ctx context.Context, input RedriveQueueInput) (*RedriveQueueOutput, error)
+	PurgeQueue(ctx context.Context, input PurgeQueueInput) (*PurgeQueueOutput, error)
 	ListDeployments(ctx context.Context, input ListDeploymentsInput) (*ListDeploymentsOutput, error)
 	SyncAlerts(ctx context.Context, input SyncAlertsInput) (*SyncAlertsOutput, error)
 }

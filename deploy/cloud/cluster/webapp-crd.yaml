@@ -1,0 +1,177 @@
+# Web アプリ（AWS の Amplify Hosting にあたる）の CRD。オペレーター（cloud-ctl の中の internal/cloud/webapp）が見て、ビルドと配信をする。
+#   WebApp:      定義。アプリ用のリポジトリの <環境>/webapps/<名前>.yaml を、デプロイヤーが入れる
+#   WebAppBuild: 1 回分のビルド。オペレーターが作る（手では作らない）。spec は変えられない
+# 名前・リポジトリ・パスなどの決まりは backend/internal/cloud/domain/service/webapp.go と同じ（ここは最後の守り）。
+# Prune=false: 定義ごと消すと全部の Web アプリが消えるので、このファイルを消しても Argo CD には消させない
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: webapps.cloud.taramanji.com
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  group: cloud.taramanji.com
+  scope: Namespaced
+  names: { kind: WebApp, listKind: WebAppList, plural: webapps, singular: webapp, categories: [taramanji] }
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - { name: Repository, type: string, jsonPath: .spec.repository }
+        - { name: Branches, type: string, jsonPath: ".spec.branches[*].name" }
+        - { name: Active, type: string, jsonPath: ".status.branches[*].active" }
+        - { name: Message, type: string, jsonPath: .status.message, priority: 1 }
+        - { name: Age, type: date, jsonPath: .metadata.creationTimestamp }
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          x-kubernetes-validations:
+            - rule: "self.metadata.name.size() <= 28 && !self.metadata.name.contains('--')"
+              message: 名前は 28 文字までで、-- は使えません
+          properties:
+            spec:
+              type: object
+              required: [repository, nodeVersion, branches]
+              properties:
+                repository: { type: string, maxLength: 140, pattern: "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$" }
+                tokenSecret: { type: string, maxLength: 40 }
+                appRoot:
+                  type: string
+                  maxLength: 200
+                  x-kubernetes-validations:
+                    - { rule: "!self.startsWith('/') && !self.split('/').exists(p, p == '..')", message: リポジトリの中の相対パスにしてください }
+                nodeVersion: { type: string, enum: ["24", "22"] }
+                installCommand: { type: string, maxLength: 1000 }
+                buildCommand: { type: string, maxLength: 1000 }
+                outputDir:
+                  type: string
+                  maxLength: 200
+                  x-kubernetes-validations:
+                    - { rule: "!self.startsWith('/') && !self.split('/').exists(p, p == '..')", message: アプリの場所からの相対パスにしてください }
+                spa: { type: boolean, default: false }
+                # SSR: ビルドしたものを Node.js のサーバーとして動かす
+                ssr: { type: boolean, default: false }
+                startCommand: { type: string, maxLength: 1000 }
+                instanceType: { type: string, maxLength: 20 }
+                databases: { type: array, maxItems: 50, items: { type: string, maxLength: 40 } }
+                buckets: { type: array, maxItems: 50, items: { type: string, maxLength: 40 } }
+                queues: { type: array, maxItems: 50, items: { type: string, maxLength: 40 } }
+                env:
+                  type: array
+                  maxItems: 100
+                  x-kubernetes-list-type: map
+                  x-kubernetes-list-map-keys: [name]
+                  items:
+                    type: object
+                    required: [name, value]
+                    properties:
+                      name: { type: string, maxLength: 200, pattern: "^[A-Za-z_][A-Za-z0-9_]*$" }
+                      value: { type: string }
+                secrets:
+                  type: array
+                  maxItems: 50
+                  x-kubernetes-list-type: map
+                  x-kubernetes-list-map-keys: [name]
+                  items:
+                    type: object
+                    required: [name, secret]
+                    properties:
+                      name: { type: string, maxLength: 200, pattern: "^[A-Za-z_][A-Za-z0-9_]*$" }
+                      secret: { type: string, maxLength: 40 }
+                apis:
+                  type: array
+                  maxItems: 15
+                  x-kubernetes-list-type: map
+                  x-kubernetes-list-map-keys: [path]
+                  items:
+                    type: object
+                    required: [path, api]
+                    properties:
+                      path: { type: string, maxLength: 200, pattern: "^/." }
+                      api: { type: string, maxLength: 40 }
+                branches:
+                  type: array
+                  minItems: 1
+                  maxItems: 10
+                  x-kubernetes-list-type: map
+                  x-kubernetes-list-map-keys: [name]
+                  items:
+                    type: object
+                    required: [name]
+                    properties:
+                      name: { type: string, maxLength: 100, pattern: "^[A-Za-z0-9][A-Za-z0-9._/-]*$" }
+                      # 公開（ログインなし）は、はっきり書いたときだけ
+                      public: { type: boolean, default: false }
+                      autoBuild: { type: boolean, default: true }
+                      rebuild: { type: string, maxLength: 64 }
+                      pin: { type: string, maxLength: 63 }
+            status:
+              type: object
+              properties:
+                message: { type: string }
+                branches:
+                  type: array
+                  items:
+                    type: object
+                    required: [name, host]
+                    properties:
+                      name: { type: string }
+                      host: { type: string }
+                      head: { type: string }
+                      latest: { type: string }
+                      active: { type: string }
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: webappbuilds.cloud.taramanji.com
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  group: cloud.taramanji.com
+  scope: Namespaced
+  names: { kind: WebAppBuild, listKind: WebAppBuildList, plural: webappbuilds, singular: webappbuild, categories: [taramanji] }
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - { name: WebApp, type: string, jsonPath: .spec.webApp }
+        - { name: Branch, type: string, jsonPath: .spec.branch }
+        - { name: Commit, type: string, jsonPath: .spec.commit }
+        - { name: Phase, type: string, jsonPath: .status.phase }
+        - { name: Age, type: date, jsonPath: .metadata.creationTimestamp }
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          properties:
+            spec:
+              type: object
+              required: [webApp, branch, commit]
+              x-kubernetes-validations:
+                - { rule: "self == oldSelf", message: ビルドの定義は変えられません }
+              properties:
+                webApp: { type: string, maxLength: 28 }
+                branch: { type: string, maxLength: 100 }
+                commit: { type: string, pattern: "^[0-9a-f]{40}$" }
+                rebuild: { type: string, maxLength: 64 }
+                ssr: { type: boolean }
+                nodeVersion: { type: string, maxLength: 4 }
+            status:
+              type: object
+              x-kubernetes-validations:
+                # 終わったビルドは、動いている状態に戻らない
+                - rule: "!has(oldSelf.phase) || !(oldSelf.phase in ['Succeeded', 'Failed', 'Superseded']) || (has(self.phase) && self.phase == oldSelf.phase)"
+                  message: 終わったビルドの段階は変えられません
+              properties:
+                phase: { type: string, enum: [Queued, Running, Succeeded, Failed, Superseded] }
+                message: { type: string }
+                startedAt: { type: string, format: date-time }
+                finishedAt: { type: string, format: date-time }

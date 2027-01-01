@@ -1,7 +1,7 @@
 // サービスの一覧。上の「サービス」メニュー・左のナビ・ホームのカード・パンくずが、ここを見る。
 // 画面を足すときはここと app/router.tsx に足す
 
-export type ServiceId = "home" | "functions" | "apis" | "cdn" | "storage" | "databases" | "secrets" | "capacity" | "metrics" | "guide";
+export type ServiceId = "home" | "functions" | "apis" | "cdn" | "webapps" | "domains" | "queues" | "storage" | "databases" | "secrets" | "capacity" | "metrics" | "guide";
 
 export type Service = {
   id: ServiceId;
@@ -15,7 +15,7 @@ export type ServiceGroup = { label: string; services: Service[] };
 
 export const home: Service = { id: "home", to: "/", label: "Console Home", description: "環境と部品の状態" };
 
-// 分類は AWS のコンソールと同じ並び（Compute → Networking → Storage → Database → Security → Management → Help）。名前は英語（AWS と同じ）、説明は日本語
+// 分類は AWS のコンソールと同じ並び（Compute → Networking → Storage → Database → Security → Application Integration→ Management → Help）。名前は英語（AWS と同じ）、説明は日本語
 export const serviceGroups: ServiceGroup[] = [
   {
     label: "Compute",
@@ -26,6 +26,8 @@ export const serviceGroups: ServiceGroup[] = [
     services: [
       { id: "apis", to: "/apis", label: "API Gateway", description: "ホスト名とパスを関数に結びつける" },
       { id: "cdn", to: "/cdn", label: "CDN", description: "バケットや関数を公開し、キャッシュさせる" },
+      { id: "webapps", to: "/webapps", label: "Web Apps", description: "GitHub に push するたびに、サイトをビルドして配る" },
+      { id: "domains", to: "/domains", label: "Domains", description: "taramanji.com のサブドメインを向ける" },
     ],
   },
   {
@@ -39,6 +41,10 @@ export const serviceGroups: ServiceGroup[] = [
   {
     label: "Security, Identity & Compliance",
     services: [{ id: "secrets", to: "/secrets", label: "Secrets Manager", description: "パスワードやトークンを暗号化して関数に渡す" }],
+  },
+  {
+    label: "Application Integration",
+    services: [{ id: "queues", to: "/queues", label: "Queues", description: "メッセージをためて、関数を順番に呼ぶ" }],
   },
   {
     label: "Management",

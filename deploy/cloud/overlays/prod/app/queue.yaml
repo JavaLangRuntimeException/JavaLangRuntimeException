@@ -1,0 +1,139 @@
+# キュー（cloud-queue）: メッセージを共有の PostgreSQL に置き、関数を API Gateway（cloud-gw）を通して呼ぶ。
+# cloud-api と同じイメージを CLOUD_MODE=queue で動かす。アプリを置く本番だけ
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cloud-queue
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloud-queue
+  labels:
+    app.kubernetes.io/name: cloud-queue
+    app.kubernetes.io/part-of: taramanji-cloud
+spec:
+  # 取り出しは PostgreSQL の SKIP LOCKED で取り合うので、入れ替えのあいだ 2 台になっても二重に呼ばない
+  replicas: 1
+  revisionHistoryLimit: 5
+  strategy:
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cloud-queue
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cloud-queue
+        app.kubernetes.io/part-of: taramanji-cloud
+        tags.datadoghq.com/env: prod
+        tags.datadoghq.com/service: cloud-queue
+      annotations:
+        ad.datadoghq.com/app.logs: '[{"source":"go","service":"cloud-queue"}]'
+    spec:
+      serviceAccountName: cloud-queue
+      automountServiceAccountToken: true
+      enableServiceLinks: false
+      # 呼んでいる途中の関数（最長 120 秒）を待ってから止まる
+      terminationGracePeriodSeconds: 160
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: app
+          image: taramanji/cloud
+          ports:
+            - { name: http, containerPort: 8080 }
+          env:
+            - { name: CLOUD_MODE, value: queue }
+            - { name: APP_ENV, value: prod }
+            - { name: PORT, value: ":8080" }
+            - name: POD_NAMESPACE
+              valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+            - name: DD_AGENT_HOST
+              valueFrom: { fieldRef: { fieldPath: status.hostIP } }
+            - name: DD_ENV
+              valueFrom: { fieldRef: { fieldPath: "metadata.labels['tags.datadoghq.com/env']" } }
+            - name: DD_SERVICE
+              valueFrom: { fieldRef: { fieldPath: "metadata.labels['tags.datadoghq.com/service']" } }
+            - name: DD_VERSION
+              valueFrom: { fieldRef: { fieldPath: "metadata.labels['tags.datadoghq.com/version']" } }
+            - { name: DD_LOGS_INJECTION, value: "true" }
+            - { name: DD_TRACE_SPAN_ATTRIBUTE_SCHEMA, value: v1 }
+            - name: GOMEMLIMIT
+              valueFrom: { resourceFieldRef: { resource: limits.memory } }
+            - { name: APPS_NAMESPACE, value: taramanji-cloud-apps }
+            # トークンと、キュー専用のデータベースのパスワードを導く鍵
+            - name: STORAGE_MASTER_KEY
+              valueFrom: { secretKeyRef: { name: cloud-storage-key, key: STORAGE_MASTER_KEY } }
+            # 関数を呼ぶリクエストの署名の鍵（cloud-gw と同じ）
+            - name: GATEWAY_INTERNAL_SECRET
+              valueFrom: { secretKeyRef: { name: cloud-api-env, key: GATEWAY_INTERNAL_SECRET } }
+          # 初めてのときは、コントローラーがデータベースを作るまで待ち受けない
+          startupProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 2
+            failureThreshold: 90
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 10m, memory: 24Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cloud-queue
+  labels:
+    app.kubernetes.io/name: cloud-queue
+spec:
+  selector:
+    app.kubernetes.io/name: cloud-queue
+  ports:
+    - { name: http, port: 8080, targetPort: http }
+---
+# 受けるのは、コンソールの API・ストレージ（変更の通知）・この環境の関数・SSR のサーバーから（どれもトークンが要る）
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: to-cloud-queue
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: cloud-queue }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - { key: app.kubernetes.io/name, operator: In, values: [cloud-api, cloud-storage] }
+        - namespaceSelector: { matchLabels: { cloud.taramanji.com/tier: function, cloud.taramanji.com/registry: taramanji-cloud-apps } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: taramanji-cloud-web } }
+      ports:
+        - { port: 8080 }
+---
+# キューから関数を呼ぶ口
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: queue-to-cloud-gw
+spec:
+  podSelector:
+    matchLabels: { app.kubernetes.io/name: cloud-gw }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app.kubernetes.io/name: cloud-queue } }
+      ports:
+        - { port: 8080 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/domain/gateway"
 	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/domain/service"
@@ -25,6 +26,10 @@ func (u *ConsoleUsecaseImpl) GetHostingOptions(_ context.Context, _ GetHostingOp
 		CustomDomainZone: u.customDomainZone(), CachePurgeEnabled: u.d.Purger != nil,
 		StorageEnabled: u.d.Objects != nil, DnsEnabled: u.d.DNS != nil, DatabasesEnabled: u.d.DatabasesEnabled,
 		SecretsEnabled: u.d.Sealer != nil,
+		WebAppsEnabled: u.d.Apps != nil && u.d.WebApps != nil, WebHostSuffix: u.d.APITarget.Suffix(service.HostWeb), NodeVersions: service.NodeVersions,
+		DomainZone: u.domainZone(), DomainLoginEnabled: u.d.Access != nil, QueuesEnabled: u.d.Apps != nil && u.d.Queues != nil,
+		PublicApiHostSuffix: u.d.APITarget.Suffix(service.HostOpenAPI), PublicCdnHostSuffix: u.d.APITarget.Suffix(service.HostEdge),
+		ServerTypes: service.ServerTypes(), DefaultServerType: service.DefaultServerType,
 	}
 	for _, t := range service.InstanceTypes {
 		out.InstanceTypes = append(out.InstanceTypes, &InstanceType{Name: t.Name, Family: service.FamilyOf(t.Name), Memory: t.MemoryBytes, CpuMillis: t.CPUMillis})
@@ -87,7 +92,7 @@ func functionSpecOf(s *FunctionSpec) service.FunctionSpec {
 		return service.FunctionSpec{}
 	}
 	out := service.FunctionSpec{Name: s.Name, Image: s.Image, Port: s.Port, InstanceType: s.InstanceType,
-		CPUMillis: s.CpuMillis, MemoryBytes: s.Memory, Alerts: s.Alerts, Notify: s.Notify, Databases: s.Databases, Buckets: s.Buckets}
+		CPUMillis: s.CpuMillis, MemoryBytes: s.Memory, Alerts: s.Alerts, Notify: s.Notify, Databases: s.Databases, Buckets: s.Buckets, Queues: s.Queues}
 	for _, e := range s.Env {
 		if e != nil {
 			out.Env = append(out.Env, service.EnvVar{Name: e.Name, Value: e.Value})
@@ -103,7 +108,7 @@ func functionSpecOf(s *FunctionSpec) service.FunctionSpec {
 
 func functionSpecOut(s service.FunctionSpec) *FunctionSpec {
 	out := &FunctionSpec{Name: s.Name, Image: s.Image, Port: s.Port, InstanceType: s.InstanceType,
-		CpuMillis: s.CPUMillis, Memory: s.MemoryBytes, Env: []*EnvVar{}, Alerts: s.Alerts, Notify: s.Notify, Databases: s.Databases, Buckets: s.Buckets,
+		CpuMillis: s.CPUMillis, Memory: s.MemoryBytes, Env: []*EnvVar{}, Alerts: s.Alerts, Notify: s.Notify, Databases: s.Databases, Buckets: s.Buckets, Queues: s.Queues,
 		Secrets: []*SecretEnv{}}
 	for _, e := range s.Env {
 		out.Env = append(out.Env, &EnvVar{Name: e.Name, Value: e.Value})
@@ -117,7 +122,7 @@ func functionSpecOut(s service.FunctionSpec) *FunctionSpec {
 // functionOf はリポジトリの YAML と、クラスターの状態（なければ nil）から関数を作る。
 // 手で push した YAML が読めないときも一覧から消さず、problem に理由を入れる
 func (u *ConsoleUsecaseImpl) functionOf(f gateway.ResourceFile, w *gateway.Workload, apis []string) *Function {
-	fn := &Function{Spec: &FunctionSpec{Name: f.Name, Env: []*EnvVar{}, Alerts: []string{}, Notify: []string{}, Databases: []string{}, Buckets: []string{}, Secrets: []*SecretEnv{}}, Apis: apis,
+	fn := &Function{Spec: &FunctionSpec{Name: f.Name, Env: []*EnvVar{}, Alerts: []string{}, Notify: []string{}, Databases: []string{}, Buckets: []string{}, Queues: []string{}, Secrets: []*SecretEnv{}}, Apis: apis, Triggers: []string{},
 		Source: &Source{Yaml: f.YAML, Revision: f.Revision, URL: u.d.Apps.URL(gateway.KindFunctions, f.Name)}}
 	if fn.Apis == nil {
 		fn.Apis = []string{}
@@ -191,10 +196,16 @@ func (u *ConsoleUsecaseImpl) ListFunctions(ctx context.Context, _ ListFunctionsI
 	if err != nil {
 		return nil, storeErr(err)
 	}
-	ws, used := u.workloads(ctx), apisOf(apis)
+	queues, err := u.queueSpecs(ctx)
+	if err != nil {
+		return nil, storeErr(err)
+	}
+	ws, used, triggers := u.workloads(ctx), apisOf(apis), queuesUsing(queues, service.QueueSpec.Functions)
 	out := &ListFunctionsOutput{Functions: []*Function{}}
 	for _, f := range files {
-		out.Functions = append(out.Functions, u.functionOf(f, ws[f.Name], used[f.Name]))
+		fn := u.functionOf(f, ws[f.Name], used[f.Name])
+		fn.Triggers = append(fn.Triggers, triggers[f.Name]...)
+		out.Functions = append(out.Functions, fn)
 	}
 	sort.Slice(out.Functions, func(i, j int) bool { return out.Functions[i].Spec.Name < out.Functions[j].Spec.Name })
 	return out, nil
@@ -268,6 +279,13 @@ func (u *ConsoleUsecaseImpl) DeleteFunction(ctx context.Context, in DeleteFuncti
 	if used := apisOf(apis)[in.Name]; len(used) > 0 {
 		return nil, errs.New(errs.ErrorTypeBadRequest, fmt.Sprintf("API %v がこの関数に渡しています。先に API のルートを変えるか、API を消してください", used)).WithCode("function_in_use")
 	}
+	queues, err := u.queueSpecs(ctx)
+	if err != nil {
+		return nil, storeErr(err)
+	}
+	if used := queuesUsing(queues, service.QueueSpec.Functions)[in.Name]; len(used) > 0 {
+		return nil, errs.New(errs.ErrorTypeBadRequest, fmt.Sprintf("キュー %v がこの関数を呼んでいます。先にキューの設定を変えてください", used)).WithCode("function_in_use")
+	}
 	if err := store.Delete(ctx, gateway.KindFunctions, in.Name, in.Revision, u.commitMessage(ctx, "delete", "function", in.Name)); err != nil {
 		return nil, storeErr(err)
 	}
@@ -285,7 +303,7 @@ func apiSpecOf(s *ApiSpec) service.APISpec {
 		return service.APISpec{}
 	}
 	// キー（keys）はここでは受け取らない。作る・消すは CreateApiKey・DeleteApiKey で、保存のときは今のキーを残す
-	out := service.APISpec{Name: s.Name, Auth: s.Auth, CORSOrigins: s.CorsOrigins}
+	out := service.APISpec{Name: s.Name, Auth: s.Auth, CORSOrigins: s.CorsOrigins, Public: s.Public}
 	for _, r := range s.Routes {
 		if r != nil {
 			out.Routes = append(out.Routes, service.APIRoute{Path: r.Path, Function: r.Function})
@@ -304,6 +322,10 @@ func (u *ConsoleUsecaseImpl) apiOf(f gateway.ResourceFile) *Api {
 	}
 	for _, r := range parsed.Spec.Routes {
 		api.Spec.Routes = append(api.Spec.Routes, &ApiRoute{Path: r.Path, Function: r.Function})
+	}
+	api.Spec.Public = parsed.Spec.Public
+	if parsed.Spec.Public {
+		api.PublicHost = u.d.APITarget.Host(service.HostOpenAPI, f.Name)
 	}
 	api.Spec.Auth, api.Spec.CorsOrigins, api.Spec.Keys = parsed.Spec.Auth, parsed.Spec.CORSOrigins, []*ApiKey{}
 	for _, k := range parsed.Spec.Keys {
@@ -352,16 +374,19 @@ func (u *ConsoleUsecaseImpl) ApplyApi(ctx context.Context, in ApplyApiInput) (*A
 	}
 	name, y := in.Spec.Name, in.Yaml
 	var spec service.APISpec
+	wasPublic := false
+	var old service.APISpec
+	if in.Revision != "" {
+		if cur, err := store.Get(ctx, gateway.KindAPIs, name); err == nil {
+			if parsed, err := service.ParseAPIYAML(name, cur.YAML, u.d.APITarget); err == nil {
+				old, wasPublic = parsed.Spec, parsed.Spec.Public
+			}
+		}
+	}
 	if y == "" {
 		spec = apiSpecOf(in.Spec)
 		// 今のキーを残す（フォームはキーを送らない）
-		if in.Revision != "" {
-			if cur, err := store.Get(ctx, gateway.KindAPIs, name); err == nil {
-				if parsed, err := service.ParseAPIYAML(name, cur.YAML, u.d.APITarget); err == nil {
-					spec.Keys = parsed.Spec.Keys
-				}
-			}
-		}
+		spec.Keys = old.Keys
 		if err := spec.Validate(); err != nil {
 			return nil, invalid(err)
 		}
@@ -388,11 +413,16 @@ func (u *ConsoleUsecaseImpl) ApplyApi(ctx context.Context, in ApplyApiInput) (*A
 	if err := u.hostFree(ctx, gateway.KindCDN, name, in.Revision); err != nil {
 		return nil, err
 	}
+	if err := u.checkDomains(ctx, service.TargetAPI, name, publicStays(spec.Public)); err != nil {
+		return nil, err
+	}
 	rev, err := store.Put(ctx, gateway.KindAPIs, name, y, in.Revision, u.commitMessage(ctx, verbOf(in.Revision), "api", name))
 	if err != nil {
 		return nil, storeErr(err)
 	}
-	return &ApplyApiOutput{API: u.apiOf(gateway.ResourceFile{Name: name, YAML: y, Revision: rev}), DnsProblem: u.ensureDNS(ctx, u.d.APITarget.Host(service.HostAPI, name))}, nil
+	out := &ApplyApiOutput{API: u.apiOf(gateway.ResourceFile{Name: name, YAML: y, Revision: rev})}
+	out.DnsProblem, out.CacheProblem = u.syncHosts(ctx, spec.Hosts(u.d.APITarget), wasPublic && !spec.Public, u.d.APITarget.Host(service.HostOpenAPI, name))
+	return out, nil
 }
 
 func (u *ConsoleUsecaseImpl) DeleteApi(ctx context.Context, in DeleteApiInput) (*DeleteApiOutput, error) {
@@ -411,10 +441,20 @@ func (u *ConsoleUsecaseImpl) DeleteApi(ctx context.Context, in DeleteApiInput) (
 	if used := originsOf(dists, service.OriginAPI)[in.Name]; len(used) > 0 {
 		return nil, errs.New(errs.ErrorTypeBadRequest, fmt.Sprintf("CDN %v がこの API を元にしています。先に CDN の元を変えるか、CDN を消してください", used)).WithCode("api_in_use")
 	}
+	webApps, err := u.webAppSpecs(ctx)
+	if err != nil {
+		return nil, storeErr(err)
+	}
+	if used := webAppsUsing(webApps, service.WebAppSpec.APINames)[in.Name]; len(used) > 0 {
+		return nil, errs.New(errs.ErrorTypeBadRequest, fmt.Sprintf("Web アプリ %v がこの API に渡しています。先に Web アプリから外してください", used)).WithCode("api_in_use")
+	}
+	if err := u.checkDomains(ctx, service.TargetAPI, in.Name, noneStays); err != nil {
+		return nil, err
+	}
 	if err := store.Delete(ctx, gateway.KindAPIs, in.Name, in.Revision, u.commitMessage(ctx, "delete", "api", in.Name)); err != nil {
 		return nil, storeErr(err)
 	}
-	return &DeleteApiOutput{DnsProblem: u.removeDNS(ctx, u.d.APITarget.Host(service.HostAPI, in.Name))}, nil
+	return &DeleteApiOutput{DnsProblem: u.removeHosts(ctx, service.APISpec{Name: in.Name, Public: true}.Hosts(u.d.APITarget))}, nil
 }
 
 // ---- API キー ----
@@ -534,6 +574,33 @@ func (u *ConsoleUsecaseImpl) ensureDNS(ctx context.Context, host string) string 
 		return err.Error()
 	}
 	return ""
+}
+
+// syncHosts は hosts の DNS をそろえる。公開をやめたら（closed）、公開用のホスト名 public の DNS とキャッシュを消す
+func (u *ConsoleUsecaseImpl) syncHosts(ctx context.Context, hosts []string, closed bool, public string) (dns, cache string) {
+	problems := []string{}
+	for _, h := range hosts {
+		if p := u.ensureDNS(ctx, h); p != "" {
+			problems = append(problems, p)
+		}
+	}
+	if closed {
+		if p := u.removeDNS(ctx, public); p != "" {
+			problems = append(problems, p)
+		}
+		cache = u.purgeHosts(ctx, []string{public})
+	}
+	return strings.Join(problems, "・"), cache
+}
+
+func (u *ConsoleUsecaseImpl) removeHosts(ctx context.Context, hosts []string) string {
+	problems := []string{}
+	for _, h := range hosts {
+		if p := u.removeDNS(ctx, h); p != "" {
+			problems = append(problems, p)
+		}
+	}
+	return strings.Join(problems, "・")
 }
 
 func (u *ConsoleUsecaseImpl) removeDNS(ctx context.Context, host string) string {

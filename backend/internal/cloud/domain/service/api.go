@@ -60,6 +60,8 @@ type APISpec struct {
 	// CORSOrigins はブラウザから呼んでよいオリジン（https://x-storage-cloud.taramanji.com など。* はどこからでも）。
 	// 空なら API Gateway は CORS に答えない（関数が自分で答える）
 	CORSOrigins []string
+	// Public ならログインなしのホスト名（<名前>-api-cloud）でも出す。ログインの要るホスト名（-apigw-cloud）はいつもある
+	Public bool
 }
 
 // API の認証
@@ -135,12 +137,17 @@ func HostOf(name, hostSuffix string) string { return name + hostSuffix }
 //   - cdn:     CDN（ログインあり。*-cdn-cloud.taramanji.com を Access で守る）
 //   - apigw:   API Gateway（ログインあり。*-apigw-cloud も Access で守る。API キーも足せる）
 //   - storage: 公開バケット（ログインなし。公開をオンにしたバケットだけ）
+//   - edge:    公開した CDN（ログインなし。公開をオンにした CDN だけ）
+//   - api:     公開した API（ログインなし。公開をオンにした API だけ）
 //
-// 印が違えば、名前が何であってもホスト名はぶつからない（末尾が -cdn・-apigw・-storage のどれかに決まる）
+// 公開するものは別の印にする。Access は *-cdn-cloud と *-apigw-cloud だけを守るので、公開の切り替えで Access の設定を変えなくてよく、
+// 変え忘れて公開されることもない。印が違えば、名前が何であってもホスト名はぶつからない
 const (
 	HostCDN     = "cdn"
 	HostAPI     = "apigw"
 	HostStorage = "storage"
+	HostEdge    = "edge"
+	HostOpenAPI = "api"
 )
 
 // Normalize はパスの末尾の / を落とし、長いパスが先に来るように並べる
@@ -225,6 +232,15 @@ func (s APISpec) Validate() error {
 		}
 	}
 	return nil
+}
+
+// Hosts は、この API のホスト名（ログインの要るものと、公開していれば公開用）
+func (s APISpec) Hosts(t APITarget) []string {
+	hosts := []string{t.Host(HostAPI, s.Name)}
+	if s.Public {
+		hosts = append(hosts, t.Host(HostOpenAPI, s.Name))
+	}
+	return hosts
 }
 
 // Functions はこの API が渡している関数の名前（重複なし）
@@ -327,7 +343,7 @@ func RenderAPIYAML(s APISpec, t APITarget) (string, error) {
 		Namespace   string `yaml:"namespace"`
 		SectionName string `yaml:"sectionName"`
 	}{Name: gatewayName, Namespace: gatewayNamespace, SectionName: gatewayListener})
-	r.Spec.Hostnames = []string{t.Host(HostAPI, s.Name)}
+	r.Spec.Hostnames = s.Hosts(t)
 	for _, route := range s.Routes {
 		var rule routeRule
 		var m routeMatch
@@ -394,14 +410,14 @@ func ParseAPIYAML(name, src string, t APITarget) (*ParsedAPI, error) {
 	if n != 1 || r.Metadata.Name != name {
 		return nil, fieldErr("yaml", "HTTPRoute は %q という名前で 1 つだけ書いてください", name)
 	}
-	host := t.Host(HostAPI, name)
-	if len(r.Spec.Hostnames) != 1 || r.Spec.Hostnames[0] != host {
-		return nil, fieldErr("yaml", "hostnames は %s だけにしてください", host)
+	public := len(r.Spec.Hostnames) == 2
+	if want := (APISpec{Name: name, Public: public}).Hosts(t); !slices.Equal(r.Spec.Hostnames, want) {
+		return nil, fieldErr("yaml", "hostnames は %s（公開するなら、続けて %s も）だけにしてください", want[0], t.Host(HostOpenAPI, name))
 	}
 	if len(r.Spec.ParentRefs) != 1 || r.Spec.ParentRefs[0].Name != gatewayName || r.Spec.ParentRefs[0].Namespace != gatewayNamespace {
 		return nil, fieldErr("yaml", "parentRefs は %s/%s だけにしてください", gatewayNamespace, gatewayName)
 	}
-	spec := APISpec{Name: name, Auth: AuthNone}
+	spec := APISpec{Name: name, Auth: AuthNone, Public: public}
 	if raw := r.Metadata.Annotations[AnnotationAPIKeys]; raw != "" {
 		if err := json.Unmarshal([]byte(raw), &spec.Keys); err != nil {
 			return nil, fieldErr("yaml", "注釈 %s は API キーの JSON の配列にしてください", AnnotationAPIKeys)

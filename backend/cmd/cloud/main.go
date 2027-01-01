@@ -3,8 +3,11 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"log"
+	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -22,8 +25,10 @@ import (
 	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/domain/service"
 	infragw "github.com/javalangruntimeexception/taramanji/backend/internal/cloud/infra/gateway"
 	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/invoker"
+	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/queue"
 	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/storage"
 	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/usecase"
+	"github.com/javalangruntimeexception/taramanji/backend/internal/cloud/webapp"
 	"github.com/javalangruntimeexception/taramanji/backend/pkg/util/cfaccess"
 	"github.com/javalangruntimeexception/taramanji/backend/pkg/util/env"
 	"github.com/javalangruntimeexception/taramanji/backend/pkg/util/logger"
@@ -34,6 +39,18 @@ import (
 const serviceName = "cloud-api"
 
 func main() {
+	// Web アプリのビルドの Job の中の段。短く終わり、ログは利用者が読むので、計測も JSON のログも使わない
+	switch env.Optional("CLOUD_MODE", "api") {
+	case "webapp-fetch":
+		runWebAppFetch()
+		return
+	case "webapp-publish":
+		runWebAppPublish()
+		return
+	case "webapp-unpack":
+		runWebAppUnpack()
+		return
+	}
 	logger.Init()
 	_, stop := observability.Init(serviceName)
 	defer stop()
@@ -49,6 +66,9 @@ func main() {
 		return
 	case "controller":
 		runController()
+		return
+	case "queue":
+		runQueue()
 		return
 	}
 
@@ -120,7 +140,21 @@ func main() {
 		}
 	}
 
+	// Web アプリ（ビルド用の namespace があるときだけ）。コンソールは様子とビルドのログを読むだけ
+	var webApps service.WebAppReader
+	if ns := env.Optional("BUILDS_NAMESPACE", ""); ns != "" {
+		webApps = kube.WithBuilds(ns).WithServers(env.Optional("SERVERS_NAMESPACE", ""))
+	}
+
+	// キュー（cloud-queue が動いている環境だけ）
+	var queues gateway.QueueAdmin
+	if base, key := env.Optional("QUEUE_URL", ""), secretEnv("STORAGE_MASTER_KEY", false); base != "" && key != "" {
+		queues = infragw.NewQueueAdmin(base, storage.Token([]byte(key), queue.AdminScope))
+	}
+
 	uc := usecase.NewConsoleUsecase(usecase.Deps{
+		Queues:      queues,
+		WebApps:     webApps,
 		Environment: cloudEnv,
 		Cluster:     kube,
 		Capacity:    kube,
@@ -173,7 +207,8 @@ func runGateway() {
 		log.Fatal(err)
 	}
 	cloudEnv, caps := env.Required("CLOUD_ENV"), functionCaps()
-	kube.WithFunctions(cloudEnv, caps)
+	servers := env.Optional("SERVERS_NAMESPACE", "")
+	kube.WithFunctions(cloudEnv, caps).WithServers(servers)
 	idle := idleTimeout()
 	// バケットを元にした CDN が読む、ストレージの読むだけのポート
 	storageURL, err := url.Parse(env.Optional("STORAGE_PUBLIC_URL", "http://cloud-storage:8081"))
@@ -190,6 +225,9 @@ func runGateway() {
 		Scaler:     kube,
 		// 関数は自分の namespace（taramanji-cloud-fn-<名前> など）の、関数と同じ名前の Service
 		Upstream: func(name string) *url.URL {
+			if build, ok := service.SplitServer(name); ok {
+				return &url.URL{Scheme: "http", Host: build + "." + servers + ".svc.cluster.local"}
+			}
 			return &url.URL{Scheme: "http", Host: name + "." + service.FunctionNamespace(cloudEnv, name) + ".svc.cluster.local"}
 		},
 		MemoryCap:        caps.MemoryBytes,
@@ -199,6 +237,10 @@ func runGateway() {
 		// CDN の元が API のとき、その API のホスト名で cloud の Envoy に渡し直す
 		GatewayURL: gatewayURL,
 		APIHost:    func(name string) string { return apiTarget.Host(service.HostAPI, name) },
+		CloudHost: func(host string) bool {
+			label, ok := strings.CutSuffix(host, apiTarget.HostSuffix)
+			return ok && label != "" && !strings.ContainsAny(label, "./:*")
+		},
 		// CDN（ログイン済み）から API に渡し直したリクエストの署名の鍵。なければ署名せず、API キーを求める
 		InternalSecret: []byte(secretEnv("GATEWAY_INTERNAL_SECRET", false)),
 	})
@@ -207,10 +249,14 @@ func runGateway() {
 	go inv.Run(ctx, 30*time.Second)
 	// パスは関数しだいなので、APM のリソース名は関数名にする
 	name := func(r *http.Request) string {
-		if b := r.Header.Get(service.HeaderBucket); service.ValidName(b) {
+		if b, _ := service.SplitSite(r.Header.Get(service.HeaderBucket)); service.ValidName(b) {
 			return "bucket " + b
 		}
-		if fn := r.Header.Get(service.HeaderFunction); service.ValidName(fn) {
+		fn := r.Header.Get(service.HeaderFunction)
+		if build, ok := service.SplitServer(fn); ok {
+			return "webapp " + build
+		}
+		if service.ValidName(fn) {
 			return fn
 		}
 		return "unrouted"
@@ -218,7 +264,7 @@ func runGateway() {
 	// ログインなしの入口（*-apigw-cloud・*-storage-cloud）を大量に叩かれても、関数と Mac mini を守る。利用者（IP）ごとに、
 	// 1 秒に GATEWAY_RATE_PER_SEC 回（既定 20）・続けて GATEWAY_RATE_BURST 回（既定 60）まで。Pod ごとに数える（2 台なら最大で 2 倍）
 	perSec, burst := envInt("GATEWAY_RATE_PER_SEC", 20), envInt("GATEWAY_RATE_BURST", 60)
-	handler := invoker.Limit(invoker.RateLimit{PerSecond: perSec, Burst: burst}, inv, inv.FromCDN)
+	handler := invoker.Limit(invoker.RateLimit{PerSecond: perSec, Burst: burst}, inv, inv.Internal)
 	if err := server.RunNamed(gatewayServiceName, name, func(mux *http.ServeMux) { mux.Handle("/", handler) }); err != nil {
 		log.Fatal(err)
 	}
@@ -311,6 +357,13 @@ func runStorage() {
 			logger.L().Warn("bucket reconcile failed", "error", err)
 		}
 	}
+	// バケットの変更を、キューに知らせる（QUEUE_URL があるときだけ）
+	if base := env.Optional("QUEUE_URL", ""); base != "" {
+		token := storage.Token([]byte(secretEnv("STORAGE_MASTER_KEY", true)), queue.AdminScope)
+		if err := store.EnableEvents(context.Background(), storage.SendEvents(&http.Client{Timeout: 10 * time.Second}, base, token)); err != nil {
+			log.Fatal(err)
+		}
+	}
 	reconcile()
 	go func() {
 		for range time.Tick(15 * time.Second) {
@@ -344,6 +397,24 @@ func runController() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	// キュー（cloud-queue）が動いている環境だけ。キューのデータベースもここで切り出す
+	queueURL := env.Optional("QUEUE_URL", "")
+	if queueURL != "" {
+		go func() {
+			key := []byte(secretEnv("STORAGE_MASTER_KEY", true))
+			for {
+				ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+				err := pg.Ensure(ctx, service.QueueDatabase, service.DatabasePassword(key, service.EnginePostgres, service.QueueDatabase))
+				cancel()
+				wait := 10 * time.Minute
+				if err != nil {
+					logger.L().Warn("queue database failed", "error", err)
+					wait = 5 * time.Second
+				}
+				time.Sleep(wait)
+			}
+		}()
+	}
 	ctl := controller.New(controller.Config{
 		Cluster:   kube,
 		MasterKey: []byte(secretEnv("STORAGE_MASTER_KEY", true)),
@@ -356,6 +427,7 @@ func runController() {
 			service.EngineRedis:    {Host: svc("cloud-redis"), Port: 6379},
 		},
 		StorageURL: "http://" + svc("cloud-storage") + ":8080",
+		QueueURL:   queueURL,
 		// 非公開のイメージ（GHCR・Docker Hub）を読む認証情報。なければ公開のイメージだけ
 		PullSecret:       secretEnv("REGISTRY_DOCKERCONFIG", false),
 		Env:              env.Required("CLOUD_ENV"),
@@ -390,6 +462,32 @@ func runController() {
 	} else {
 		go ctl.Run(ctx, 20*time.Second)
 	}
+	// Web アプリのオペレーター。Kubernetes の変更ですぐ動き、リポジトリは 30 秒ごとに見る
+	if ns := env.Optional("BUILDS_NAMESPACE", ""); ns != "" {
+		key := []byte(secretEnv("STORAGE_MASTER_KEY", true))
+		objects, err := infragw.NewObjectStore("http://"+svc("cloud-storage")+":8080", storage.Token(key, "*"))
+		if err != nil {
+			log.Fatal(err)
+		}
+		caps := functionCaps()
+		kube.WithBuilds(ns).WithServers(env.Optional("SERVERS_NAMESPACE", "")).WithFunctions(cloudEnv, caps)
+		op := webapp.New(webapp.Config{
+			// SSR のサーバーは、関数と同じメモリの枠の中で起こす（起きたあとは cloud-gw が確かめる）
+			Fits: func(ctx context.Context, memory int64) (bool, error) {
+				running, err := kube.Running(ctx)
+				for _, r := range running {
+					memory += r.MemoryBytes * int64(r.Replicas)
+				}
+				return memory <= caps.MemoryBytes, err
+			},
+			Cluster: kube, Repos: infragw.NewGitHubHeads(""), Objects: objects,
+			Target:      service.APITarget{HostSuffix: env.Required("HOST_SUFFIX"), InvokerNamespace: namespace},
+			RunnerImage: env.Required("WEBAPP_RUNNER_IMAGE"), StorageURL: "http://" + svc("cloud-storage") + ":8080",
+			BucketToken: func(bucket string) string { return storage.Token(key, bucket) },
+			Log:         logger.L(),
+		})
+		go op.Run(ctx, kube.WatchWebApps(ctx), 15*time.Second)
+	}
 	// Argo CD の画面で関数の Pod を見るため、ApplicationSet の plugin ジェネレーターに関数の名前を返す（トークンがあるときだけ。本番だけ）
 	pluginToken := secretEnv("ARGOCD_PLUGIN_TOKEN", false)
 	if err := server.Run(controllerServiceName, func(mux *http.ServeMux) {
@@ -412,6 +510,108 @@ func runController() {
 	}); err != nil {
 		log.Fatal(err)
 	}
+}
+
+const queueServiceName = "cloud-queue"
+
+// runQueue はキュー。メッセージは共有の PostgreSQL に置き、関数は API Gateway（cloud-gw）を通して呼ぶ
+func runQueue() {
+	namespace := env.Required("POD_NAMESPACE")
+	kube, err := infragw.NewInClusterKube(namespace, env.Required("APPS_NAMESPACE"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	key := []byte(secretEnv("STORAGE_MASTER_KEY", true))
+	// 管理者のパスワードは使わない。コントローラーが切り出した、キュー専用のユーザーでつなぐ
+	password := service.DatabasePassword(key, service.EnginePostgres, service.QueueDatabase)
+	user := service.PostgresIdent(service.QueueDatabase)
+	store, err := queue.NewStore((&url.URL{Scheme: "postgres", User: url.UserPassword(user, password), Host: "cloud-postgres." + namespace + ".svc.cluster.local:5432",
+		Path: "/" + user, RawQuery: "sslmode=disable"}).String())
+	if err != nil {
+		log.Fatal(err)
+	}
+	gatewayURL, err := url.Parse(env.Optional("GATEWAY_URL", "http://cloud-gw:8080"))
+	if err != nil || gatewayURL.Host == "" {
+		log.Fatal("GATEWAY_URL must be a URL")
+	}
+	// リダイレクトは追わない（関数の答えをそのまま見る）
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	svc := queue.New(queue.Config{Store: store, Queues: kube.QueueObjects, Token: func(scope string) string { return storage.Token(key, scope) },
+		Invoke: queue.GatewayInvoker(gatewayURL, []byte(secretEnv("GATEWAY_INTERNAL_SECRET", true)), client), Log: logger.L()})
+	// 初めて入れたときは、コントローラーがデータベースを作るまで待つ（待ち受けないので、Ready にならない）
+	for {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		err := cmp.Or(store.Migrate(ctx), svc.Refresh(ctx))
+		cancel()
+		if err == nil {
+			break
+		}
+		logger.L().Warn("queue is not ready", "error", err)
+		time.Sleep(3 * time.Second)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	finished := make(chan struct{})
+	go func() { defer close(finished); svc.Run(ctx) }()
+	name := func(r *http.Request) string { return r.Method + " queue" }
+	if err := server.RunNamed(queueServiceName, name, func(mux *http.ServeMux) {
+		mux.Handle("/q/", svc.Handler())
+		mux.Handle("/admin/", svc.Handler())
+	}); err != nil {
+		log.Fatal(err)
+	}
+	// 新しく取り出すのをやめ、呼んでいる途中の関数を待つ
+	cancel()
+	<-finished
+}
+
+// runWebAppFetch はビルドの 1 段目。リポジトリの 1 コミットを作業場に開く
+func runWebAppFetch() {
+	log.SetFlags(0)
+	repo, commit := env.Required("REPOSITORY"), env.Required("COMMIT")
+	log.Printf("%s @ %s", repo, commit)
+	waitIsolated()
+	if err := webapp.Fetch(context.Background(), webapp.FetchConfig{Repository: repo, Commit: commit,
+		Token: secretEnv("GIT_TOKEN", false), Dir: env.Required("SOURCE_DIR")}); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// waitIsolated は、利用者のコマンドが動く前に、NetworkPolicy が効くのを待つ。
+// 同じノードに API サーバーがあると遮断されないので、待ちきれなくても続ける
+func waitIsolated() {
+	host := env.Optional("KUBERNETES_SERVICE_HOST", "")
+	if host != "" && !webapp.WaitIsolated(context.Background(), net.JoinHostPort(host, "443"), 10*time.Second) {
+		log.Print("warning: Kubernetes API への通信が遮断されていません")
+	}
+}
+
+// runWebAppUnpack は SSR のサーバーの Pod の 1 段目。サーバーの一式を取って開く
+func runWebAppUnpack() {
+	log.SetFlags(0)
+	if err := webapp.Unpack(context.Background(), env.Required("BUNDLE_URL"), secretEnv("STORAGE_TOKEN", true), env.Required("APP_DIR")); err != nil {
+		log.Fatal(err)
+	}
+	waitIsolated()
+}
+
+// runWebAppPublish はビルドの 3 段目。出力先のファイルをバケットに置く。SSR なら、サーバーの一式を 1 つにして置く
+func runWebAppPublish() {
+	log.SetFlags(0)
+	if env.Optional("SSR", "") == "true" {
+		start, files, bytes, err := webapp.Bundle(context.Background(), webapp.BundleConfig{Dir: env.Required("SOURCE_DIR"), AppRoot: env.Optional("APP_ROOT", ""),
+			StartCommand: env.Optional("START_COMMAND", ""), URL: env.Required("SERVER_URL"), Token: secretEnv("STORAGE_TOKEN", true), Retry: time.Minute})
+		if err != nil {
+			log.Fatal(err)
+		}
+		log.Printf("server: %s\n%d files, %d bytes", start, files, bytes)
+		return
+	}
+	files, bytes, err := webapp.Publish(context.Background(), webapp.PublishConfig{Dir: env.Required("APP_DIR"), OutputDir: env.Optional("OUTPUT_DIR", ""),
+		URL: env.Required("SITE_URL"), Token: secretEnv("STORAGE_TOKEN", true), Retry: time.Minute, Log: slog.New(slog.NewTextHandler(os.Stderr, nil))})
+	if err != nil {
+		log.Fatal(err)
+	}
+	log.Printf("%d files, %d bytes", files, bytes)
 }
 
 // secretEnv は Secret から入る値を読み、前後の空白と改行を落とす（seal.sh がファイルから作るので、末尾に改行が付く）。

@@ -5,4 +5,8 @@ export interface ArticleOgp {
   url: string;
   images?: string[];
   tags?: string[];
+  /** 公開した日（YYYY-MM-DD） */
+  date?: string;
+  /** 置いてある場所。Qiita の記事は別のタブで開く */
+  source?: "blog" | "qiita";
 }

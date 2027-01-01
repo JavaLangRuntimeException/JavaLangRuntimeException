@@ -1,4 +1,4 @@
-# content（blogs 側）: 技術ブログの管理画面が、記事のファイルを読み書きする口（画像を送るので長め）
+# content（blogs 側）: 技術ブログの一覧に混ぜる Qiita の記事と共有の画像、管理画面が記事のファイルを読み書きする口（画像を送るので長め）
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -12,6 +12,9 @@ spec:
   hostnames: ["blogs.taramanji.com"]
   rules:
     - matches:
+        - { path: { type: Exact, value: /taramanji.content.v1.ContentService/ListQiitaItems } }
+        - { path: { type: Exact, value: /taramanji.content.v1.ContentService/ScrapeQiitaArticleLinks } }
+        - { path: { type: Exact, value: /taramanji.content.v1.ContentService/GetOgp } }
         - { path: { type: PathPrefix, value: /api/blog/ } }
       backendRefs:
         - { name: content, port: 8080, weight: 100 }

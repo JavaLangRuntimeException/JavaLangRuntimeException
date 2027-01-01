@@ -59,6 +59,8 @@ type Config struct {
 	Endpoints map[string]Endpoint
 	// StorageURL は関数から見たオブジェクトストレージ（http://cloud-storage.<namespace>.svc.cluster.local:8080）
 	StorageURL string
+	// QueueURL は関数から見たキュー（http://cloud-queue.<namespace>.svc.cluster.local:8080）。空ならキューは使えない
+	QueueURL string
 	// PullSecret は非公開のイメージを読むための認証情報（.dockerconfigjson の中身。GHCR・Docker Hub）。
 	// あれば関数の namespace ごとに Secret（PullSecretName）を置き、default の ServiceAccount の imagePullSecrets にする。
 	// 使うのは kubelet だけ（関数の Pod にはトークンがないので、Secret は読めない）
@@ -93,7 +95,9 @@ func (c *Controller) Run(ctx context.Context, every time.Duration) {
 
 func secretLabels(kind, name, engine string) map[string]string {
 	l := map[string]string{labelManaged: managedValue, service.LabelKind: kind}
-	if kind == service.KindDatabase {
+	if kind == service.KindQueue {
+		l[service.LabelQueue] = name
+	} else if kind == service.KindDatabase {
 		l[service.LabelDatabase], l[service.LabelEngine] = name, engine
 	} else {
 		l[service.LabelBucket] = name
@@ -180,6 +184,25 @@ func (c *Controller) Reconcile(ctx context.Context) error {
 			continue
 		}
 		ready[cm.Name] = conn
+	}
+
+	queues, err := c.c.Cluster.Queues(ctx)
+	if err != nil {
+		return err
+	}
+	for _, name := range queues {
+		if !service.ValidName(name) || c.c.QueueURL == "" {
+			continue
+		}
+		object := service.QueueObjectName(name)
+		want[object] = true
+		conn := connection{labels: secretLabels(service.KindQueue, name, ""),
+			data: map[string]string{"URL": c.c.QueueURL + "/q/" + name, "TOKEN": storage.Token(c.c.MasterKey, service.QueueTokenScope(name))}}
+		if err := c.c.Cluster.PutSecret(ctx, "", object, conn.labels, conn.data); err != nil {
+			c.c.Log.Warn("queue secret failed", "queue", name, "error", err)
+			continue
+		}
+		ready[object] = conn
 	}
 
 	// 2. 関数ごとの namespace
@@ -311,6 +334,12 @@ func (c *Controller) ensureFunction(ctx context.Context, reg service.Registratio
 			missing = append(missing, "バケット "+b)
 		}
 	}
+	for _, q := range reg.Queues {
+		wantSecrets[service.QueueObjectName(q)] = true
+		if !c.copySecret(ctx, ns, service.QueueObjectName(q), ready) {
+			missing = append(missing, "キュー "+q)
+		}
+	}
 	missingSecret := false
 	for _, s := range reg.Secrets {
 		name := service.SecretObjectName(s)
@@ -425,7 +454,7 @@ func FunctionGuardrails(reg service.Registration, consoleNS string, pullSecret b
 				map[string]any{"to": []any{map[string]any{
 					"namespaceSelector": console,
 					"podSelector": map[string]any{"matchExpressions": []any{map[string]any{"key": "app.kubernetes.io/name", "operator": "In",
-						"values": []string{"cloud-postgres", "cloud-redis", "cloud-storage"}}}},
+						"values": []string{"cloud-postgres", "cloud-redis", "cloud-storage", "cloud-queue"}}}},
 				}}, "ports": []any{map[string]any{"port": 5432}, map[string]any{"port": 6379}, map[string]any{"port": 8080}}},
 				map[string]any{"to": []any{map[string]any{"ipBlock": map[string]any{"cidr": "0.0.0.0/0", "except": private}}}},
 			},

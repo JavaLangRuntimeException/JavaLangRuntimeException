@@ -1,0 +1,56 @@
+# キュー（AWS の SQS にあたる）の CRD。定義はアプリ用のリポジトリの <環境>/queues/<名前>.yaml で、デプロイヤーが入れる。
+# メッセージは持たない（cloud-queue が共有の PostgreSQL に置く）。決まりは backend/internal/cloud/domain/service/queue.go と同じ。
+# Prune=false: 定義ごと消すと全部のキューが消えるので、このファイルを消しても Argo CD には消させない
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: queues.cloud.taramanji.com
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  group: cloud.taramanji.com
+  scope: Namespaced
+  names: { kind: Queue, listKind: QueueList, plural: queues, singular: queue, categories: [taramanji] }
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      additionalPrinterColumns:
+        - { name: Function, type: string, jsonPath: .spec.trigger.function }
+        - { name: Buckets, type: string, jsonPath: ".spec.sources[*].bucket" }
+        - { name: Timeout, type: integer, jsonPath: .spec.visibilitySeconds }
+        - { name: Age, type: date, jsonPath: .metadata.creationTimestamp }
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          x-kubernetes-validations:
+            - { rule: "self.metadata.name.size() <= 40", message: 名前は 40 文字までです }
+          properties:
+            spec:
+              type: object
+              required: [visibilitySeconds, maxReceives, retentionDays]
+              x-kubernetes-validations:
+                - { rule: "!has(self.trigger) || self.visibilitySeconds <= 120", message: 関数を呼ぶキューの処理を待つ長さは 120 秒までです }
+              properties:
+                visibilitySeconds: { type: integer, minimum: 1, maximum: 3600 }
+                maxReceives: { type: integer, minimum: 1, maximum: 20 }
+                retentionDays: { type: integer, minimum: 1, maximum: 14 }
+                trigger:
+                  type: object
+                  required: [function, path, concurrency]
+                  properties:
+                    function: { type: string, maxLength: 40, pattern: "^[a-z]([a-z0-9-]*[a-z0-9])?$" }
+                    path: { type: string, maxLength: 1000, pattern: "^/[A-Za-z0-9._~/-]*$" }
+                    concurrency: { type: integer, minimum: 1, maximum: 10 }
+                sources:
+                  type: array
+                  maxItems: 10
+                  items:
+                    type: object
+                    required: [bucket, events]
+                    properties:
+                      bucket: { type: string, maxLength: 40, pattern: "^[a-z]([a-z0-9-]*[a-z0-9])?$" }
+                      prefix: { type: string, maxLength: 200 }
+                      suffix: { type: string, maxLength: 200 }
+                      events: { type: array, minItems: 1, maxItems: 2, items: { type: string, enum: [created, deleted] } }

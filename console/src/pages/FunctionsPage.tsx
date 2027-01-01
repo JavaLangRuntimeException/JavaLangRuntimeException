@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { consoleApi, useBuckets, useComputeMutations, useDatabases, useFunctions, useHostingOptions, useSecrets } from "@/api/console";
+import { consoleApi, useBuckets, useComputeMutations, useDatabases, useFunctions, useHostingOptions, useQueues, useSecrets } from "@/api/console";
 import { describeMutationError } from "@/api/errors";
 import type { Function as Fn, GetHostingOptionsResponse } from "@/api/gen/taramanji/cloud/v1/console_pb";
 import { btn, btnPrimary, Field, input, Legend, Status } from "@/components/Form";
@@ -47,7 +47,7 @@ export function FunctionsPage() {
         title="Functions"
         description={
           opt
-            ? `コンテナイメージを、リクエストが来たときだけ動かします。${formatIdle(opt.idleTimeoutSeconds)}来なければ 0 台に戻ります。外からは API Gateway を通して呼びます。`
+            ? `コンテナイメージを、リクエストが来たときだけ動かします。${formatIdle(opt.idleTimeoutSeconds)}来なければ 0 台に戻ります。外からは API Gateway を通して、中からはキューから呼びます。`
             : "コンテナイメージを、リクエストが来たときだけ動かします。"
         }
         actions={
@@ -118,7 +118,7 @@ function FunctionTable({ functions, onOpen }: { functions: Fn[]; onOpen: (fn: Fn
             <th className="px-4 py-2 font-semibold">デプロイ</th>
             <th className="px-4 py-2 font-semibold">インスタンスタイプ</th>
             <th className="px-4 py-2 font-semibold">監視</th>
-            <th className="px-4 py-2 font-semibold">API</th>
+            <th className="px-4 py-2 font-semibold">呼ぶもの</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line [&>tr:hover]:bg-surface-2">
@@ -154,8 +154,19 @@ function FunctionTable({ functions, onOpen }: { functions: Fn[]; onOpen: (fn: Fn
                 </td>
                 <td className="px-4 py-2.5 text-ink-2">{spec && spec.alerts.length > 0 ? `${spec.alerts.length} 個` : "なし"}</td>
                 <td className="px-4 py-2.5">
-                  {fn.apis.length > 0 ? (
-                    <Mono>{fn.apis.join(", ")}</Mono>
+                  {fn.apis.length > 0 || fn.triggers.length > 0 ? (
+                    <ul className="space-y-0.5 text-ink-2">
+                      {fn.apis.length > 0 && (
+                        <li>
+                          API <Mono>{fn.apis.join(", ")}</Mono>
+                        </li>
+                      )}
+                      {fn.triggers.length > 0 && (
+                        <li>
+                          キュー <Mono>{fn.triggers.join(", ")}</Mono>
+                        </li>
+                      )}
+                    </ul>
                   ) : (
                     <Link to="/apis" className="text-accent hover:underline">
                       API を作る
@@ -264,7 +275,7 @@ function Editor({ fn, opt, onClose }: { fn: Fn | null; opt: GetHostingOptionsRes
       <InstanceTypePicker form={form} types={types} families={opt.instanceFamilies} limits={limits} errors={{ cpuMillis: err("cpuMillis"), memoryMib: err("memoryMib") }} onChange={setForm} />
       <EnvEditor form={form} error={err("env")} onChange={set} />
       <SecretPicker form={form} opt={opt} error={err("secrets")} onChange={set} />
-      <ConnectionPicker form={form} onChange={set} />
+      <ConnectionPicker value={form} queuesEnabled={opt.queuesEnabled} onChange={set} />
       <AlertPicker form={form} opt={opt} onChange={set} />
     </ResourceEditor>
   );
@@ -453,8 +464,12 @@ function AlertPicker({ form, opt, onChange }: { form: FunctionForm; opt: GetHost
   );
 }
 
-/** つなぐデータベースとバケット。接続先（URL・パスワード・トークン）は、接頭辞の付いた環境変数として関数に入る */
-function ConnectionPicker({ form, onChange }: { form: FunctionForm; onChange: (p: Partial<FunctionForm>) => void }) {
+type Connections = Pick<FunctionForm, "databases" | "buckets" | "queues">;
+
+/** つなぐデータベース・バケット・キュー。接続先（URL・パスワード・トークン）は、接頭辞の付いた環境変数として関数（SSR の Web アプリ）に入る */
+export function ConnectionPicker({ value: form, queuesEnabled, onChange }: { value: Connections; queuesEnabled: boolean; onChange: (p: Partial<Connections>) => void }) {
+  const queues = useQueues(queuesEnabled).data?.queues.map((q) => q.spec?.name ?? "") ?? [];
+  const queueRows = [...queues, ...form.queues.filter((n) => !queues.includes(n))];
   const databases = useDatabases(true).data?.databases ?? [];
   const buckets = useBuckets(true).data?.buckets ?? [];
   // 一覧にないもの（消された）も、外せるように残す
@@ -462,10 +477,10 @@ function ConnectionPicker({ form, onChange }: { form: FunctionForm; onChange: (p
   const bucketRows = [...buckets.map((b) => b.name), ...form.buckets.filter((n) => !buckets.some((b) => b.name === n))];
   return (
     <fieldset>
-      <Legend info={<>選んだデータベースとバケットの接続先（URL・ユーザー・パスワード・トークン）が、<code>DB_&lt;名前&gt;_URL</code>・<code>BUCKET_&lt;名前&gt;_URL</code> などの環境変数として関数に入ります。値は画面にも git にも出ません。つないでいるあいだは、そのデータベース・バケットを消せません。</>}>つなぐ</Legend>
-      {dbRows.length === 0 && bucketRows.length === 0 ? (
+      <Legend info={<>選んだデータベース・バケット・キューの接続先（URL・ユーザー・パスワード・トークン）が、<code>DB_&lt;名前&gt;_URL</code>・<code>BUCKET_&lt;名前&gt;_URL</code>・<code>QUEUE_&lt;名前&gt;_URL</code> などの環境変数として入ります。値は画面にも git にも出ません。つないでいるあいだは消せません。キューは、ここからメッセージを入れる（または自分で取り出す）ときにつなぎます。キューに呼んでもらうだけなら、つながなくてかまいません。</>}>つなぐ</Legend>
+      {dbRows.length + bucketRows.length + queueRows.length === 0 ? (
         <p className="text-ink-2">
-          データベースやバケットを作ると、ここでつなげます。接続先は環境変数として関数に入り、パスワードは画面にも git にも出ません。
+          データベース・バケット・キューを作ると、ここでつなげます。接続先は環境変数として入り、パスワードは画面にも git にも出ません。
         </p>
       ) : (
         <ul className="divide-y divide-line rounded border border-line">
@@ -490,6 +505,19 @@ function ConnectionPicker({ form, onChange }: { form: FunctionForm; onChange: (p
                   <span className="block font-medium text-ink">バケット {name}</span>
                   <span className="block font-mono text-xs text-muted">
                     {envPrefix("bucket", name)}URL・{envPrefix("bucket", name)}TOKEN
+                  </span>
+                </span>
+              </label>
+            </li>
+          ))}
+          {queueRows.map((name) => (
+            <li key={`queue-${name}`}>
+              <label className="flex cursor-pointer items-start gap-3 px-3 py-2 hover:bg-surface-2">
+                <input type="checkbox" className="mt-1" checked={form.queues.includes(name)} onChange={() => onChange({ queues: toggle(form.queues, name) })} />
+                <span>
+                  <span className="block font-medium text-ink">キュー {name}</span>
+                  <span className="block font-mono text-xs text-muted">
+                    {envPrefix("queue", name)}URL・{envPrefix("queue", name)}TOKEN
                   </span>
                 </span>
               </label>

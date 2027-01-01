@@ -1,0 +1,30 @@
+# 同時に 1 つ（オペレーターが決める）。前の Pod が片付くまでの重なりの分だけ余らせる
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: builds
+spec:
+  hard:
+    requests.cpu: "1"
+    requests.memory: 1Gi
+    limits.memory: 3Gi
+    pods: "2"
+    count/jobs.batch: "100"
+    # 依存のキャッシュ（アプリごとに 2 GiB）
+    persistentvolumeclaims: "20"
+    requests.storage: 40Gi
+    count/services: "0"
+---
+# 大きさを書かない Pod は入れない（Job は自分で書く）。1 つの上限も決める
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: builds
+spec:
+  limits:
+    - type: Container
+      max: { cpu: "2", memory: 1536Mi }
+      default: { cpu: 500m, memory: 256Mi }
+      defaultRequest: { cpu: 50m, memory: 64Mi }
+    - type: PersistentVolumeClaim
+      max: { storage: 2Gi }

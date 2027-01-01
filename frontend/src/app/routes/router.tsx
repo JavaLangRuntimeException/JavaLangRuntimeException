@@ -26,7 +26,6 @@ const blogRoutes = [
 const siteRoutes = [
   { path: "/", lazy: page(() => import("@/pages/home")) },
   { path: "/link", lazy: page(() => import("@/pages/link")) },
-  { path: "/blogs", lazy: page(() => import("@/pages/blogs")) },
   { path: "/portfolio", lazy: page(() => import("@/pages/portfolio")) },
   { path: "/research/quadrupedal-avatar", lazy: page(() => import("@/pages/research-quadrupedal-avatar")) },
   { path: "/research/walking-in-place", lazy: page(() => import("@/pages/research-walking-in-place")) },

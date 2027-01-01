@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import type { LinkCard } from "@/entities/link";
+import { siteOrigins } from "@/shared/config/site";
 import { useT } from "@/shared/lib/i18n";
 import { cx } from "@/utils/cx";
 
@@ -56,7 +57,8 @@ export function LinkCardsGrid({ cards }: { cards: LinkCard[] }) {
                 <CardBody item={item} />
               </Link>
             ) : (
-              <a href={item.href} target="_blank" rel="noreferrer" className={cardClass}>
+              // 自分のブログは同じタブで開く
+              <a href={item.href} {...(item.href === siteOrigins().blogs ? {} : { target: "_blank", rel: "noreferrer" })} className={cardClass}>
                 <CardBody item={item} />
               </a>
             )}
