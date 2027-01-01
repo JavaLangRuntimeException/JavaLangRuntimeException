@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useApis, useBuckets, useDistributions, useDomainMutations, useDomains, useHostingOptions, useWebApps } from "@/api/console";
+import { confirmAction } from "@/components/Confirm";
 import { describeMutationError } from "@/api/errors";
 import type { Domain, GetHostingOptionsResponse } from "@/api/gen/taramanji/cloud/v1/console_pb";
 import { DeployBadge, DeployHistory } from "@/components/Deploy";
@@ -205,8 +206,8 @@ function Editor({ domain, opt, onClose }: { domain: Domain | null; opt: GetHosti
                 type="button"
                 className={`${btnDanger} ml-auto`}
                 disabled={saving}
-                onClick={() =>
-                  window.confirm(`${domain.host} を消します。この URL は使えなくなります（向けている先は残ります）。`) &&
+                onClick={async () =>
+                  (await confirmAction(`${domain.host} を消します。この URL は使えなくなります（向けている先は残ります）。`)) &&
                   remove.mutate({ name: domain.spec?.name ?? "", revision: domain.source?.revision ?? "" }, { onSuccess: (res) => !(res.dnsProblem || res.cacheProblem) && onClose() })
                 }
               >

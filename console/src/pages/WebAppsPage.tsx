@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { consoleApi, useApis, useHostingOptions, useSecrets, useWebAppBuildLog, useWebAppBuilds, useWebAppMutations, useWebApps } from "@/api/console";
+import { confirmAction } from "@/components/Confirm";
 import { describeMutationError } from "@/api/errors";
 import type { GetHostingOptionsResponse, WebApp, WebAppBuild } from "@/api/gen/taramanji/cloud/v1/console_pb";
 import { DeployBadge, DeployHistory } from "@/components/Deploy";
@@ -278,8 +279,8 @@ function Builds({ app }: { app: WebApp }) {
                     open={log === b.name}
                     busy={busy}
                     onLog={() => setLog(log === b.name ? null : b.name)}
-                    onServe={() =>
-                      window.confirm(`${b.branch} を ${b.commit.slice(0, 7)} のビルドに戻します。固定をやめるまで、新しいビルドには切り替わりません。`) &&
+                    onServe={async () =>
+                      (await confirmAction(`${b.branch} を ${b.commit.slice(0, 7)} のビルドに戻します。固定をやめるまで、新しいビルドには切り替わりません。`, { action: "戻す", danger: false })) &&
                       pin.mutate({ name, branch: b.branch, build: b.name })
                     }
                   />
@@ -382,8 +383,8 @@ function Editor({ app, opt, onClose, onDeleted = onClose }: { app: WebApp | null
           { onSuccess: (res) => !problemOf(res) && onClose() },
         )
       }
-      onDelete={() => {
-        if (!app?.spec || !window.confirm(`${app.spec.name} を消します。URL は使えなくなり、ビルドしたファイルも消えます（GitHub のリポジトリは残ります）。`)) return;
+      onDelete={async () => {
+        if (!app?.spec || !(await confirmAction(`${app.spec.name} を消します。URL は使えなくなり、ビルドしたファイルも消えます（GitHub のリポジトリは残ります）。`))) return;
         remove.mutate({ name: app.spec.name, revision: app.source?.revision ?? "" }, { onSuccess: (res) => !(res.dnsProblem || res.cacheProblem) && onDeleted() });
       }}
       onClose={onClose}

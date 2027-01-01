@@ -3,8 +3,9 @@ import { cloneElement, isValidElement, useEffect, useId, useRef, useState, type 
 // フォームの部品の見た目（色は styles.css の変数だけ）
 export const input =
   "w-full rounded border border-line-strong bg-surface px-2.5 py-1.5 text-ink placeholder:text-muted disabled:bg-surface-2 disabled:text-muted";
+// 指で押す端末では、高さを 44px にする。
 // ボタンは 3 種類: 主（橙。作る・保存する。1 つの面に 1 つ）・ふつう（白地に枠）・消す（赤い字）
-const btnBase = "inline-flex items-center justify-center rounded-full border px-4 py-1 font-semibold whitespace-nowrap disabled:opacity-50";
+const btnBase = "inline-flex items-center justify-center rounded-full border px-4 py-1 font-semibold whitespace-nowrap disabled:opacity-50 pointer-coarse:min-h-[44px]";
 export const btn = `${btnBase} border-line-strong bg-surface text-ink-2 hover:bg-surface-2 hover:text-ink`;
 export const btnPrimary = `${btnBase} border-primary bg-primary text-primary-ink hover:border-primary-hover hover:bg-primary-hover`;
 export const btnDanger = `${btnBase} border-line-strong bg-surface text-bad hover:bg-surface-2`;

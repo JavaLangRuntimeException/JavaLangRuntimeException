@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { consoleApi, useBuckets, useFunctions, useHostingOptions, useQueueMessages, useQueueMutations, useQueues } from "@/api/console";
+import { confirmAction } from "@/components/Confirm";
 import { describeMutationError } from "@/api/errors";
 import type { Queue } from "@/api/gen/taramanji/cloud/v1/console_pb";
 import { DeployBadge, DeployHistory } from "@/components/Deploy";
@@ -223,7 +224,7 @@ function Messages({ name, dead }: { name: string; dead: boolean }) {
           type="button"
           className={btnDanger}
           disabled={busy || (dead && list.length === 0)}
-          onClick={() => window.confirm(dead ? `${name} の失敗したメッセージを全部消します。元に戻せません。` : `${name} のメッセージを、失敗したものも含めて全部消します。元に戻せません。`) && purge.mutate({ name, dead })}
+          onClick={async () => (await confirmAction(dead ? `${name} の失敗したメッセージを全部消します。元に戻せません。` : `${name} のメッセージを、失敗したものも含めて全部消します。元に戻せません。`, { action: "全部消す" })) && purge.mutate({ name, dead })}
         >
           全部消す
         </button>
@@ -287,7 +288,7 @@ function Editor({ queue, onClose, onDeleted = onClose }: { queue: Queue | null; 
       }}
       preview={async () => (await consoleApi.previewQueue({ spec: queueSpecOf(form) })).yaml}
       onSave={(yaml) => apply.mutate({ spec: yaml === null ? queueSpecOf(form) : { name: form.name.trim() }, yaml: yaml ?? "", revision: queue?.source?.revision ?? "" }, { onSuccess: onClose })}
-      onDelete={() => queue?.spec && window.confirm(`キュー ${queue.spec.name} を消します。`) && remove.mutate({ name: queue.spec.name, revision: queue.source?.revision ?? "" }, { onSuccess: onDeleted })}
+      onDelete={async () => queue?.spec && (await confirmAction(`キュー ${queue.spec.name} を消します。`)) && remove.mutate({ name: queue.spec.name, revision: queue.source?.revision ?? "" }, { onSuccess: onDeleted })}
       onClose={onClose}
       saving={apply.isPending || remove.isPending}
       error={apply.error ?? remove.error}
