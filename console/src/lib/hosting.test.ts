@@ -60,26 +60,28 @@ describe("statusOf / toggle", () => {
 
 describe("API のフォーム", () => {
   it("全部のパスを最初の関数に渡すところから始める", () => {
-    expect(emptyApiForm(["blog", "api"])).toEqual({ name: "", routes: [{ path: "/", function: "blog" }], auth: "none", corsOrigins: "" });
+    expect(emptyApiForm(["blog", "api"])).toEqual({ name: "", routes: [{ path: "/", function: "blog" }], auth: "none", corsOrigins: "", public: false });
     expect(emptyApiForm([]).routes[0].function).toBe("");
   });
   it("API の形にして、読み戻せる", () => {
-    const form = { name: " shop ", routes: [{ path: " /api ", function: "api" }], auth: "api_key" as const, corsOrigins: "https://Front-storage-cloud.taramanji.com/\n\nhttp://localhost:5173, https://front-storage-cloud.taramanji.com" };
+    const form = { name: " shop ", routes: [{ path: " /api ", function: "api" }], auth: "api_key" as const, corsOrigins: "https://Front-storage-cloud.taramanji.com/\n\nhttp://localhost:5173, https://front-storage-cloud.taramanji.com", public: true };
     expect(apiSpecOf(form)).toEqual({
       name: "shop",
       routes: [{ path: "/api", function: "api" }],
       auth: "api_key",
       corsOrigins: ["https://front-storage-cloud.taramanji.com", "http://localhost:5173"],
+      public: true,
     });
     expect(apiFormOf(apiSpecOf(form))).toEqual({
       name: "shop",
       routes: [{ path: "/api", function: "api" }],
       auth: "api_key",
       corsOrigins: "https://front-storage-cloud.taramanji.com\nhttp://localhost:5173",
+      public: true,
     });
   });
   it("間違いを返す", () => {
-    const ok = { name: "shop", routes: [{ path: "/", function: "blog" }], auth: "none" as const, corsOrigins: "*" };
+    const ok = { name: "shop", routes: [{ path: "/", function: "blog" }], auth: "none" as const, corsOrigins: "*", public: false };
     expect(apiFormErrors(ok)).toEqual({});
     expect(apiFormErrors({ ...ok, name: "Shop" }).name).toBeDefined();
     expect(apiFormErrors({ ...ok, routes: [] }).routes).toBeDefined();
@@ -98,13 +100,13 @@ describe("API のフォーム", () => {
 
 describe("CDN のフォーム", () => {
   it("最初のバケットを元にして、5 分のキャッシュから始める", () => {
-    expect(emptyDistributionForm(["site"])).toMatchObject({ originType: "bucket", origin: "site", cacheSeconds: "300", spa: false, aliases: [] });
+    expect(emptyDistributionForm(["site"])).toMatchObject({ originType: "bucket", origin: "site", cacheSeconds: "300", spa: false, aliases: [], public: false });
   });
   it("API の形にして、読み戻せる。API が元なら SPA は付けない", () => {
-    const form = { name: " www ", originType: "api" as const, origin: "blog", cacheSeconds: "60", spa: true, behaviors: [], aliases: ["qa.taramanji.com"] };
+    const form = { name: " www ", originType: "api" as const, origin: "blog", cacheSeconds: "60", spa: true, behaviors: [], aliases: ["qa.taramanji.com"], public: true };
     const spec = distributionSpecOf(form);
-    expect(spec).toEqual({ name: "www", originType: "api", origin: "blog", cacheSeconds: 60, spa: false, behaviors: [], aliases: ["qa.taramanji.com"] });
-    expect(distributionFormOf(spec)).toEqual({ name: "www", originType: "api", origin: "blog", cacheSeconds: "60", spa: false, behaviors: [], aliases: ["qa.taramanji.com"] });
+    expect(spec).toEqual({ name: "www", originType: "api", origin: "blog", cacheSeconds: 60, spa: false, behaviors: [], aliases: ["qa.taramanji.com"], public: true });
+    expect(distributionFormOf(spec)).toEqual({ name: "www", originType: "api", origin: "blog", cacheSeconds: "60", spa: false, behaviors: [], aliases: ["qa.taramanji.com"], public: true });
   });
   it("間違いを返す", () => {
     const ok = { ...emptyDistributionForm(["site"]), name: "www" };

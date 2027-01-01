@@ -18,8 +18,10 @@ React 19 + Vite + TypeScript + React Router v8 + Tailwind CSS v4 + TanStack Quer
 - `src/app` 起動・ルーティング・QueryClient・全体の CSS
 - `src/api` Connect のクライアント、クエリのフック、エラーの判定
 - `src/components` 画面の部品（AppShell・Panel・LineChart など）
-- `src/pages` 画面（ホーム・容量・メトリクス・関数・API Gateway・ストレージ・CDN・データベース・ブログ・ガイド）
+- `src/pages` 画面（ホーム・容量・メトリクス・関数・API Gateway・ストレージ・CDN・Web アプリ・サブドメイン・キュー・データベース・ブログ・ガイド）
   - 関数（`FunctionsPage.tsx`）と API（`ApisPage.tsx`）は、フォームか YAML で編集する（`components/ResourceEditor.tsx`）。保存先はアプリ専用リポジトリの YAML で、クラスターには Argo CD が入れる（`deploy/cloud/README.md`）
+  - Web アプリ（`WebAppsPage.tsx`、計算は `lib/webapp.ts`）は、定義の編集に加えて、ビルドの一覧・ログ・やり直し・ロールバックを出す。公開するかはブランチごとで、既定は自分だけ。公開のホスト名の形は backend の `domain/service/webapp.go` と合わせる。静的なサイトかサーバー（SSR）かで、使わない項目は保存のときに落とす
+  - サブドメイン（`DomainsPage.tsx`、`lib/domain.ts`）とキュー（`QueuesPage.tsx`、`lib/queue.ts`）。公開の切り替えは、どの画面も `components/Visibility.tsx` を使い、公開したときの URL と注意を必ず出す
   - ブログ（`BlogPage.tsx`）は、バケットのファイルを直接読み書きする（`src/api/blog.ts`）。変換と公開するファイルは `src/lib/blog`。本文の CSS（`components/blog/post.css`）は `frontend` と同じ内容にする（テストが見る）
 - 設定の欄には「i」（`InfoTip`）で補足説明を付ける。`Field` は `info`、fieldset の見出しは `Legend` の `info` に渡す。欄を足したら説明も足す
 - デプロイの様子（`components/Deploy.tsx`）: コントローラーがリポジトリの YAML を入れた結果。一覧は `DeployBadge`、編集画面の下は `DeployHistory`、Console Home は `RecentDeployments`

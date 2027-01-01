@@ -5,12 +5,15 @@ import { ApisPage } from "@/pages/ApisPage";
 import { CdnPage } from "@/pages/CdnPage";
 import { DatabasesPage } from "@/pages/DatabasesPage";
 import { SecretsPage } from "@/pages/SecretsPage";
+import { DomainsPage } from "@/pages/DomainsPage";
+import { QueuesPage } from "@/pages/QueuesPage";
 import { FunctionsPage } from "@/pages/FunctionsPage";
 import { GuidePage } from "@/pages/GuidePage";
 import { MetricsPage } from "@/pages/MetricsPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { OverviewPage } from "@/pages/OverviewPage";
 import { StoragePage } from "@/pages/StoragePage";
+import { WebAppsPage } from "@/pages/WebAppsPage";
 
 export const router = createBrowserRouter([
   {
@@ -23,6 +26,9 @@ export const router = createBrowserRouter([
       { path: "functions", element: <FunctionsPage /> },
       { path: "apis", element: <ApisPage /> },
       { path: "cdn", element: <CdnPage /> },
+      { path: "webapps", element: <WebAppsPage /> },
+      { path: "domains", element: <DomainsPage /> },
+      { path: "queues", element: <QueuesPage /> },
       { path: "databases", element: <DatabasesPage /> },
       { path: "secrets", element: <SecretsPage /> },
       // エディタと Markdown の変換は重いので、開いたときに読む
