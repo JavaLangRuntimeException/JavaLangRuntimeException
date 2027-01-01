@@ -229,6 +229,79 @@ type PurgeQueueInput struct {
 	Dead bool
 }
 
+type ListRolesInput struct{}
+
+type PreviewRoleInput struct {
+	Spec *RoleSpec
+}
+
+type ApplyRoleInput struct {
+	Spec     *RoleSpec
+	Yaml     string
+	Revision string
+}
+
+type DeleteRoleInput struct {
+	Name     string
+	Revision string
+}
+
+type ListTablesInput struct{}
+
+type PreviewTableInput struct {
+	Spec *TableSpec
+}
+
+type ApplyTableInput struct {
+	Spec     *TableSpec
+	Yaml     string
+	Revision string
+}
+
+type DeleteTableInput struct {
+	Name     string
+	Revision string
+}
+
+type RunTableInput struct {
+	Name      string
+	Operation string
+	Body      string
+}
+
+type PurgeTableInput struct {
+	Name string
+}
+
+type ListResourcesInput struct {
+	Kind string
+}
+
+type PreviewResourceInput struct {
+	Kind     string
+	Name     string
+	SpecJSON string
+}
+
+type ApplyResourceInput struct {
+	Kind     string
+	Name     string
+	SpecJSON string
+	Yaml     string
+	Revision string
+}
+
+type DeleteResourceInput struct {
+	Kind     string
+	Name     string
+	Revision string
+}
+
+type RunServiceInput struct {
+	Operation string
+	Body      string
+}
+
 type ListDeploymentsInput struct{}
 
 type SyncAlertsInput struct{}
@@ -288,6 +361,7 @@ type GetHostingOptionsOutput struct {
 	PublicCdnHostSuffix string            `json:"public_cdn_host_suffix"`
 	ServerTypes         []string          `json:"server_types"`
 	DefaultServerType   string            `json:"default_server_type"`
+	CoreEnabled         bool              `json:"core_enabled"`
 }
 
 type ListFunctionsOutput struct {
@@ -486,6 +560,57 @@ type PurgeQueueOutput struct {
 	Count int64 `json:"count"`
 }
 
+type ListRolesOutput struct {
+	Roles []*Role `json:"roles"`
+}
+
+type PreviewRoleOutput struct {
+	Yaml string `json:"yaml"`
+}
+
+type ApplyRoleOutput struct {
+	Role *Role `json:"role"`
+}
+
+type ListTablesOutput struct {
+	Tables   []*Table `json:"tables"`
+	MaxBytes int64    `json:"max_bytes"`
+}
+
+type PreviewTableOutput struct {
+	Yaml string `json:"yaml"`
+}
+
+type ApplyTableOutput struct {
+	Table *Table `json:"table"`
+}
+
+type RunTableOutput struct {
+	Body string `json:"body"`
+}
+
+type PurgeTableOutput struct {
+	Count int64 `json:"count"`
+}
+
+type ListResourcesOutput struct {
+	Resources []*CustomResource `json:"resources"`
+}
+
+type PreviewResourceOutput struct {
+	Yaml       string  `json:"yaml"`
+	UpcomingMs []int64 `json:"upcoming_ms"`
+}
+
+type ApplyResourceOutput struct {
+	Resource   *CustomResource `json:"resource"`
+	DnsProblem string          `json:"dns_problem"`
+}
+
+type RunServiceOutput struct {
+	Body string `json:"body"`
+}
+
 type ListDeploymentsOutput struct {
 	Deployments []*Deployment `json:"deployments"`
 	Enabled     bool          `json:"enabled"`
@@ -532,6 +657,7 @@ type ApiSpec struct {
 	CorsOrigins []string    `json:"cors_origins"`
 	Keys        []*ApiKey   `json:"keys"`
 	Public      bool        `json:"public"`
+	UserPool    string      `json:"user_pool"`
 }
 
 type Bucket struct {
@@ -550,6 +676,12 @@ type Component struct {
 	Ready   int32  `json:"ready"`
 	Desired int32  `json:"desired"`
 	Version string `json:"version"`
+}
+
+type CustomResource struct {
+	Name     string  `json:"name"`
+	SpecJSON string  `json:"spec_json"`
+	Source   *Source `json:"source"`
 }
 
 type Database struct {
@@ -651,6 +783,7 @@ type FunctionSpec struct {
 	Buckets      []string     `json:"buckets"`
 	Secrets      []*SecretEnv `json:"secrets"`
 	Queues       []string     `json:"queues"`
+	Role         string       `json:"role"`
 }
 
 type InstanceFamily struct {
@@ -734,6 +867,25 @@ type Quota struct {
 	VolumeStorage *Amount `json:"volume_storage"`
 }
 
+type Role struct {
+	Spec      *RoleSpec `json:"spec"`
+	Source    *Source   `json:"source"`
+	Arn       string    `json:"arn"`
+	Functions []string  `json:"functions"`
+}
+
+type RoleSpec struct {
+	Name        string           `json:"name"`
+	Description string           `json:"description"`
+	Statements  []*RoleStatement `json:"statements"`
+}
+
+type RoleStatement struct {
+	Effect    string   `json:"effect"`
+	Actions   []string `json:"actions"`
+	Resources []string `json:"resources"`
+}
+
 type Secret struct {
 	Name      string   `json:"name"`
 	Source    *Source  `json:"source"`
@@ -776,6 +928,33 @@ type StorageObject struct {
 	Key        string `json:"key"`
 	Size       int64  `json:"size"`
 	ModifiedMs int64  `json:"modified_ms"`
+}
+
+type Table struct {
+	Spec       *TableSpec `json:"spec"`
+	Source     *Source    `json:"source"`
+	Items      int64      `json:"items"`
+	Bytes      int64      `json:"bytes"`
+	StatsReady bool       `json:"stats_ready"`
+}
+
+type TableIndex struct {
+	Name         string    `json:"name"`
+	PartitionKey *TableKey `json:"partition_key"`
+	SortKey      *TableKey `json:"sort_key"`
+}
+
+type TableKey struct {
+	Name string `json:"name"`
+	Type string `json:"type"`
+}
+
+type TableSpec struct {
+	Name         string        `json:"name"`
+	PartitionKey *TableKey     `json:"partition_key"`
+	SortKey      *TableKey     `json:"sort_key"`
+	TtlAttribute string        `json:"ttl_attribute"`
+	Indexes      []*TableIndex `json:"indexes"`
 }
 
 type WebApp struct {
@@ -895,6 +1074,21 @@ type ConsoleUsecase interface {
 	SendQueueMessage(ctx context.Context, input SendQueueMessageInput) (*SendQueueMessageOutput, error)
 	RedriveQueue(ctx context.Context, input RedriveQueueInput) (*RedriveQueueOutput, error)
 	PurgeQueue(ctx context.Context, input PurgeQueueInput) (*PurgeQueueOutput, error)
+	ListRoles(ctx context.Context, input ListRolesInput) (*ListRolesOutput, error)
+	PreviewRole(ctx context.Context, input PreviewRoleInput) (*PreviewRoleOutput, error)
+	ApplyRole(ctx context.Context, input ApplyRoleInput) (*ApplyRoleOutput, error)
+	DeleteRole(ctx context.Context, input DeleteRoleInput) error
+	ListTables(ctx context.Context, input ListTablesInput) (*ListTablesOutput, error)
+	PreviewTable(ctx context.Context, input PreviewTableInput) (*PreviewTableOutput, error)
+	ApplyTable(ctx context.Context, input ApplyTableInput) (*ApplyTableOutput, error)
+	DeleteTable(ctx context.Context, input DeleteTableInput) error
+	RunTable(ctx context.Context, input RunTableInput) (*RunTableOutput, error)
+	PurgeTable(ctx context.Context, input PurgeTableInput) (*PurgeTableOutput, error)
+	ListResources(ctx context.Context, input ListResourcesInput) (*ListResourcesOutput, error)
+	PreviewResource(ctx context.Context, input PreviewResourceInput) (*PreviewResourceOutput, error)
+	ApplyResource(ctx context.Context, input ApplyResourceInput) (*ApplyResourceOutput, error)
+	DeleteResource(ctx context.Context, input DeleteResourceInput) error
+	RunService(ctx context.Context, input RunServiceInput) (*RunServiceOutput, error)
 	ListDeployments(ctx context.Context, input ListDeploymentsInput) (*ListDeploymentsOutput, error)
 	SyncAlerts(ctx context.Context, input SyncAlertsInput) (*SyncAlertsOutput, error)
 }

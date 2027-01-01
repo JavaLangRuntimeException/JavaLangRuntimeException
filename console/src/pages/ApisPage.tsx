@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { consoleApi, useApis, useBuckets, useComputeMutations, useFunctions, useHostingOptions } from "@/api/console";
+import { consoleApi, useApis, useBuckets, useComputeMutations, useFunctions, useHostingOptions, useResources } from "@/api/console";
 import { confirmAction } from "@/components/Confirm";
 import { describeMutationError } from "@/api/errors";
 import type { Api, GetHostingOptionsResponse } from "@/api/gen/taramanji/cloud/v1/console_pb";
@@ -10,6 +10,7 @@ import { QueryError } from "@/components/QueryError";
 import { DeployBadge, DeployHistory } from "@/components/Deploy";
 import { VisibilityBadge, VisibilityField } from "@/components/Visibility";
 import { ResourceEditor } from "@/components/ResourceEditor";
+import { emptyPool } from "@/lib/resources";
 import { apiFormErrors, apiFormOf, apiSpecOf, emptyApiForm, type ApiForm } from "@/lib/hosting";
 import { dnsNote } from "@/pages/CdnPage";
 import { StoreDisabled } from "@/pages/FunctionsPage";
@@ -130,7 +131,7 @@ function ApiTable({ apis, onOpen }: { apis: Api[]; onOpen: (api: Api) => void })
                 <DeployBadge kind="apis" name={api.spec?.name ?? ""} revision={api.source?.revision} />
               </td>
               <td className="px-4 py-2.5 text-ink-2">
-                {api.spec?.auth === "api_key" ? `API キー（${api.spec.keys.length}）` : <span className="text-warn">なし</span>}
+                {api.spec?.auth === "jwt" ? `ログイン（${api.spec.userPool}）` : api.spec?.auth === "api_key" ? `API キー（${api.spec.keys.length}）` : <span className="text-warn">なし</span>}
                 {(api.spec?.corsOrigins.length ?? 0) > 0 && <span className="ml-1.5 rounded bg-accent-soft px-1.5 py-0.5 text-xs text-accent">CORS</span>}
               </td>
               <td className="px-4 py-2.5">
@@ -172,6 +173,7 @@ function Editor({
   const [showErrors, setShowErrors] = useState(false);
   const { applyApi, deleteApi } = useComputeMutations();
   const errors = apiFormErrors(form);
+  const pools = useResources("userpools", emptyPool, useHostingOptions().data?.coreEnabled === true);
   const setRoute = (i: number, patch: Partial<{ path: string; function: string }>) =>
     setForm((f) => ({ ...f, routes: f.routes.map((r, j) => (j === i ? { ...r, ...patch } : r)) }));
   const host = `${form.name.trim() || "<名前>"}${opt.apiHostSuffix}`;
@@ -229,7 +231,7 @@ function Editor({
         onChange={(v) => setForm({ ...form, public: v })}
         name="api-visibility"
         publicHost={publicHost}
-        warning={form.auth === "none" ? "認証が「なし」なので、だれでも関数を呼べます。下の認証を API キーにするか、関数の側で利用者を確かめてください。" : "API キーが合うリクエストだけを関数に渡します。"}
+        warning={form.auth === "none" ? "認証が「なし」なので、だれでも関数を呼べます。下の認証を API キーにするか、関数の側で利用者を確かめてください。" : form.auth === "jwt" ? "ユーザープールにログインした人のリクエストだけを関数に渡します。" : "API キーが合うリクエストだけを関数に渡します。"}
       />
 
       <fieldset>
@@ -284,6 +286,7 @@ function Editor({
             [
               ["none", "なし", form.public ? "だれでも呼べる" : "ログインした人なら呼べる（Cloudflare Access）"],
               ["api_key", "API キー", "x-api-key のキーが当たったときだけ関数に渡す"],
+              ["jwt", "ログイン（Cognito）", "ユーザープールのトークンが正しいときだけ関数に渡す"],
             ] as const
           ).map(([value, label, note]) => (
             <label key={value} className={`cursor-pointer rounded border px-3 py-2 ${form.auth === value ? "border-accent bg-accent-soft" : "border-line-strong hover:bg-surface-2"}`}>
@@ -293,6 +296,20 @@ function Editor({
             </label>
           ))}
         </div>
+        {form.auth === "jwt" && (
+          <div className="mt-3 max-w-sm">
+            <Field label="ユーザープール" error={showErrors ? errors.userPool : undefined} hint="Authorization: Bearer <アクセストークン> を確かめます。だれかは、X-User-Id・X-User-Name・X-User-Groups で関数に届きます">
+              <select className={input} value={form.userPool} onChange={(e) => setForm({ ...form, userPool: e.target.value })}>
+                <option value="">選んでください</option>
+                {[...new Set([...(pools.data ?? []).map((p) => p.name), form.userPool])].filter((n) => n !== "").map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        )}
       </fieldset>
 
       <fieldset>

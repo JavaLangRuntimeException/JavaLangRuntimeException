@@ -19,6 +19,7 @@ taramanji.com・gws.taramanji.com と同じクラスター（kind）で動くが
 | API Gateway（公開） | `<名前>-api-cloud.taramanji.com` | なし（公開を選んだ API だけ。認証を API キーにすれば、キーが要る） |
 | Web アプリ | `<ブランチ>--<名前>-cdn-cloud.taramanji.com` | あり（CDN と同じ印なので、Access の設定は増えない） |
 | Web アプリ（公開） | `<ブランチ>--<名前>-web-cloud.taramanji.com` | なし（公開を選んだブランチだけ。上のホスト名もそのまま使える） |
+| ユーザープール | `auth-cloud.taramanji.com/<プール>` | なし（ログインの画面そのもの。届くのはログインと JWKS だけ） |
 | サブドメイン | `<ラベル>.taramanji.com` | 選べる（下の「サブドメイン」） |
 | 公開バケット | `<バケット>-storage-cloud.taramanji.com` | なし（公開をオンにしたバケットだけ。既定はオフ） |
 
@@ -127,6 +128,8 @@ Cloudflare のエッジのキャッシュを、cloud-api が消す（`purge_cach
 - **CDN に直接付けてあった独自ドメイン**（HTTPRoute の hostnames）は、外すまでそのまま動く。コンソールでは外すことだけできる
 
 ## 関数と API Gateway
+
+<img alt="リクエストが CDN・API Gateway・関数・RDS の順に届く" src="../../docs/images/flow-request.svg" width="100%" />
 
 Lambda と API Gateway にあたるもの。リソースの正は、**アプリ専用のリポジトリ**（`JavaLangRuntimeException/taramanji-cloud-apps`）にある Kubernetes の YAML。
 
@@ -279,7 +282,7 @@ S3 と CloudFront にあたるもの。
   （同じ名前で作り直すと、また使える。本当に消すには、管理者で `DROP DATABASE` する）
 - **メモリ**: PostgreSQL は上限 256 MiB、Redis は上限 128 MiB（`maxmemory` 96 MB。満杯になると書き込みがエラーになる）。
   関数の合計の枠とは別に、コンソールの namespace で使う。3 環境で 6 台動く
-- バックアップは、まだない
+- バックアップ: 下の「スナップショット（RDS）」
 
 ## シークレット（Secrets Manager）
 
@@ -302,6 +305,8 @@ API キー・パスワードなど、git に平文で残したくない値を関
 
 ## キュー（SQS にあたる）
 
+<img alt="バケットに置いたファイルがキューを通って関数に届き、失敗するとやり直す" src="../../docs/images/flow-queue.svg" width="100%" />
+
 メッセージをためて、関数を順番に呼ぶ。`CLOUD_MODE=queue` の cloud-queue（本番だけ。`overlays/prod/app/queue.yaml`）。
 
 ```
@@ -320,7 +325,81 @@ API キー・パスワードなど、git に平文で残したくない値を関
 - 止まるときは、呼んでいる途中の関数を待つ。入れ替えのあいだ 2 台になっても、取り出しは `FOR UPDATE SKIP LOCKED` で取り合うので、同じものを同時に呼ばない
 - 様子を見る: `kubectl -n taramanji-cloud-apps get queues`
 
+## AWS の SDK で使うサービス（cloud-core）
+
+`CLOUD_MODE=core` の cloud-core（本番だけ。`overlays/prod/app/core.yaml`）が、ロール・DynamoDB・S3 と SQS の入口・RDS の IAM 認証・ログ・Firehose・スケジュール・ユーザープールをまとめて受け持つ。1 つの Pod にしているのは、メモリを節約するため（上限 256 MiB）。
+
+| ポート | 中身 | 届くところ |
+|---|---|---|
+| 8080 | AWS の SDK の入口（STS・DynamoDB・S3・SQS・Logs・Firehose）と、コンソールからの操作 | 関数・cloud-api |
+| 8081 | ユーザープールのログインと JWKS（`auth-cloud.taramanji.com`） | Envoy・cloud-gw。外から届くのはここだけ |
+| 5432 | RDS の IAM 認証 | 関数 |
+
+| 種類 | YAML の場所 |
+|---|---|
+| `IAMRole` / `Table` | `<環境>/roles/<名前>.yaml` / `<環境>/tables/<名前>.yaml` |
+| `DeliveryStream` / `Schedule` | `<環境>/streams/<名前>.yaml` / `<環境>/schedules/<名前>.yaml` |
+| `UserPool` / `SnapshotPolicy` | `<環境>/userpools/<名前>.yaml` / `<環境>/snapshots/<データベース名>.yaml` |
+
+どれも CRD で、中身のデータは共有の PostgreSQL のデータベース `cloud_core` に置く（スナップショットだけは別の PVC）。
+
+### ロール（IAM）
+
+<img alt="関数がロールの認証情報に替えてもらい、許可のあるテーブルには書けて、許可のないバケットは断られる" src="../../docs/images/flow-role.svg" width="100%" />
+
+- **関数に付ける**: 関数の YAML にトークンのボリュームと `AWS_ROLE_ARN` が入り、コントローラーが接続先（Secret `iam-role`。鍵は入っていない）を関数の namespace に置く。替えられるのは、その関数に付けたロールだけ
+- **許可**: リクエストのたびに今の定義で確かめる（5 秒ごとに読み直す）。書いていないことは断る。Deny は Allow より強い
+- **使えるもの**: `dynamodb:`（`table/`）・`s3:`（`bucket/`）・`sqs:`（`queue/`）・`rds-db:connect`（`database/`）・`logs:`（`log-group/`）・`firehose:`（`stream/`）
+- **鍵**: 認証情報の秘密の鍵は `cloud-storage-key` から導き、どこにも保存しない
+- **AWS との違い**: S3 は `forcePathStyle: true` が要る。マルチパート（boto3 の `upload_file` で 8 MB 超）と、SQS のメッセージ属性はない。ロールを付けられるのは関数だけ（SSR の Web アプリにはまだ付けられない）
+
+### DynamoDB
+
+- 1 テーブル 1 GiB（1 分ごとに数える）、1 項目 400 KB、キーの値 1024 バイト、索引 5 個。項目があるあいだはキーを変えられない
+
+### RDS の IAM 認証
+
+<img alt="関数が署名で作ったトークンを入口に渡し、許可を確かめてからデータベースにつながる" src="../../docs/images/flow-rds-iam.svg" width="100%" />
+
+- 関数に入る `RDS_HOST` の 5432 に、`@aws-sdk/rds-signer` などで作った 15 分のトークンをパスワードとしてつなぐ。合わせて 30 本まで。クラスターの中だけなので TLS はない
+
+### ログと Firehose
+
+<img alt="関数の出力がログに集まり、Firehose でためて、1 つのファイルとしてバケットに置かれる" src="../../docs/images/flow-logs.svg" width="100%" />
+
+- Kubernetes の API から関数と SSR のサーバーの出力を読み、`/functions/<名前>`・`/web/<名前>` に 14 日残す
+- Firehose は 60〜900 秒か 1〜16 MiB たまったら、`<始まり>yyyy/mm/dd/hh/`（UTC）に置く。置けるまで消さないので、同じ記録が 2 回入ることがある
+
+### スケジュール（EventBridge Scheduler）
+
+<img alt="9 時になると関数を呼び、失敗したら間をあけてもう一度呼ぶ" src="../../docs/images/flow-schedule.svg" width="100%" />
+
+- `rate(…)`・`cron(…)`・`at(…)` と時間帯。関数（cloud-gw を通す。`X-Cloud-Event: schedule`）かキューを呼び、失敗したら決めた回数までやり直す
+
+### ユーザープール（Cognito）
+
+<img alt="トークンなしの呼び出しは断られ、ログインしてトークンを付けると関数に届く" src="../../docs/images/flow-cognito.svg" width="100%" />
+
+- OpenID Connect（認可コード + PKCE）。発行者は `https://auth-cloud.taramanji.com/<プール>`。パスワードは PBKDF2 のハッシュだけを持つ
+- API の認証を `jwt` にすると、cloud-gw がアクセストークンを確かめ、`X-User-Id`・`X-User-Name`・`X-User-Groups` を関数に渡す（外から付けた同じヘッダーは消す）
+- **メールは送らない**。アドレスの確認と、自分でのパスワードの再設定はできない（コンソールで仮のパスワードを作る）
+
+### スナップショット（RDS）
+
+<img alt="毎日取ったスナップショットから、新しいデータベースに戻す" src="../../docs/images/flow-snapshot.svg" width="100%" />
+
+- 別の Pod（cloud-backup。`overlays/prod/app/backup.yaml`）が `pg_dump` で取り、PVC `cloud-snapshots`（10 GiB）に置く。手で取るほかに、`SnapshotPolicy` で毎日取れる
+- 戻す先はいつも新しいデータベース。今のものは上書きしない
+- **同じ Mac mini の中にある**ので、機械ごと壊れたときの備えにはならない
+
+### テストと様子
+
+- `CORE_TEST_DSN=postgres://… go test -p 1 ./internal/cloud/...`（なければ PostgreSQL の要るものは飛ばす）
+- `kubectl -n taramanji-cloud-apps get iamroles,tables,deliverystreams,schedules,userpools,snapshotpolicies`
+
 ## Web アプリ（Amplify Hosting にあたる）
+
+<img alt="push を見つけてビルドし、全部そろってから見せる版を切り替える" src="../../docs/images/flow-web-app.svg" width="100%" />
 
 GitHub のブランチを、push のたびにビルドして配る。オペレーターは cloud-ctl の中（`backend/internal/cloud/webapp`）。
 

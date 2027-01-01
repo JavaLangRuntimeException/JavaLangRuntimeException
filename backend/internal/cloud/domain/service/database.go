@@ -1,9 +1,12 @@
 package service
 
 import (
+	"cmp"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"net/url"
 	"reflect"
 	"slices"
 	"strings"
@@ -110,4 +113,15 @@ func connections(names []string) []string {
 	}
 	slices.Sort(out)
 	return out
+}
+
+// PostgresEnv は接続先の URL を、psql・pg_dump が読む環境変数にする
+func PostgresEnv(dsn string) ([]string, error) {
+	u, err := url.Parse(dsn)
+	if err != nil || u.User == nil {
+		return nil, errors.New("invalid database URL")
+	}
+	pw, _ := u.User.Password()
+	return []string{"PGHOST=" + u.Hostname(), "PGPORT=" + cmp.Or(u.Port(), "5432"), "PGUSER=" + u.User.Username(), "PGPASSWORD=" + pw,
+		"PGDATABASE=" + strings.TrimPrefix(u.Path, "/"), "PGSSLMODE=disable"}, nil
 }

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 240" width="800" height="240" role="img" aria-labelledby="t d">
+<title id="t">パスワードなしで、データベースにつなぐ</title><desc id="d">1. SDK が、15 分だけ使えるトークンを作ります。2. それをパスワードの代わりに渡します。ロールの許可を確かめます。3. 通ったら、そのデータベースにつなぎます。関数は、本当のパスワードを知りません</desc>
+<style>
+svg{--bg:#fff;--line:#d5dae1;--ink:#16191f;--sub:#414b57}
+@media (prefers-color-scheme:dark){svg{--bg:#171d25;--line:#3a4757;--ink:#e6eaee;--sub:#b1bac4}}
+text{font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;text-anchor:middle;fill:var(--ink)}
+.title{font-size:16px;font-weight:700;text-anchor:start}.name{font-size:13px;fill:var(--sub)}.cap{font-size:15px}.on{font-size:14px;font-weight:600;fill:#16191f}.badt{fill:#c62828}
+.frame{fill:var(--bg);stroke:var(--line)}.road{stroke:var(--line);stroke-width:3;stroke-dasharray:1 8;stroke-linecap:round}
+.box{fill:var(--bg);stroke:var(--line)}.line{fill:none;stroke:var(--sub);stroke-width:1.4}
+.item{fill:#f59a3c}.bad{fill:#fff;stroke:#c62828;stroke-width:1.5}.bg{fill:var(--bg)}.ok{fill:#1a7f37}.no{fill:#c62828}.tick{fill:none;stroke:#fff;stroke-width:2}
+.a{opacity:0;animation:9.4s infinite both cubic-bezier(.45,0,.3,1)}
+@keyframes i0{0%{opacity:1;transform:translate(133.33333333333334px,64px)}9.57%{opacity:1;transform:translate(133.33333333333334px,64px)}27.66%{opacity:1;transform:translate(133.33333333333334px,64px)}27.77%,100%{opacity:0;transform:translate(133.33333333333334px,64px)}}.i0{animation-name:i0;transform:translate(133.33333333333334px,64px)}
+@keyframes c0{0%{opacity:1;}27.66%{opacity:1;}27.77%,100%{opacity:0;}}.c0{animation-name:c0}
+@keyframes i1{0%,27.55%{opacity:0;transform:translate(133.33333333333334px,64px)}27.66%{opacity:1;transform:translate(133.33333333333334px,64px)}37.23%{opacity:1;transform:translate(400px,64px)}55.32%{opacity:1;transform:translate(400px,64px)}55.43%,100%{opacity:0;transform:translate(400px,64px)}}.i1{animation-name:i1;transform:translate(400px,64px)}
+@keyframes c1{0%,27.55%{opacity:0;}27.66%{opacity:1;}55.32%{opacity:1;}55.43%,100%{opacity:0;}}.c1{animation-name:c1}
+@keyframes i2{0%,55.21%{opacity:0;transform:translate(400px,64px)}55.32%{opacity:1;transform:translate(400px,64px)}64.89%{opacity:1;transform:translate(666.6666666666667px,64px)}100%{opacity:1;transform:translate(666.6666666666667px,64px)}}.i2{animation-name:i2;transform:translate(666.6666666666667px,64px)}
+@keyframes c2{0%,55.21%{opacity:0;}55.32%{opacity:1;}100%{opacity:1;}}.c2{animation-name:c2}
+@keyframes m1{0%,37.13%{opacity:0;}37.23%{opacity:1;}100%{opacity:1;}}.m1{animation-name:m1}
+@keyframes m2{0%,64.79%{opacity:0;}64.89%{opacity:1;}100%{opacity:1;}}.m2{animation-name:m2}
+@media (prefers-reduced-motion:reduce){.a{animation:none}.i2,.c2,.last{opacity:1}}
+</style>
+<rect x=".5" y=".5" width="799" height="239" rx="12" class="frame"/>
+<text x="20" y="30" class="title">パスワードなしで、データベースにつなぐ</text>
+<path d="M133.33333333333334 122H666.6666666666667" class="road"/>
+<g transform="translate(107.33333333333334 96)"><g transform="scale(2.1667)"><rect width="24" height="24" rx="3" fill="#d45b07"/><g fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="miter"><rect x="8.5" y="7" width="7" height="10"/><path d="M3.5 12h5M15.5 12h5M18 9.5l2.5 2.5-2.5 2.5M11 10l2 2-2 2"/></g></g></g><text x="133.33333333333334" y="170" class="name">関数</text>
+<g transform="translate(374 96)"><g transform="scale(2.1667)"><rect width="24" height="24" rx="3" fill="#c7262c"/><g fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="miter"><circle cx="10" cy="8.5" r="3"/><path d="M4.5 19c0-3.5 2.4-5.5 5.5-5.5 1.2 0 2.3.3 3.2.9M14 17.5l2 2 4-4.5"/></g></g></g><text x="400" y="170" class="name">入口（IAM 認証）</text>
+<g transform="translate(640.6666666666667 96)"><g transform="scale(2.1667)"><rect width="24" height="24" rx="3" fill="#2e5fd0"/><g fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="miter"><ellipse cx="12" cy="6.5" rx="6.5" ry="2.5"/><path d="M5.5 6.5v11c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-11M5.5 12c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5"/></g></g></g><text x="666.6666666666667" y="170" class="name">RDS</text>
+<g class="a i0"><rect x="-26" y="-14" width="52" height="28" rx="14" class="item"/><text y="5" class="on">署名</text></g>
+<text x="400" y="216" class="a cap c0">1. SDK が、15 分だけ使えるトークンを作ります</text>
+<g class="a i1"><rect x="-40" y="-14" width="80" height="28" rx="14" class="item"/><text y="5" class="on">トークン</text></g>
+<text x="400" y="216" class="a cap c1">2. それをパスワードの代わりに渡します。ロールの許可を確かめます</text>
+<g class="a i2"><rect x="-26" y="-14" width="52" height="28" rx="14" class="item"/><text y="5" class="on">接続</text></g>
+<text x="400" y="216" class="a cap c2">3. 通ったら、そのデータベースにつなぎます。関数は、本当のパスワードを知りません</text>
+<g transform="translate(424 146)"><g class="a m1 last"><circle r="9" class="bg"/><circle r="8" class="ok"/><path d="m-3.6.2 2.6 2.6L3.7-2.4" class="tick"/></g></g>
+<g transform="translate(690.6666666666667 146)"><g class="a m2 last"><circle r="9" class="bg"/><circle r="8" class="ok"/><path d="m-3.6.2 2.6 2.6L3.7-2.4" class="tick"/></g></g>
+</svg>

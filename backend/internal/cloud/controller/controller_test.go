@@ -429,3 +429,32 @@ func TestSecrets(t *testing.T) {
 		t.Fatal("つないだままのシークレットまで消えた")
 	}
 }
+
+// ロールを付けた関数には接続先だけを置き（鍵は置かない）、外したら消す
+func TestRole(t *testing.T) {
+	reg := func(role string) gateway.LabeledObject {
+		spec := service.FunctionSpec{Name: "work", InstanceType: "t1.small", Role: role}.Normalize()
+		return gateway.LabeledObject{Name: "function-work", Labels: map[string]string{service.LabelFunction: "work"}, Data: spec.RegistrationData()}
+	}
+	cluster := newCluster(reg("orders"))
+	run := func(core string) {
+		c := New(Config{Cluster: cluster, MasterKey: []byte("k"), Env: "prod", Registry: "apps", ConsoleNamespace: "cloud", CoreURL: core})
+		if err := c.Reconcile(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const key = "taramanji-cloud-fn-work/" + service.RoleSecretName
+	run("")
+	if _, ok := cluster.data[key]; ok || cluster.configMaps[0].Annotations[service.AnnotationStatus] == service.StatusReady {
+		t.Error("cloud-core がないのに使えることになった")
+	}
+	run("http://core:8080")
+	if got := cluster.data[key]; got["AWS_ENDPOINT_URL"] != "http://core:8080" || got["AWS_REGION"] == "" || got["RDS_HOST"] != "core" || len(got) != 5 {
+		t.Fatalf("%v", cluster.data)
+	}
+	cluster.configMaps[0] = reg("")
+	run("http://core:8080")
+	if _, ok := cluster.secrets[key]; ok {
+		t.Error("外したロールの接続先が残った")
+	}
+}

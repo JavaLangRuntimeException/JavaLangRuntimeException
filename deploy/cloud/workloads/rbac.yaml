@@ -70,6 +70,10 @@ rules:
   - apiGroups: ["cloud.taramanji.com"]
     resources: ["webapps", "webappbuilds"]
     verbs: ["get", "list", "watch", "create", "patch", "delete"]
+  # ロール・テーブル・配信ストリーム・スケジュール・ユーザープール・スナップショットの決まりをデプロイヤーが入れる・消す
+  - apiGroups: ["cloud.taramanji.com"]
+    resources: ["iamroles", "tables", "deliverystreams", "schedules", "userpools", "snapshotpolicies"]
+    verbs: ["get", "list", "create", "patch", "delete"]
   # キューの定義をデプロイヤーが入れる・消す。コントローラーが接続先の Secret を作る
   - apiGroups: ["cloud.taramanji.com"]
     resources: ["queues"]
@@ -112,4 +116,56 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: cloud-queue
+    namespace: taramanji-cloud
+---
+# cloud-core が、自分のサービスとキューの定義と、関数の登録（どのロールを付けたか）を読む
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cloud-core
+rules:
+  - apiGroups: ["cloud.taramanji.com"]
+    resources: ["iamroles", "tables", "deliverystreams", "schedules", "userpools", "queues"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cloud-core
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: cloud-core
+subjects:
+  - kind: ServiceAccount
+    name: cloud-core
+    namespace: taramanji-cloud
+---
+# cloud-backup が、データベースの定義と、スナップショットの決まりを読む
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cloud-backup
+rules:
+  - apiGroups: ["cloud.taramanji.com"]
+    resources: ["snapshotpolicies"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cloud-backup
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: cloud-backup
+subjects:
+  - kind: ServiceAccount
+    name: cloud-backup
     namespace: taramanji-cloud

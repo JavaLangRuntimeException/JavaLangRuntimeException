@@ -41,6 +41,16 @@ var deployKinds = map[string]kindAPI{
 	"WebApp": {service.WebAppGroup, service.WebAppVersion, "webapps"},
 	// キューの定義（CRD）。メッセージは cloud-queue が持つ
 	"Queue": {service.WebAppGroup, service.WebAppVersion, "queues"},
+	// テーブルとロールの定義（CRD）。cloud-core が読む
+	"Table":   {service.WebAppGroup, service.WebAppVersion, "tables"},
+	"IAMRole": {service.WebAppGroup, service.WebAppVersion, "iamroles"},
+}
+
+func init() {
+	// 配信ストリーム・スケジュール・ユーザープール・スナップショットの決まり（CRD）
+	for _, k := range service.CustomKinds {
+		deployKinds[k.Kind] = kindAPI{service.WebAppGroup, service.WebAppVersion, k.Resource}
+	}
 }
 
 func (a kindAPI) prefix() string {

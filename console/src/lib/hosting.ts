@@ -30,6 +30,8 @@ export type FunctionForm = {
   secrets: SecretRow[];
   /** つなぐキュー（入れる・自分で取り出す） */
   queues: string[];
+  /** 付けるロール（空なら付けない） */
+  role: string;
 };
 
 type ApiType = { name: string; cpuMillis: bigint | number; memory: bigint | number };
@@ -55,6 +57,7 @@ export function emptyForm(types: readonly TypeOption[]): FunctionForm {
     buckets: [],
     secrets: [],
     queues: [],
+    role: "",
   };
 }
 
@@ -83,6 +86,7 @@ type ApiSpec = {
   buckets: readonly string[];
   secrets: readonly { name: string; secret: string }[];
   queues?: readonly string[];
+  role?: string;
 };
 
 export function formOf(spec: ApiSpec): FunctionForm {
@@ -100,6 +104,7 @@ export function formOf(spec: ApiSpec): FunctionForm {
     buckets: [...spec.buckets],
     secrets: spec.secrets.map((s) => ({ name: s.name, secret: s.secret })),
     queues: [...(spec.queues ?? [])],
+    role: spec.role ?? "",
   };
 }
 
@@ -118,6 +123,7 @@ export function specOf(form: FunctionForm) {
     databases: form.databases,
     buckets: form.buckets,
     queues: form.queues,
+    role: form.role,
     secrets: form.secrets.filter((s) => s.name.trim() !== "" || s.secret !== "").map((s) => ({ name: s.name.trim(), secret: s.secret })),
   };
 }
@@ -178,28 +184,29 @@ export function notifyLabel(channel: string): string {
 export type RouteRow = { path: string; function: string };
 
 /** 認証: none（だれでも）/ api_key（x-api-key を API Gateway が確かめる） */
-export type ApiAuth = "none" | "api_key";
+export type ApiAuth = "none" | "api_key" | "jwt";
 
 /** corsOrigins は 1 行に 1 つ（https://x-storage-cloud.taramanji.com・http://localhost:5173・*） */
-export type ApiForm = { name: string; routes: RouteRow[]; auth: ApiAuth; corsOrigins: string; /** ログインなしのホスト名でも出す */ public: boolean };
+export type ApiForm = { name: string; routes: RouteRow[]; auth: ApiAuth; corsOrigins: string; /** ログインなしのホスト名でも出す */ public: boolean; /** auth が jwt のときのユーザープール */ userPool: string };
 
 /** 新しく作るときは、全部のパス（/）を 1 つの関数に渡すところから始める */
 export function emptyApiForm(functions: readonly string[]): ApiForm {
-  return { name: "", routes: [{ path: "/", function: functions[0] ?? "" }], auth: "none", corsOrigins: "", public: false };
+  return { name: "", routes: [{ path: "/", function: functions[0] ?? "" }], auth: "none", corsOrigins: "", public: false, userPool: "" };
 }
 
-export function apiFormOf(spec: { name: string; routes: readonly { path: string; function: string }[]; auth?: string; corsOrigins?: readonly string[]; public?: boolean }): ApiForm {
+export function apiFormOf(spec: { name: string; routes: readonly { path: string; function: string }[]; auth?: string; corsOrigins?: readonly string[]; public?: boolean; userPool?: string }): ApiForm {
   return {
     name: spec.name,
     routes: spec.routes.map((r) => ({ path: r.path, function: r.function })),
-    auth: spec.auth === "api_key" ? "api_key" : "none",
+    auth: spec.auth === "api_key" || spec.auth === "jwt" ? spec.auth : "none",
+    userPool: spec.userPool ?? "",
     corsOrigins: (spec.corsOrigins ?? []).join("\n"),
     public: spec.public === true,
   };
 }
 
 export function apiSpecOf(form: ApiForm) {
-  return { name: form.name.trim(), routes: form.routes.map((r) => ({ path: r.path.trim(), function: r.function })), auth: form.auth, corsOrigins: originsOf(form.corsOrigins), public: form.public };
+  return { name: form.name.trim(), routes: form.routes.map((r) => ({ path: r.path.trim(), function: r.function })), auth: form.auth, corsOrigins: originsOf(form.corsOrigins), public: form.public, userPool: form.auth === "jwt" ? form.userPool : "" };
 }
 
 /** 1 行に 1 つのオリジンを、小文字・末尾の / なし・重複なしにする */
@@ -224,6 +231,7 @@ export function apiFormErrors(form: ApiForm): Partial<Record<keyof ApiForm, stri
   else if (paths.some((p) => !PATH_RE.test(p) || p.includes("//") || p.includes(".."))) e.routes = "パスは / で始め、英数字と . _ ~ - / にしてください";
   else if (new Set(paths).size !== paths.length) e.routes = "同じパスが 2 つあります";
   else if (form.routes.some((r) => r.function === "")) e.routes = "渡し先の関数を選んでください";
+  if (form.auth === "jwt" && form.userPool === "") e.userPool = "ユーザープールを選んでください";
   const origins = originsOf(form.corsOrigins);
   const bad = origins.find((o) => o !== "*" && !ORIGIN_RE.test(o));
   if (bad !== undefined) e.corsOrigins = `${bad} は https://example.com の形（パスなし）か * にしてください`;

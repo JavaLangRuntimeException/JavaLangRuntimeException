@@ -87,6 +87,13 @@ const (
 	KindWebApps   = "webapps"
 	KindDomains   = "domains"
 	KindQueues    = "queues"
+	KindTables    = "tables"
+	KindRoles     = "roles"
+	// 定義が CRD 1 つのもの（service.CustomKinds）
+	KindStreams   = "streams"
+	KindSchedules = "schedules"
+	KindUserPools = "userpools"
+	KindSnapshots = "snapshots"
 )
 
 // ResourceFile はアプリ用のリポジトリにある、リソース（関数・API）1 つの YAML
@@ -335,4 +342,34 @@ type QueueAdmin interface {
 	Send(ctx context.Context, queue string, body []byte) (string, error)
 	Redrive(ctx context.Context, queue string) (int64, error)
 	Purge(ctx context.Context, queue string, dead bool) (int64, error)
+}
+
+// TableStats はテーブルの項目の数と大きさ
+type TableStats struct {
+	Items int64 `json:"items"`
+	Bytes int64 `json:"bytes"`
+}
+
+// TableRequestError は、書いた人が直せる間違い（式の誤り・条件に合わないなど）
+type TableRequestError struct{ Message string }
+
+func (e *TableRequestError) Error() string { return e.Message }
+
+// CoreAdmin はコンソールからのテーブルの操作（cloud-core）
+type CoreAdmin interface {
+	Tables(ctx context.Context) (map[string]TableStats, error)
+	// Run は DynamoDB の操作を 1 つする（ロールの許可は見ない）
+	Run(ctx context.Context, operation string, body []byte) ([]byte, error)
+	Purge(ctx context.Context, table string) (int64, error)
+	// Call はほかのサービスの操作（POST /admin/v1/<operation>）。本文と答えは JSON
+	Call(ctx context.Context, operation string, body []byte) ([]byte, error)
+}
+
+// Snapshots はデータベースのスナップショット（cloud-backup）
+type Snapshots interface {
+	// List はスナップショット・戻している様子・空きの JSON
+	List(ctx context.Context) ([]byte, error)
+	Create(ctx context.Context, database string) ([]byte, error)
+	Delete(ctx context.Context, id string) error
+	Restore(ctx context.Context, id, target string) error
 }

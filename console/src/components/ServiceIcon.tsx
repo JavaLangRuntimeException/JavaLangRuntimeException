@@ -69,12 +69,67 @@ const glyphs: Record<ServiceId, Glyph> = {
     ),
   },
   // データベース: 円筒（3 段）
-  databases: {
+  rds: {
     color: blue,
     paths: (
       <>
         <ellipse cx="12" cy="6.5" rx="6.5" ry="2.5" />
         <path d="M5.5 6.5v11c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-11M5.5 12c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5" />
+      </>
+    ),
+  },
+  // ElastiCache: 稲妻（速い）の入った器
+  elasticache: {
+    color: blue,
+    paths: <path d="M5 5h14v14H5zM13 7.5l-4 5h6l-4 5" />,
+  },
+  // DynamoDB: 表から、キーで 1 行を引く
+  tables: {
+    color: blue,
+    paths: <path d="M4.5 5h10v14h-10zM4.5 9.5h10M4.5 14h10M8 5v14M14.5 11.8h6M18 9.5l2.5 2.3-2.5 2.3" />,
+  },
+  // ロール: 名札（人の形と、許可の印）
+  roles: {
+    color: red,
+    paths: (
+      <>
+        <circle cx="10" cy="8.5" r="3" />
+        <path d="M4.5 19c0-3.5 2.4-5.5 5.5-5.5 1.2 0 2.3.3 3.2.9M14 17.5l2 2 4-4.5" />
+      </>
+    ),
+  },
+  // ユーザープール: 何人かの利用者
+  userpools: {
+    color: red,
+    paths: (
+      <>
+        <circle cx="9" cy="9" r="2.8" />
+        <path d="M4 18.5c0-3.2 2.1-5 5-5s5 1.8 5 5M14.5 6.6a2.8 2.8 0 0 1 0 4.8M16.5 13.9c2 .6 3.5 2.1 3.5 4.6" />
+      </>
+    ),
+  },
+  // スケジュール: 時計
+  schedules: {
+    color: pink,
+    paths: (
+      <>
+        <circle cx="12" cy="12" r="7.5" />
+        <path d="M12 7.5V12l3.2 2.2" />
+      </>
+    ),
+  },
+  // 配信ストリーム: 流れてきたものが、じょうごで 1 つのファイルになる
+  streams: {
+    color: purple,
+    paths: <path d="M5 4.5h14l-5 6v3h-4v-3zM12 13.5v2M8.5 15.5h7v4h-7z" />,
+  },
+  // ログ: 行の並びと、虫めがね
+  logs: {
+    color: pink,
+    paths: (
+      <>
+        <path d="M4.5 6h15M4.5 10h7M4.5 14h5M4.5 18h5M17.6 16.6l2.4 2.4" />
+        <circle cx="15.2" cy="14.2" r="3.2" />
       </>
     ),
   },

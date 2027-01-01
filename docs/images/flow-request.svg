@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 240" width="800" height="240" role="img" aria-labelledby="t d">
+<title id="t">リクエストが関数に届くまで</title><desc id="d">1. 近くの Cloudflare が受け取ります。キャッシュがあれば、ここで返して終わりです。2. なければ、API Gateway がパスを見て、渡す関数を決めます。3. 関数が 0 台なら、ここで 1 台起こしてから渡します。4. 関数は、許されたデータベースにだけ届きます。5. 来た道を戻って、利用者に返ります</desc>
+<style>
+svg{--bg:#fff;--line:#d5dae1;--ink:#16191f;--sub:#414b57}
+@media (prefers-color-scheme:dark){svg{--bg:#171d25;--line:#3a4757;--ink:#e6eaee;--sub:#b1bac4}}
+text{font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;text-anchor:middle;fill:var(--ink)}
+.title{font-size:16px;font-weight:700;text-anchor:start}.name{font-size:13px;fill:var(--sub)}.cap{font-size:15px}.on{font-size:14px;font-weight:600;fill:#16191f}.badt{fill:#c62828}
+.frame{fill:var(--bg);stroke:var(--line)}.road{stroke:var(--line);stroke-width:3;stroke-dasharray:1 8;stroke-linecap:round}
+.box{fill:var(--bg);stroke:var(--line)}.line{fill:none;stroke:var(--sub);stroke-width:1.4}
+.item{fill:#f59a3c}.bad{fill:#fff;stroke:#c62828;stroke-width:1.5}.bg{fill:var(--bg)}.ok{fill:#1a7f37}.no{fill:#c62828}.tick{fill:none;stroke:#fff;stroke-width:2}
+.a{opacity:0;animation:14.6s infinite both cubic-bezier(.45,0,.3,1)}
+@keyframes i0{0%{opacity:1;transform:translate(80px,64px)}6.16%{opacity:1;transform:translate(240px,64px)}17.81%{opacity:1;transform:translate(240px,64px)}17.88%,100%{opacity:0;transform:translate(240px,64px)}}.i0{animation-name:i0;transform:translate(240px,64px)}
+@keyframes c0{0%{opacity:1;}17.81%{opacity:1;}17.88%,100%{opacity:0;}}.c0{animation-name:c0}
+@keyframes i1{0%,17.74%{opacity:0;transform:translate(240px,64px)}17.81%{opacity:1;transform:translate(240px,64px)}23.97%{opacity:1;transform:translate(400px,64px)}35.62%{opacity:1;transform:translate(400px,64px)}35.68%,100%{opacity:0;transform:translate(400px,64px)}}.i1{animation-name:i1;transform:translate(400px,64px)}
+@keyframes c1{0%,17.74%{opacity:0;}17.81%{opacity:1;}35.62%{opacity:1;}35.68%,100%{opacity:0;}}.c1{animation-name:c1}
+@keyframes i2{0%,35.55%{opacity:0;transform:translate(400px,64px)}35.62%{opacity:1;transform:translate(400px,64px)}41.78%{opacity:1;transform:translate(560px,64px)}53.42%{opacity:1;transform:translate(560px,64px)}53.49%,100%{opacity:0;transform:translate(560px,64px)}}.i2{animation-name:i2;transform:translate(560px,64px)}
+@keyframes c2{0%,35.55%{opacity:0;}35.62%{opacity:1;}53.42%{opacity:1;}53.49%,100%{opacity:0;}}.c2{animation-name:c2}
+@keyframes i3{0%,53.36%{opacity:0;transform:translate(560px,64px)}53.42%{opacity:1;transform:translate(560px,64px)}59.59%{opacity:1;transform:translate(720px,64px)}71.23%{opacity:1;transform:translate(720px,64px)}71.3%,100%{opacity:0;transform:translate(720px,64px)}}.i3{animation-name:i3;transform:translate(720px,64px)}
+@keyframes c3{0%,53.36%{opacity:0;}53.42%{opacity:1;}71.23%{opacity:1;}71.3%,100%{opacity:0;}}.c3{animation-name:c3}
+@keyframes i4{0%,71.16%{opacity:0;transform:translate(720px,64px)}71.23%{opacity:1;transform:translate(720px,64px)}77.4%{opacity:1;transform:translate(80px,64px)}100%{opacity:1;transform:translate(80px,64px)}}.i4{animation-name:i4;transform:translate(80px,64px)}
+@keyframes c4{0%,71.16%{opacity:0;}71.23%{opacity:1;}100%{opacity:1;}}.c4{animation-name:c4}
+@keyframes m2{0%,41.71%{opacity:0;}41.78%{opacity:1;}100%{opacity:1;}}.m2{animation-name:m2}
+@keyframes m4{0%,77.33%{opacity:0;}77.4%{opacity:1;}100%{opacity:1;}}.m4{animation-name:m4}
+@media (prefers-reduced-motion:reduce){.a{animation:none}.i4,.c4,.last{opacity:1}}
+</style>
+<rect x=".5" y=".5" width="799" height="239" rx="12" class="frame"/>
+<text x="20" y="30" class="title">リクエストが関数に届くまで</text>
+<path d="M80 122H720" class="road"/>
+<g transform="translate(54 96)"><g transform="scale(2.1667)"><rect width="24" height="24" rx="3" class="box"/><path d="M12 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM5 20c0-4 3-6.5 7-6.5s7 2.5 7 6.5" class="line"/></g></g><text x="80" y="170" class="name">利用者</text>
+<g transform="translate(214 96)"><g transform="scale(2.1667)"><rect width="24" height="24" rx="3" fill="#7b3fe4"/><g fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="miter"><circle cx="12" cy="12" r="5"/><path d="M7 12h10M12 7c-2.4 2.8-2.4 7.2 0 10M12 7c2.4 2.8 2.4 7.2 0 10M12 3.5V7M12 17v3.5M3.5 12H7M17 12h3.5"/></g></g></g><text x="240" y="170" class="name">CDN</text>
+<g transform="translate(374 96)"><g transform="scale(2.1667)"><rect width="24" height="24" rx="3" fill="#7b3fe4"/><g fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="miter"><path d="M8 5v14M16 5v14M5.5 5h5M13.5 5h5M5.5 19h5M13.5 19h5M3 12h18M18.5 9.5 21 12l-2.5 2.5"/></g></g></g><text x="400" y="170" class="name">API Gateway</text>
+<g transform="translate(534 96)"><g transform="scale(2.1667)"><rect width="24" height="24" rx="3" fill="#d45b07"/><g fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="miter"><rect x="8.5" y="7" width="7" height="10"/><path d="M3.5 12h5M15.5 12h5M18 9.5l2.5 2.5-2.5 2.5M11 10l2 2-2 2"/></g></g></g><text x="560" y="170" class="name">関数</text>
+<g transform="translate(694 96)"><g transform="scale(2.1667)"><rect width="24" height="24" rx="3" fill="#2e5fd0"/><g fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="square" stroke-linejoin="miter"><ellipse cx="12" cy="6.5" rx="6.5" ry="2.5"/><path d="M5.5 6.5v11c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-11M5.5 12c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5"/></g></g></g><text x="720" y="170" class="name">RDS</text>
+<g class="a i0"><rect x="-32.3" y="-14" width="64.6" height="28" rx="14" class="item"/><text y="5" class="on">GET /</text></g>
+<text x="400" y="216" class="a cap c0">1. 近くの Cloudflare が受け取ります。キャッシュがあれば、ここで返して終わりです</text>
+<g class="a i1"><rect x="-32.3" y="-14" width="64.6" height="28" rx="14" class="item"/><text y="5" class="on">GET /</text></g>
+<text x="400" y="216" class="a cap c1">2. なければ、API Gateway がパスを見て、渡す関数を決めます</text>
+<g class="a i2"><rect x="-32.3" y="-14" width="64.6" height="28" rx="14" class="item"/><text y="5" class="on">GET /</text></g>
+<text x="400" y="216" class="a cap c2">3. 関数が 0 台なら、ここで 1 台起こしてから渡します</text>
+<g class="a i3"><rect x="-24.18" y="-14" width="48.36" height="28" rx="14" class="item"/><text y="5" class="on">SQL</text></g>
+<text x="400" y="216" class="a cap c3">4. 関数は、許されたデータベースにだけ届きます</text>
+<g class="a i4"><rect x="-36.36" y="-14" width="72.72" height="28" rx="14" class="item"/><text y="5" class="on">200 OK</text></g>
+<text x="400" y="216" class="a cap c4">5. 来た道を戻って、利用者に返ります</text>
+<g transform="translate(584 146)"><g class="a m2 last"><circle r="9" class="bg"/><circle r="8" class="ok"/><path d="m-3.6.2 2.6 2.6L3.7-2.4" class="tick"/></g></g>
+<g transform="translate(104 146)"><g class="a m4 last"><circle r="9" class="bg"/><circle r="8" class="ok"/><path d="m-3.6.2 2.6 2.6L3.7-2.4" class="tick"/></g></g>
+</svg>

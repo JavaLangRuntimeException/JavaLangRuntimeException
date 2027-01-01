@@ -1,7 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ConsoleService } from "./gen/taramanji/cloud/v1/console_pb";
 import { client } from "./transport";
 import { uploadAll, type UploadItem } from "@/lib/upload";
+import type { LogEntry, ResourceKind } from "@/lib/resources";
+import type { Item } from "@/lib/table";
 
 export const consoleApi = client(ConsoleService);
 
@@ -202,6 +204,122 @@ export function useWebAppMutations() {
 
 const domainsKey = ["console", "domains"] as const;
 const queuesKey = ["console", "queues"] as const;
+const tablesKey = ["console", "tables"] as const;
+const rolesKey = ["console", "roles"] as const;
+
+/** テーブルの一覧（リポジトリの YAML + 今の項目の数） */
+export function useTables(enabled: boolean) {
+  return useQuery({ queryKey: tablesKey, queryFn: ({ signal }) => consoleApi.listTables({}, { signal }), enabled, staleTime: 5_000 });
+}
+
+/** テーブルの項目（1 ページ分） */
+export function useTableItems(name: string, req: { operation: string; body: string }) {
+  return useQuery({
+    queryKey: ["console", "table-items", name, req.operation, req.body],
+    queryFn: async ({ signal }) => {
+      const res = JSON.parse((await consoleApi.runTable({ name, ...req }, { signal })).body) as { Items?: Item[]; LastEvaluatedKey?: Item };
+      return { items: res.Items ?? [], next: res.LastEvaluatedKey };
+    },
+    staleTime: 5_000,
+  });
+}
+
+export function useTableMutations() {
+  const qc = useQueryClient();
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: tablesKey });
+    void qc.invalidateQueries({ queryKey: ["console", "table-items"] });
+  };
+  return {
+    apply: useMutation({ mutationFn: (req: Parameters<typeof consoleApi.applyTable>[0]) => consoleApi.applyTable(req), onSuccess: refresh }),
+    remove: useMutation({ mutationFn: (req: { name: string; revision: string }) => consoleApi.deleteTable(req), onSuccess: refresh }),
+    run: useMutation({ mutationFn: (req: { name: string; operation: string; body: string }) => consoleApi.runTable(req), onSuccess: refresh }),
+    purge: useMutation({ mutationFn: (req: { name: string }) => consoleApi.purgeTable(req), onSuccess: refresh }),
+  };
+}
+
+/** ロールの一覧 */
+export function useRoles(enabled: boolean) {
+  return useQuery({ queryKey: rolesKey, queryFn: ({ signal }) => consoleApi.listRoles({}, { signal }), enabled, staleTime: 15_000 });
+}
+
+export function useRoleMutations() {
+  const qc = useQueryClient();
+  const refresh = () => void qc.invalidateQueries({ queryKey: rolesKey });
+  return {
+    apply: useMutation({ mutationFn: (req: Parameters<typeof consoleApi.applyRole>[0]) => consoleApi.applyRole(req), onSuccess: refresh }),
+    remove: useMutation({ mutationFn: (req: { name: string; revision: string }) => consoleApi.deleteRole(req), onSuccess: refresh }),
+  };
+}
+
+const resourcesKey = (kind: ResourceKind) => ["console", "resources", kind] as const;
+
+/** 定義が CRD 1 つのリソースの一覧。spec は、読めない YAML なら null */
+export function useResources<T>(kind: ResourceKind, empty: T, enabled = true) {
+  return useQuery({
+    queryKey: resourcesKey(kind),
+    queryFn: async ({ signal }) => (await consoleApi.listResources({ kind }, { signal })).resources.map((r) => ({ name: r.name, source: r.source, spec: r.specJson ? ({ ...empty, ...(JSON.parse(r.specJson) as Partial<T>) } as T) : null })),
+    enabled,
+    staleTime: 10_000,
+  });
+}
+
+export function useResourceMutations(kind: ResourceKind) {
+  const qc = useQueryClient();
+  const refresh = () => void qc.invalidateQueries({ queryKey: resourcesKey(kind) });
+  return {
+    apply: useMutation({ mutationFn: (req: { name: string; specJson: string; yaml: string; revision: string }) => consoleApi.applyResource({ kind, ...req }), onSuccess: refresh }),
+    remove: useMutation({ mutationFn: (req: { name: string; revision: string }) => consoleApi.deleteResource({ kind, ...req }), onSuccess: refresh }),
+  };
+}
+
+/** 保存する前に、スケジュールの次の時刻を見る */
+export function useUpcoming(name: string, specJson: string) {
+  return useQuery({
+    queryKey: ["console", "upcoming", specJson],
+    queryFn: async ({ signal }) => (await consoleApi.previewResource({ kind: "schedules", name: name || "preview", specJson }, { signal })).upcomingMs.map(Number),
+    retry: false,
+    placeholderData: keepPreviousData,
+  });
+}
+
+async function runService<T>(operation: string, body: object, signal?: AbortSignal): Promise<T> {
+  return JSON.parse((await consoleApi.runService({ operation, body: JSON.stringify(body) }, { signal })).body || "null") as T;
+}
+
+/** サービスの今の様子（ログのグループ・配信・スケジュールの結果・利用者・スナップショット） */
+export function useService<T>(operation: string, body: object = {}, opts: { enabled?: boolean; interval?: number } = {}) {
+  return useQuery({
+    queryKey: ["console", "service", operation, body],
+    queryFn: ({ signal }) => runService<T>(operation, body, signal),
+    enabled: opts.enabled ?? true,
+    staleTime: 3_000,
+    refetchInterval: opts.interval ?? 10_000,
+  });
+}
+
+export function useServiceAction<T = unknown>() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ operation, body = {} }: { operation: string; body?: object }) => runService<T>(operation, body),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["console", "service"] }),
+  });
+}
+
+const LOG_PAGE = 100;
+
+/** ログ。新しい順に 100 行ずつ。live なら 3 秒ごとに読み直す */
+export function useLogs(req: { name: string; text: string; rangeMs: number }, live: boolean) {
+  return useInfiniteQuery({
+    queryKey: ["console", "logs", req],
+    queryFn: ({ pageParam, signal }) =>
+      runService<LogEntry[]>("logs/search", { name: req.name, text: req.text, fromMs: Date.now() - req.rangeMs, limit: LOG_PAGE, ...pageParam }, signal),
+    initialPageParam: {} as { beforeMs?: number; beforeId?: number },
+    getNextPageParam: (last) => (last.length < LOG_PAGE ? undefined : { beforeMs: last.at(-1)!.atMs, beforeId: last.at(-1)!.id }),
+    enabled: req.name !== "",
+    refetchInterval: live ? 3_000 : false,
+  });
+}
 
 /** サブドメインの一覧 */
 export function useDomains(enabled: boolean) {

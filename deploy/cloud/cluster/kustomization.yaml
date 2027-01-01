@@ -1,4 +1,4 @@
-# taramanji cloud のうち、クラスター全体のもの（PriorityClass・ClusterRole・Web アプリとキューの CRD）。
+# taramanji cloud のうち、クラスター全体のもの（PriorityClass・ClusterRole・Web アプリ・キュー・ロール・テーブル・そのほかのサービスの CRD）。
 # cloud の AppProject には Namespace 以外のクラスター全体のものを書かせないので、ここだけは default プロジェクトの
 # Argo CD アプリ（gitops/apps/taramanji-cloud-cluster.yaml）が同期する
 apiVersion: kustomize.config.k8s.io/v1beta1
@@ -8,3 +8,5 @@ resources:
   - rbac.yaml
   - webapp-crd.yaml
   - queue-crd.yaml
+  - core-crd.yaml
+  - services-crd.yaml

@@ -27,7 +27,7 @@ func (u *ConsoleUsecaseImpl) GetHostingOptions(_ context.Context, _ GetHostingOp
 		StorageEnabled: u.d.Objects != nil, DnsEnabled: u.d.DNS != nil, DatabasesEnabled: u.d.DatabasesEnabled,
 		SecretsEnabled: u.d.Sealer != nil,
 		WebAppsEnabled: u.d.Apps != nil && u.d.WebApps != nil, WebHostSuffix: u.d.APITarget.Suffix(service.HostWeb), NodeVersions: service.NodeVersions,
-		DomainZone: u.domainZone(), DomainLoginEnabled: u.d.Access != nil, QueuesEnabled: u.d.Apps != nil && u.d.Queues != nil,
+		DomainZone: u.domainZone(), DomainLoginEnabled: u.d.Access != nil, QueuesEnabled: u.d.Apps != nil && u.d.Queues != nil, CoreEnabled: u.d.Apps != nil && u.d.Core != nil,
 		PublicApiHostSuffix: u.d.APITarget.Suffix(service.HostOpenAPI), PublicCdnHostSuffix: u.d.APITarget.Suffix(service.HostEdge),
 		ServerTypes: service.ServerTypes(), DefaultServerType: service.DefaultServerType,
 	}
@@ -92,7 +92,7 @@ func functionSpecOf(s *FunctionSpec) service.FunctionSpec {
 		return service.FunctionSpec{}
 	}
 	out := service.FunctionSpec{Name: s.Name, Image: s.Image, Port: s.Port, InstanceType: s.InstanceType,
-		CPUMillis: s.CpuMillis, MemoryBytes: s.Memory, Alerts: s.Alerts, Notify: s.Notify, Databases: s.Databases, Buckets: s.Buckets, Queues: s.Queues}
+		CPUMillis: s.CpuMillis, MemoryBytes: s.Memory, Alerts: s.Alerts, Notify: s.Notify, Databases: s.Databases, Buckets: s.Buckets, Queues: s.Queues, Role: s.Role}
 	for _, e := range s.Env {
 		if e != nil {
 			out.Env = append(out.Env, service.EnvVar{Name: e.Name, Value: e.Value})
@@ -108,7 +108,7 @@ func functionSpecOf(s *FunctionSpec) service.FunctionSpec {
 
 func functionSpecOut(s service.FunctionSpec) *FunctionSpec {
 	out := &FunctionSpec{Name: s.Name, Image: s.Image, Port: s.Port, InstanceType: s.InstanceType,
-		CpuMillis: s.CPUMillis, Memory: s.MemoryBytes, Env: []*EnvVar{}, Alerts: s.Alerts, Notify: s.Notify, Databases: s.Databases, Buckets: s.Buckets, Queues: s.Queues,
+		CpuMillis: s.CPUMillis, Memory: s.MemoryBytes, Env: []*EnvVar{}, Alerts: s.Alerts, Notify: s.Notify, Databases: s.Databases, Buckets: s.Buckets, Queues: s.Queues, Role: s.Role,
 		Secrets: []*SecretEnv{}}
 	for _, e := range s.Env {
 		out.Env = append(out.Env, &EnvVar{Name: e.Name, Value: e.Value})
@@ -303,7 +303,7 @@ func apiSpecOf(s *ApiSpec) service.APISpec {
 		return service.APISpec{}
 	}
 	// キー（keys）はここでは受け取らない。作る・消すは CreateApiKey・DeleteApiKey で、保存のときは今のキーを残す
-	out := service.APISpec{Name: s.Name, Auth: s.Auth, CORSOrigins: s.CorsOrigins, Public: s.Public}
+	out := service.APISpec{Name: s.Name, Auth: s.Auth, CORSOrigins: s.CorsOrigins, Public: s.Public, UserPool: s.UserPool}
 	for _, r := range s.Routes {
 		if r != nil {
 			out.Routes = append(out.Routes, service.APIRoute{Path: r.Path, Function: r.Function})
@@ -323,7 +323,7 @@ func (u *ConsoleUsecaseImpl) apiOf(f gateway.ResourceFile) *Api {
 	for _, r := range parsed.Spec.Routes {
 		api.Spec.Routes = append(api.Spec.Routes, &ApiRoute{Path: r.Path, Function: r.Function})
 	}
-	api.Spec.Public = parsed.Spec.Public
+	api.Spec.Public, api.Spec.UserPool = parsed.Spec.Public, parsed.Spec.UserPool
 	if parsed.Spec.Public {
 		api.PublicHost = u.d.APITarget.Host(service.HostOpenAPI, f.Name)
 	}
@@ -408,6 +408,14 @@ func (u *ConsoleUsecaseImpl) ApplyApi(ctx context.Context, in ApplyApiInput) (*A
 	for _, fn := range spec.Functions() {
 		if !slices.ContainsFunc(functions, func(f gateway.ResourceFile) bool { return f.Name == fn }) {
 			return nil, errs.NewValidationError("routes", fmt.Sprintf("関数 %q がありません", fn)).WithCode("invalid")
+		}
+	}
+	if spec.Auth == service.AuthJWT {
+		if _, err := store.Get(ctx, gateway.KindUserPools, spec.UserPool); err != nil {
+			if errors.Is(err, gateway.ErrResourceNotFound) {
+				return nil, errs.NewValidationError("user_pool", fmt.Sprintf("ユーザープール %q がありません", spec.UserPool)).WithCode("invalid")
+			}
+			return nil, storeErr(err)
 		}
 	}
 	if err := u.hostFree(ctx, gateway.KindCDN, name, in.Revision); err != nil {

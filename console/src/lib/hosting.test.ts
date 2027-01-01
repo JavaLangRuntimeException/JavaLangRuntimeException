@@ -60,17 +60,18 @@ describe("statusOf / toggle", () => {
 
 describe("API のフォーム", () => {
   it("全部のパスを最初の関数に渡すところから始める", () => {
-    expect(emptyApiForm(["blog", "api"])).toEqual({ name: "", routes: [{ path: "/", function: "blog" }], auth: "none", corsOrigins: "", public: false });
+    expect(emptyApiForm(["blog", "api"])).toEqual({ name: "", routes: [{ path: "/", function: "blog" }], auth: "none", corsOrigins: "", public: false, userPool: "" });
     expect(emptyApiForm([]).routes[0].function).toBe("");
   });
   it("API の形にして、読み戻せる", () => {
-    const form = { name: " shop ", routes: [{ path: " /api ", function: "api" }], auth: "api_key" as const, corsOrigins: "https://Front-storage-cloud.taramanji.com/\n\nhttp://localhost:5173, https://front-storage-cloud.taramanji.com", public: true };
+    const form = { name: " shop ", routes: [{ path: " /api ", function: "api" }], auth: "api_key" as const, corsOrigins: "https://Front-storage-cloud.taramanji.com/\n\nhttp://localhost:5173, https://front-storage-cloud.taramanji.com", public: true, userPool: "members" };
     expect(apiSpecOf(form)).toEqual({
       name: "shop",
       routes: [{ path: "/api", function: "api" }],
       auth: "api_key",
       corsOrigins: ["https://front-storage-cloud.taramanji.com", "http://localhost:5173"],
       public: true,
+      userPool: "",
     });
     expect(apiFormOf(apiSpecOf(form))).toEqual({
       name: "shop",
@@ -78,11 +79,14 @@ describe("API のフォーム", () => {
       auth: "api_key",
       corsOrigins: "https://front-storage-cloud.taramanji.com\nhttp://localhost:5173",
       public: true,
+      userPool: "",
     });
   });
   it("間違いを返す", () => {
-    const ok = { name: "shop", routes: [{ path: "/", function: "blog" }], auth: "none" as const, corsOrigins: "*", public: false };
+    const ok = { name: "shop", routes: [{ path: "/", function: "blog" }], auth: "none" as const, corsOrigins: "*", public: false, userPool: "" };
     expect(apiFormErrors(ok)).toEqual({});
+    expect(apiFormErrors({ ...ok, auth: "jwt" }).userPool).toBeDefined();
+    expect(apiFormErrors({ ...ok, auth: "jwt", userPool: "members" })).toEqual({});
     expect(apiFormErrors({ ...ok, name: "Shop" }).name).toBeDefined();
     expect(apiFormErrors({ ...ok, routes: [] }).routes).toBeDefined();
     expect(apiFormErrors({ ...ok, routes: [{ path: "api", function: "blog" }] }).routes).toBeDefined();

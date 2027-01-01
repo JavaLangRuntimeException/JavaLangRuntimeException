@@ -39,7 +39,7 @@
 | | 何か | URL |
 |---|---|---|
 | **taramanji.com** | ポートフォリオ・予約・お問い合わせ・カレンダー同期（gws） | [taramanji.com](https://taramanji.com) ・ gws.taramanji.com |
-| **taramanji cloud** | 自分専用の小さなクラウド（関数・API Gateway・ストレージ・CDN・データベース・シークレット） | cloud.taramanji.com（自分だけ） |
+| **taramanji cloud** | 自分専用の小さなクラウド（関数・API Gateway・ストレージ・CDN・データベース・ログイン・キュー・ログなど） | cloud.taramanji.com（自分だけ） |
 
 ### いまのサーバー
 
@@ -114,10 +114,25 @@ AWS のコンソールのように使える、自分専用の小さなクラウ�
 | <img src="docs/diagrams/icons/cloud/apis.svg" width="32" /> | API Gateway | API Gateway | `<名前>-apigw-cloud.taramanji.com` のパスごとに関数へ渡す（ログインあり） |
 | <img src="docs/diagrams/icons/cloud/cdn.svg" width="32" /> | CDN | CloudFront | バケットや API Gateway を `<名前>-cdn-cloud.taramanji.com` で自分だけに出し（ログインあり）、Cloudflare にキャッシュさせる。パスごとに元を分けられる |
 | <img src="docs/diagrams/icons/cloud/storage.svg" width="32" /> | Storage | S3 | ファイルを置くバケット。ドラッグ&ドロップでフォルダーごと置ける。公開をオンにすると `<バケット>-storage-cloud.taramanji.com` でログインなしに配る |
-| <img src="docs/diagrams/icons/cloud/databases.svg" width="32" /> | Databases | RDS / ElastiCache | PostgreSQL と Redis を切り出して、関数につなぐ |
+| <img src="docs/diagrams/icons/cloud/webapps.svg" width="32" /> | Web Apps | Amplify Hosting | GitHub に push するたびに、サイトをビルドして配る（SSR も） |
+| <img src="docs/diagrams/icons/cloud/domains.svg" width="32" /> | Domains | Route 53 | `taramanji.com` のサブドメインを向ける |
+| <img src="docs/diagrams/icons/cloud/rds.svg" width="32" /> | RDS | RDS | PostgreSQL を切り出す。スナップショットと、パスワードなしの IAM 認証 |
+| <img src="docs/diagrams/icons/cloud/tables.svg" width="32" /> | DynamoDB | DynamoDB | キーで引くテーブル。AWS の SDK がそのまま使える |
+| <img src="docs/diagrams/icons/cloud/elasticache.svg" width="32" /> | ElastiCache | ElastiCache | Redis を切り出す |
+| <img src="docs/diagrams/icons/cloud/roles.svg" width="32" /> | IAM Roles | IAM | 関数が、どのデータに何をしてよいかを決める |
+| <img src="docs/diagrams/icons/cloud/userpools.svg" width="32" /> | Cognito | Cognito | アプリの利用者の登録とログイン |
+| <img src="docs/diagrams/icons/cloud/secrets.svg" width="32" /> | Secrets Manager | Secrets Manager | パスワードやトークンを暗号化して関数に渡す |
+| <img src="docs/diagrams/icons/cloud/queues.svg" width="32" /> | Queues | SQS | メッセージをためて、関数を順番に呼ぶ |
+| <img src="docs/diagrams/icons/cloud/schedules.svg" width="32" /> | EventBridge Scheduler | EventBridge Scheduler | 決まった時刻や間隔で、関数を呼ぶ |
+| <img src="docs/diagrams/icons/cloud/streams.svg" width="32" /> | Data Firehose | Data Firehose | 記録をためて、まとめてバケットに置く |
+| <img src="docs/diagrams/icons/cloud/logs.svg" width="32" /> | CloudWatch Logs | CloudWatch Logs | 関数の出力を集めて、さがす |
 | <img src="docs/diagrams/icons/cloud/capacity.svg" width="32" /> | Capacity | — | インスタンスタイプ（汎用 `t1`・コンピューティング最適化 `c1`・メモリ最適化 `r1`）があと何個置けるか |
 | <img src="docs/diagrams/icons/cloud/metrics.svg" width="32" /> | Metrics | CloudWatch | リクエスト・エラー・CPU・メモリ（本番だけ） |
 | <img src="docs/diagrams/icons/cloud/guide.svg" width="32" /> | Guide | — | しくみの説明とチュートリアル（コンソールの中） |
+
+<img alt="リクエストが CDN・API Gateway・関数・RDS の順に届く" src="docs/images/flow-request.svg" width="100%" />
+
+<img alt="関数が鍵なしで、許可のあるテーブルだけを使う" src="docs/images/flow-role.svg" width="100%" />
 
 <img alt="taramanji cloud のしくみ" src="docs/images/cloud.png" width="100%" />
 
@@ -129,7 +144,7 @@ AWS のコンソールのように使える、自分専用の小さなクラウ�
 - **環境**: アプリ（関数など）は本番だけ。stg・dev には基盤だけを置き、taramanji と同じく stg はいつも、dev は PR のときだけ動く
 - **デプロイの様子**: YAML を push すると 15 秒ほどで入り、コンソールの各画面に「デプロイ」の状態と履歴が出る
 
-詳しくは [deploy/cloud/README.md](deploy/cloud/README.md)。
+詳しくは [deploy/cloud/README.md](deploy/cloud/README.md)。動く図は `docs/diagrams/flows.mjs` で、コンソールのガイドと同じデータから作る。
 
 ---
 

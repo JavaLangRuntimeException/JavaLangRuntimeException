@@ -50,6 +50,20 @@ subjects:
   - { kind: ServiceAccount, name: cloud-gw, namespace: taramanji-cloud }
   - { kind: ServiceAccount, name: cloud-gw, namespace: taramanji-cloud-stg }
   - { kind: ServiceAccount, name: cloud-gw, namespace: taramanji-cloud-dev }
+  - { kind: ServiceAccount, name: cloud-core, namespace: taramanji-cloud }
+---
+# ログのサービス（cloud-core）が、関数と SSR のサーバーの標準出力を読む。使うのは namespace ごとの RoleBinding から
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cloud-log-reader
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
 ---
 # 関数の namespace の中で、API Gateway（cloud-gw）が関数を起こす・寝かせる（台数と、最後のリクエストの時刻の注釈だけ）。
 # ClusterRole だが、使うのはコントローラーが関数の namespace ごとに作る RoleBinding から（クラスター全体には渡さない）
@@ -85,7 +99,7 @@ rules:
 # デプロイヤー（同じ Pod）: アプリ用のリポジトリの YAML（Deployment・Service・ConfigMap・PVC・HTTPRoute・SealedSecret）を入れる・消す（Argo CD は使わない）。
 # 入れる前に、種類・namespace・名前の決まりをコードで確かめる
 # 触るのは自分が作った（ラベル managed-by=cloud-ctl の）、名前の決まり（taramanji-cloud-fn-<名前> など）に合うものだけ（コードで確かめる）。
-# RoleBinding で渡せるのは、上の 2 つの ClusterRole だけ（bind の resourceNames）
+# RoleBinding で渡せるのは、上の 3 つの ClusterRole だけ（bind の resourceNames）
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -119,7 +133,7 @@ rules:
   - apiGroups: ["rbac.authorization.k8s.io"]
     resources: ["clusterroles"]
     verbs: ["bind"]
-    resourceNames: ["cloud-function-scaler", "cloud-function-reader"]
+    resourceNames: ["cloud-function-scaler", "cloud-function-reader", "cloud-log-reader"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -133,3 +147,24 @@ subjects:
   - { kind: ServiceAccount, name: cloud-ctl, namespace: taramanji-cloud }
   - { kind: ServiceAccount, name: cloud-ctl, namespace: taramanji-cloud-stg }
   - { kind: ServiceAccount, name: cloud-ctl, namespace: taramanji-cloud-dev }
+---
+# cloud-core が、関数から届いた ServiceAccount のトークンが本物かを Kubernetes に確かめる（STS）。ほかのことはできない
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: cloud-core-token-review
+rules:
+  - apiGroups: ["authentication.k8s.io"]
+    resources: ["tokenreviews"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: cloud-core-token-review
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cloud-core-token-review
+subjects:
+  - { kind: ServiceAccount, name: cloud-core, namespace: taramanji-cloud }
