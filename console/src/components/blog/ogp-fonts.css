@@ -1,4 +1,0 @@
-/* 共有の画像（lib/blog/ogp.ts）で使う書体。外部から読まず、使う文字の分だけ自分のサーバーから読む */
-@import "@fontsource/ibm-plex-sans-jp/400.css";
-@import "@fontsource/ibm-plex-sans-jp/600.css";
-@import "@fontsource/ibm-plex-mono/400.css";

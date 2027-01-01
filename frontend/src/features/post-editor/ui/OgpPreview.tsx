@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { drawOgp, OGP_HEIGHT, OGP_WIDTH } from "@/lib/blog/ogp";
-import logo from "./logo-mark.svg";
-import "./ogp-fonts.css";
+import { useT } from "@/shared/lib/i18n";
+import { drawOgp, OGP_HEIGHT, OGP_WIDTH } from "../lib/ogp";
 
 /** 共有されたときに出る画像。公開するときに同じものを作って置く */
 export function OgpPreview({ title, date, tags }: { title: string; date: string; tags: string }) {
+  const t = useT();
   const canvas = useRef<HTMLCanvasElement>(null);
   const [error, setError] = useState("");
   useEffect(() => {
@@ -12,7 +12,7 @@ export function OgpPreview({ title, date, tags }: { title: string; date: string;
     let stale = false;
     const timer = window.setTimeout(() => {
       const next = document.createElement("canvas");
-      drawOgp(next, logo, { title: title.trim() || "（題名なし）", date, tags: tags.split(",").map((t) => t.trim()).filter(Boolean) }).then(
+      drawOgp(next, "/logo-mark.svg", { title: title.trim() || "（題名なし）", date, tags: tags.split(",").map((s) => s.trim()).filter(Boolean) }).then(
         () => {
           if (stale || !canvas.current) return;
           canvas.current.getContext("2d")!.drawImage(next, 0, 0);
@@ -28,10 +28,12 @@ export function OgpPreview({ title, date, tags }: { title: string; date: string;
   }, [title, date, tags]);
   return (
     <figure className="max-w-md">
-      <figcaption className="mb-1 text-[13px] text-ink-2">共有されたときの画像（公開するときに自動で作ります）</figcaption>
-      <canvas ref={canvas} width={OGP_WIDTH} height={OGP_HEIGHT} role="img" aria-label={`共有の画像: ${title}`} className="block h-auto w-full rounded border border-line bg-[#0e0e10]" />
+      <figcaption className="mb-2 text-body-2-regular text-text-secondary">
+        {t({ ja: "共有されたときの画像（公開するときに自動で作ります）", en: "Share image (created when you publish)" })}
+      </figcaption>
+      <canvas ref={canvas} width={OGP_WIDTH} height={OGP_HEIGHT} role="img" aria-label={`${t({ ja: "共有の画像", en: "Share image" })}: ${title}`} className="block h-auto w-full rounded-lg border border-separator-border" />
       {error && (
-        <p role="alert" className="mt-1 text-bad">
+        <p role="alert" className="mt-2 text-body-2-regular text-text-error-primary">
           {error}
         </p>
       )}

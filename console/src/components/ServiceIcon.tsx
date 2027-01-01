@@ -12,7 +12,6 @@ const purple = "#7b3fe4"; // ネットワーキング
 const green = "#3f8624"; // ストレージ
 const blue = "#2e5fd0"; // データベース
 const red = "#c7262c"; // セキュリティ
-const teal = "#0f766e"; // 自分のアプリ
 const pink = "#c7305f"; // 管理
 const navy = "#232f3e";
 
@@ -79,8 +78,6 @@ const glyphs: Record<ServiceId, Glyph> = {
       </>
     ),
   },
-  // ブログ: 紙と、書いた行
-  blog: { color: teal, paths: <path d="M6 4h12v16H6zM9 8.5h6M9 12h6M9 15.5h3.5" /> },
   // シークレット: 錠前（鍵穴つき）
   secrets: {
     color: red,

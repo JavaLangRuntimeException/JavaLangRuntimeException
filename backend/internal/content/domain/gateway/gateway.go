@@ -3,6 +3,7 @@ package gateway
 
 import (
 	"context"
+	"net/http"
 	"time"
 )
 
@@ -88,4 +89,9 @@ type OgpFetcher interface {
 type Cache interface {
 	Get(ctx context.Context, key string, v any) (bool, error)
 	Set(ctx context.Context, key string, v any, ttl time.Duration) error
+}
+
+// BlogStore は技術ブログのファイル（taramanji cloud のバケット）。リクエストをそのまま渡し、応答を返す。key が空なら一覧
+type BlogStore interface {
+	Proxy(w http.ResponseWriter, r *http.Request, bucket, key string)
 }

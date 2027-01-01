@@ -1,26 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { DRAFT_BUCKET, imageUrl, parseDraft, PUBLIC_BUCKET, renderPost, serializeDraft, toMeta, type Draft } from "@/lib/blog/markdown";
-import { mapImages, type Imported } from "@/lib/blog/import";
-import logo from "@/components/blog/logo-mark.svg";
-import { ogpFile } from "@/lib/blog/ogp";
-import { imageName, indexFiles, postFiles, sha256, type IndexEntry, type PublishedFile } from "@/lib/blog/publish";
-import { consoleApi, objectUrl, uploadObject } from "./console";
+import { DRAFT_BUCKET, imageUrl, parseDraft, PUBLIC_BUCKET, renderPost, serializeDraft, toMeta, type Draft } from "../lib/markdown";
+import { mapImages, type Imported } from "../lib/import";
+import { ogpFile } from "../lib/ogp";
+import { imageName, indexFiles, postFiles, sha256, type IndexEntry, type PublishedFile } from "../lib/publish";
+import { deleteObject, listObjects, readObject, uploadObject } from "./objects";
 
 // ブログの記事。下書きは非公開のバケット（blog-drafts/<スラッグ>.md）が正で、公開すると、
 // 読む人に返すファイル（HTML・JSON・一覧・サイトマップ・RSS）を公開バケット（blog/posts/）に書き出す
 
-/** ないときだけ null。ほかの失敗は throw する（読めなかっただけの一覧を「空」とみなして上書きしないように） */
-async function readObject(bucket: string, key: string): Promise<string | null> {
-  const res = await fetch(objectUrl(bucket, key), { cache: "no-store" }).catch(() => {
-    throw new Error("読み込めませんでした。ログインの期限が切れているかもしれません。ページを読み直してください");
-  });
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`読み込めませんでした（HTTP ${res.status}）`);
-  return res.text();
-}
-
 async function write(bucket: string, { key, type, body }: PublishedFile): Promise<void> {
-  await uploadObject(bucket, key, new File([body], key.split("/").pop()!, { type }));
+  await uploadObject(bucket, key, new Blob([body], { type }));
 }
 
 async function readIndex(): Promise<IndexEntry[]> {
@@ -31,26 +20,25 @@ async function readIndex(): Promise<IndexEntry[]> {
 const writeIndex = async (posts: IndexEntry[]) => void (await Promise.all(indexFiles(posts).map((f) => write(PUBLIC_BUCKET, f))));
 
 export type PostState = "draft" | "published" | "changed";
-export type PostRow = { slug: string; draft: Draft; state: PostState; modifiedMs: bigint };
+export type PostRow = { slug: string; draft: Draft; state: PostState; modifiedMs: number };
 
-const listKey = ["console", "blog", "list"] as const;
-const draftKey = (slug: string) => ["console", "blog", "draft", slug] as const;
+const listKey = ["blog-admin", "list"] as const;
+const draftKey = (slug: string) => ["blog-admin", "draft", slug] as const;
 
 const stateOf = (entry: IndexEntry | undefined, revision: string): PostState => (!entry ? "draft" : entry.revision === revision ? "published" : "changed");
 
 /** 下書きの一覧と、公開しているか */
-export function usePosts(enabled: boolean) {
+export function usePosts() {
   return useQuery({
     queryKey: listKey,
-    enabled,
     queryFn: async (): Promise<PostRow[]> => {
-      const [{ objects }, index] = await Promise.all([consoleApi.listObjects({ bucket: DRAFT_BUCKET, prefix: "" }), readIndex()]);
+      const [objects, index] = await Promise.all([listObjects(DRAFT_BUCKET), readIndex()]);
       const files = objects.filter((o) => /^[^/]+\.md$/.test(o.key));
       const rows = await Promise.all(
         files.map(async (o) => {
           const slug = o.key.slice(0, -3);
           const source = (await readObject(DRAFT_BUCKET, o.key)) ?? "";
-          return { slug, draft: parseDraft(source), state: stateOf(index.find((p) => p.slug === slug), await sha256(source)), modifiedMs: o.modifiedMs };
+          return { slug, draft: parseDraft(source), state: stateOf(index.find((p) => p.slug === slug), await sha256(source)), modifiedMs: Date.parse(o.modified) };
         }),
       );
       return rows.sort((a, b) => b.draft.date.localeCompare(a.draft.date) || a.slug.localeCompare(b.slug));
@@ -107,7 +95,7 @@ export async function publish(slug: string, source: string): Promise<string> {
   const base = toMeta(slug, draft);
   const body = renderPost(slug, draft.markdown);
   // 名前に中身のハッシュが付くので、題名を変えると URL も変わり、SNS に古い画像が残らない
-  const meta = { ...base, image: imageUrl(slug, await uploadImage(slug, await ogpFile(logo, base))) };
+  const meta = { ...base, image: imageUrl(slug, await uploadImage(slug, await ogpFile("/logo-mark.svg", base))) };
   const files = postFiles(meta, body);
   const revision = await sha256(source);
   const index = await readIndex();
@@ -122,11 +110,11 @@ export async function unpublish(slug: string): Promise<void> {
   if (index.some((p) => p.slug === slug)) await writeIndex(index.filter((p) => p.slug !== slug));
   for (const ext of ["html", "json"]) {
     const key = `posts/${slug}.${ext}`;
-    if ((await readObject(PUBLIC_BUCKET, key)) !== null) await consoleApi.deleteObject({ bucket: PUBLIC_BUCKET, key });
+    if ((await readObject(PUBLIC_BUCKET, key)) !== null) await deleteObject(PUBLIC_BUCKET, key);
   }
 }
 
-export function useBlogMutations() {
+export function usePostMutations() {
   const qc = useQueryClient();
   const onSettled = () => void qc.invalidateQueries({ queryKey: listKey });
   return {
@@ -137,7 +125,7 @@ export function useBlogMutations() {
     remove: useMutation({
       mutationFn: async (slug: string) => {
         await unpublish(slug);
-        await consoleApi.deleteObject({ bucket: DRAFT_BUCKET, key: `${slug}.md` });
+        await deleteObject(DRAFT_BUCKET, `${slug}.md`);
       },
       onSettled,
     }),

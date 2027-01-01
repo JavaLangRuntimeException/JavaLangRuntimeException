@@ -5,24 +5,24 @@ import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { EditorState, Transaction } from "@codemirror/state";
 import { drawSelection, dropCursor, EditorView, keymap } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
-import { blockInsert } from "@/lib/blog/insert";
+import { blockInsert } from "../lib/insert";
 
 const theme = EditorView.theme({
-  "&": { height: "100%", color: "var(--ink)", backgroundColor: "var(--surface)", fontSize: "14px" },
+  "&": { height: "100%", color: "var(--color-text-primary)", backgroundColor: "var(--color-background-primary-default)", fontSize: "14px" },
   "&.cm-focused": { outline: "none" },
-  ".cm-scroller": { fontFamily: "var(--font-mono, ui-monospace, monospace)", lineHeight: "1.8" },
-  ".cm-content": { padding: "16px 20px", caretColor: "var(--ink)" },
-  ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--accent)", borderLeftWidth: "2px" },
-  ".cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground": { backgroundColor: "var(--accent-soft)" },
-});
+  ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.8" },
+  ".cm-content": { padding: "16px 20px", caretColor: "var(--color-text-primary)" },
+  ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--color-accent-400)", borderLeftWidth: "2px" },
+  ".cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground": { backgroundColor: "color-mix(in srgb, var(--color-accent-400) 30%, transparent)" },
+}, { dark: true });
 
 const highlight = HighlightStyle.define([
   { tag: tags.heading, fontWeight: "700" },
   { tag: tags.strong, fontWeight: "700" },
   { tag: tags.emphasis, fontStyle: "italic" },
-  { tag: [tags.link, tags.url], color: "var(--accent)" },
-  { tag: [tags.monospace, tags.quote], color: "var(--ink-2)" },
-  { tag: [tags.processingInstruction, tags.contentSeparator], color: "var(--muted)" },
+  { tag: [tags.link, tags.url], color: "var(--color-accent-300)" },
+  { tag: [tags.monospace, tags.quote], color: "var(--color-text-secondary)" },
+  { tag: [tags.processingInstruction, tags.contentSeparator], color: "var(--color-text-tertiary)" },
 ]);
 
 const imagesOf = (data: DataTransfer | null) => [...(data?.files ?? [])].filter((f) => f.type.startsWith("image/"));

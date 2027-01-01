@@ -9,7 +9,7 @@
                                                    ├─ /api/auth/*            → identity
                                                    ├─ /api/metrics/pageview  → analytics
                                                    └─ /                      → web（nginx + React）
-     HTTPRoute blogs: blogs.taramanji.com         ─── 技術ブログ（web。記事は taramanji cloud の公開バケット blog から取る）
+     HTTPRoute blogs: blogs.taramanji.com         ─── 技術ブログ（web。記事は taramanji cloud の公開バケット blog から取る。/admin で書き、content がバケットに置く）
      HTTPRoute gws: gws.taramanji.com             ─── /admin・ログイン・カレンダー同期だけ。他は taramanji.com へ 308
 ns: taramanji  Go サービス 8 つ（各 2 Pod・PDB・ゾーン分散）+ web + CronJob（5 分ごとの同期・予定の Discord 通知）
                inquiry ─gRPC→ notification（内部専用） / reservation ─gRPC→ worklocation
@@ -108,6 +108,12 @@ for e in dev01 dev02 dev03; do deploy/k8s/scripts/seal.sh $e; done   # secrets/d
 DISCORD_WEBHOOK_URL='https://discord.com/api/webhooks/…' deploy/k8s/scripts/make-secrets.sh prod && deploy/k8s/scripts/seal.sh prod
 ```
 
+技術ブログの管理画面（blogs.taramanji.com/admin）が使うバケットのトークンを作る（本番だけ。taramanji cloud のストレージの鍵から導く。`seal.sh prod` も最後に同じことをする）:
+
+```bash
+deploy/k8s/scripts/seal-blog.sh [SSH の接続先]   # クラスターのあるマシンなら引数なし。overlays/prod/sealed/blog-storage.yaml → コミット
+```
+
 Secret を変えたら Pod を作り直す（`kubectl rollout restart` / Rollout は `kubectl argo rollouts restart`）。
 
 ## dev 環境（dev01〜03）
@@ -178,7 +184,7 @@ flowchart TD
 | 設定 | 本番 | stg | dev01〜03 |
 | --- | --- | --- | --- |
 | DNS（Cloudflare Tunnel） | prod トンネル（taramanji-onprem） | staging トンネル（taramanji-kind） | staging トンネル（taramanji-kind） |
-| Cloudflare Access（`deploy/cloudflare/access.py`。Google ログインで shuta.tanahashi@taramanji.com だけ） | `/admin` だけ（`taramanji-admin`） | `taramanji-stg` | `taramanji-dev01`〜`03` |
+| Cloudflare Access（`deploy/cloudflare/access.py`。Google ログインで shuta.tanahashi@taramanji.com だけ） | `/admin` だけ（taramanji.com・gws・blogs。`taramanji-admin`） | `taramanji-stg` | `taramanji-dev01`〜`03` |
 | Datadog の監視（`observability/datadog-values.yaml`） | 対象 | 対象外 | 対象外 |
 
 ```bash

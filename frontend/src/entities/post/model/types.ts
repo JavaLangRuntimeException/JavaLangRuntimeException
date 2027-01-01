@@ -10,4 +10,5 @@ export type PostMeta = {
   image?: string;
 };
 export type TocItem = { id: string; label: string; level: 2 | 3 };
-export type Post = PostMeta & { html: string; toc: TocItem[] };
+export type PostBody = { html: string; toc: TocItem[] };
+export type Post = PostMeta & PostBody;

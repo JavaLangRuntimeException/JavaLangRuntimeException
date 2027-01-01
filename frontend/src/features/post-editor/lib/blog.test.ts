@@ -1,5 +1,3 @@
-/// <reference types="node" />
-import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { blockInsert } from "./insert";
 import { parseDraft, renderPost, serializeDraft, slugProblem, toMeta, type Draft } from "./markdown";
@@ -18,7 +16,7 @@ describe("下書きのファイル", () => {
   it("公開できる形か", () => {
     expect(toMeta("k8s", draft)).toEqual({ slug: "k8s", title: draft.title, date: "2026-12-30", description: "説明", tags: ["kubernetes", "namespace"] });
     expect(() => toMeta("k8s", { ...draft, title: " " })).toThrow("題名");
-    for (const s of ["index", "posts", "A", "a_b", "../a", ""]) expect(slugProblem(s)).not.toBe("");
+    for (const s of ["index", "posts", "admin", "api", "A", "a_b", "../a", ""]) expect(slugProblem(s)).not.toBe("");
   });
 });
 
@@ -81,9 +79,4 @@ describe("blockInsert", () => {
     expect(apply("一", 0)).toBe("X\n\n一");
     expect(apply("一", 1)).toBe("一\n\nX\n");
   });
-});
-
-// プレビューがブログと同じ見た目になるように、本文の CSS は同じファイルを 2 か所に置いている
-it.skipIf(!existsSync("../frontend"))("本文の CSS がブログと同じ", () => {
-  expect(readFileSync("src/components/blog/post.css", "utf8")).toBe(readFileSync("../frontend/src/widgets/post-article/ui/post.css", "utf8"));
 });

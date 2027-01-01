@@ -4,8 +4,8 @@ import type { Plugin } from "vite";
 
 // 技術ブログ（blogs.taramanji.com）の HTML の部品を、ビルドの最後に index.html から作る（dist/_blogs/）。
 //  - head.html・body.html: バケットにある記事の HTML に、nginx の SSI で差し込む（フォントと、この版の JS・CSS）
-//  - index.html: 記事がない・バケットにつながらないときに返す、題名だけの画面
-// 記事ごとの <head> は、コンソールのエディタが公開するときに作る（console/src/lib/blog/publish.ts）
+//  - index.html: 記事がない・バケットにつながらないときに返す、題名だけの画面。管理画面（/admin）もこれ
+// 記事ごとの <head> は、管理画面のエディタが公開するときに作る（src/features/post-editor/lib/publish.ts）
 
 export function blogShell(template: string): { head: string; body: string; index: string } {
   const part = (pattern: RegExp) => {

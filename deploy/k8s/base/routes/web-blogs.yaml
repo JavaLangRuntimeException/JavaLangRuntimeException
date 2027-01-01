@@ -1,4 +1,4 @@
-# web（blogs 側）: 技術ブログ。画面は web の SPA、記事はイメージに入っている
+# web（blogs 側）: 技術ブログ。画面は web の SPA、記事は公開バケットから取る
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:

@@ -14,10 +14,13 @@ const calendarHostRoutes = [
   { path: "/admin/*", element: <Navigate to="/admin" replace /> },
 ];
 
-// blogs.taramanji.com は技術ブログ専用（記事は taramanji cloud のコンソールで書き、公開バケットから読む）
+// blogs.taramanji.com は技術ブログ専用。記事は /admin で書き、taramanji cloud の公開バケットから読む
 const blogRoutes = [
   { path: "/", lazy: page(() => import("@/pages/blog-home")) },
   { path: "/:slug", lazy: page(() => import("@/pages/blog-post")) },
+  { path: "/admin", lazy: page(() => import("@/pages/blog-admin")) },
+  { path: "/admin/login", lazy: page(() => import("@/pages/admin-login")) },
+  { path: "/admin/posts/:slug", lazy: page(() => import("@/pages/blog-admin-post")) },
 ];
 
 const siteRoutes = [

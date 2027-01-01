@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - identity-site.yaml
   - identity-gws.yaml
+  - identity-blogs.yaml
   - inquiry.yaml
   - reservation.yaml
   - worklocation.yaml

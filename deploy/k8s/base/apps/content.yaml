@@ -1,4 +1,4 @@
-# content: Qiita・connpass・ORCID・OGP
+# content: Qiita・connpass・ORCID・OGP と、技術ブログの記事の読み書き（管理者だけ）
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -71,6 +71,17 @@ spec:
             # GC をメモリ上限に合わせる（OOMKill の前に GC が頑張る）
             - name: GOMEMLIMIT
               valueFrom: { resourceFieldRef: { resource: limits.memory } }
+            # 管理者のセッションを確かめる（identity が発行するものと同じ鍵）
+            - name: AUTH_SECRET
+              valueFrom: { secretKeyRef: { name: identity-env, key: AUTH_SECRET } }
+            - name: ADMIN_EMAIL
+              valueFrom: { secretKeyRef: { name: identity-env, key: ADMIN_EMAIL } }
+            # 技術ブログのバケット（taramanji cloud）。トークンは本番だけにある（scripts/seal-blog.sh）。なければブログの管理画面は使えない
+            - { name: BLOG_STORAGE_URL, value: "http://cloud-storage.taramanji-cloud.svc.cluster.local:8080" }
+            - name: BLOG_TOKEN
+              valueFrom: { secretKeyRef: { name: blog-storage, key: BLOG_TOKEN, optional: true } }
+            - name: BLOG_DRAFTS_TOKEN
+              valueFrom: { secretKeyRef: { name: blog-storage, key: BLOG_DRAFTS_TOKEN, optional: true } }
           envFrom:
             - secretRef: { name: content-env }
           startupProbe:

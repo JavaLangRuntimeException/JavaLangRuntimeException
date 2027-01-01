@@ -1,6 +1,6 @@
 import type { Post, PostMeta } from "../model/types";
 
-// 記事はコンソールのエディタが公開バケットに書き出したもの。/_data/ は nginx（開発では Vite）がバケットの posts/ から取って返す
+// 記事は管理画面（/admin）のエディタが公開バケットに書き出したもの。/_data/ は nginx（開発では Vite）がバケットの posts/ から取って返す
 async function read<T>(name: string): Promise<T | null> {
   const res = await fetch(`/_data/${name}.json`);
   if (res.status === 404) return null;

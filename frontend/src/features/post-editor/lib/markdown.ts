@@ -1,24 +1,11 @@
 import hljs from "highlight.js";
 import MarkdownIt, { type Token } from "markdown-it";
+import type { PostBody, PostMeta, TocItem } from "@/entities/post";
 
 // ブログ（blogs.taramanji.com）の記事。Markdown を、プレビューでも公開でも同じ HTML にする。書き方は Qiita に合わせる
 //  - コードは ```yaml:ファイル名、補足は :::note info / warn / alert
 //  - 画像は ![説明](images/01.png) と書くと、公開バケットの <スラッグ>/01.png を指す
 // 保存するときは、先頭に題名などを付けた 1 つの .md にする
-
-export type PostMeta = {
-  slug: string;
-  title: string;
-  /** YYYY-MM-DD */
-  date: string;
-  updated?: string;
-  description: string;
-  tags: string[];
-  /** 共有されたときに出す画像（公開するときに題名から作る。ogp.ts） */
-  image?: string;
-};
-export type TocItem = { id: string; label: string; level: 2 | 3 };
-export type PostBody = { html: string; toc: TocItem[] };
 
 /** 編集中の記事（題名などは空のこともある） */
 export type Draft = { title: string; date: string; updated: string; description: string; tags: string; markdown: string };
@@ -31,10 +18,13 @@ export const IMAGE_ORIGIN = `https://${PUBLIC_BUCKET}-storage-cloud.taramanji.co
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-/** スラッグの間違い（なければ空）。index と posts は、公開したファイルの置き場所とぶつかるので使えない */
+/** 記事に使えない名前: 公開したファイルの置き場所（index・posts）と、ブログのほかの URL（nginx.conf の blogs の server） */
+const RESERVED = ["index", "posts", "admin", "api", "assets", "healthz"];
+
+/** スラッグの間違い（なければ空） */
 export function slugProblem(slug: string): string {
   if (!SLUG.test(slug) || slug.length > 80) return "英小文字・数字・ハイフンで、80 文字までにしてください";
-  return slug === "index" || slug === "posts" ? "この名前は使えません" : "";
+  return RESERVED.includes(slug) ? "この名前は使えません" : "";
 }
 
 /** 画像の書き方（images/01.png・01.png）を、公開バケットの URL にする。https:// で始まるものはそのまま */
