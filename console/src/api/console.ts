@@ -151,6 +151,103 @@ export function useSecretMutations() {
   };
 }
 
+const webAppsKey = ["console", "webapps"] as const;
+const webAppBuildsKey = (name: string) => ["console", "webapp-builds", name] as const;
+
+/** Web アプリの一覧（リポジトリの YAML + オペレーターが書いた様子） */
+export function useWebApps(enabled: boolean) {
+  return useQuery({
+    queryKey: webAppsKey,
+    queryFn: ({ signal }) => consoleApi.listWebApps({}, { signal }),
+    enabled,
+    staleTime: 5_000,
+    refetchInterval: 10_000,
+  });
+}
+
+/** 1 つの Web アプリのビルド（新しい順）。動いている様子を見るので短めに読み直す */
+export function useWebAppBuilds(name: string) {
+  return useQuery({
+    queryKey: webAppBuildsKey(name),
+    queryFn: ({ signal }) => consoleApi.listWebAppBuilds({ name }, { signal }),
+    staleTime: 3_000,
+    refetchInterval: 5_000,
+  });
+}
+
+/** ビルドのログ。動いているあいだ（live）だけ読み直す */
+export function useWebAppBuildLog(name: string, build: string, live: boolean, server = false) {
+  return useQuery({
+    queryKey: ["console", "webapp-log", name, build, live, server],
+    queryFn: ({ signal }) => consoleApi.getWebAppBuildLog({ name, build, server }, { signal }),
+    refetchInterval: live ? 3_000 : false,
+    placeholderData: (prev, q) => (q?.queryKey[3] === build && q.queryKey[5] === server ? prev : undefined),
+  });
+}
+
+export function useWebAppMutations() {
+  const qc = useQueryClient();
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: webAppsKey });
+    void qc.invalidateQueries({ queryKey: ["console", "webapp-builds"] });
+    void qc.invalidateQueries({ queryKey: secretsKey });
+  };
+  return {
+    apply: useMutation({ mutationFn: (req: Parameters<typeof consoleApi.applyWebApp>[0]) => consoleApi.applyWebApp(req), onSuccess: refresh }),
+    remove: useMutation({ mutationFn: (req: Parameters<typeof consoleApi.deleteWebApp>[0]) => consoleApi.deleteWebApp(req), onSuccess: refresh }),
+    rebuild: useMutation({ mutationFn: (req: { name: string; branch: string }) => consoleApi.rebuildWebApp(req), onSuccess: refresh }),
+    pin: useMutation({ mutationFn: (req: { name: string; branch: string; build: string }) => consoleApi.pinWebAppBuild(req), onSuccess: refresh }),
+  };
+}
+
+const domainsKey = ["console", "domains"] as const;
+const queuesKey = ["console", "queues"] as const;
+
+/** サブドメインの一覧 */
+export function useDomains(enabled: boolean) {
+  return useQuery({ queryKey: domainsKey, queryFn: ({ signal }) => consoleApi.listDomains({}, { signal }), enabled, staleTime: 15_000 });
+}
+
+export function useDomainMutations() {
+  const qc = useQueryClient();
+  const refresh = () => void qc.invalidateQueries({ queryKey: domainsKey });
+  return {
+    apply: useMutation({ mutationFn: (req: Parameters<typeof consoleApi.applyDomain>[0]) => consoleApi.applyDomain(req), onSuccess: refresh }),
+    remove: useMutation({ mutationFn: (req: { name: string; revision: string }) => consoleApi.deleteDomain(req), onSuccess: refresh }),
+  };
+}
+
+/** キューの一覧（リポジトリの YAML + 今のメッセージの数） */
+export function useQueues(enabled: boolean) {
+  return useQuery({ queryKey: queuesKey, queryFn: ({ signal }) => consoleApi.listQueues({}, { signal }), enabled, staleTime: 3_000, refetchInterval: 5_000 });
+}
+
+/** キューのメッセージ（新しい順に 50 件。見るだけで、取り出さない） */
+export function useQueueMessages(name: string, dead: boolean) {
+  return useQuery({
+    queryKey: ["console", "queue-messages", name, dead],
+    queryFn: ({ signal }) => consoleApi.listQueueMessages({ name, dead }, { signal }),
+    staleTime: 2_000,
+    refetchInterval: 5_000,
+  });
+}
+
+export function useQueueMutations() {
+  const qc = useQueryClient();
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: queuesKey });
+    void qc.invalidateQueries({ queryKey: ["console", "queue-messages"] });
+    void qc.invalidateQueries({ queryKey: functionsKey });
+  };
+  return {
+    apply: useMutation({ mutationFn: (req: Parameters<typeof consoleApi.applyQueue>[0]) => consoleApi.applyQueue(req), onSuccess: refresh }),
+    remove: useMutation({ mutationFn: (req: { name: string; revision: string }) => consoleApi.deleteQueue(req), onSuccess: refresh }),
+    send: useMutation({ mutationFn: (req: { name: string; body: string }) => consoleApi.sendQueueMessage(req), onSuccess: refresh }),
+    redrive: useMutation({ mutationFn: (req: { name: string }) => consoleApi.redriveQueue(req), onSuccess: refresh }),
+    purge: useMutation({ mutationFn: (req: { name: string; dead: boolean }) => consoleApi.purgeQueue(req), onSuccess: refresh }),
+  };
+}
+
 /** デプロイの様子（コントローラーがリポジトリの YAML を入れた結果と履歴）。保存のあと 15 秒ほどで変わるので短めに読み直す */
 export function useDeployments() {
   return useQuery({

@@ -44,4 +44,13 @@ func (k *Kube) functionNamespaces(ctx context.Context) ([]fnNamespace, error) {
 	return out, nil
 }
 
+// workloadNamespaces は利用者の Pod が動く namespace（関数ごとのものと、Web アプリの SSR のサーバー用）。容量はこの合計で数える
+func (k *Kube) workloadNamespaces(ctx context.Context) ([]fnNamespace, error) {
+	out, err := k.functionNamespaces(ctx)
+	if err == nil && k.serversNamespace != "" {
+		out = append(out, fnNamespace{function: "web-apps", namespace: k.serversNamespace})
+	}
+	return out, err
+}
+
 func (k *Kube) functionNamespace(name string) string { return service.FunctionNamespace(k.env, name) }

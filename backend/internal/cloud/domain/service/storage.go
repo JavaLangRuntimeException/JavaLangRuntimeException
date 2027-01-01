@@ -131,7 +131,10 @@ type DistributionSpec struct {
 	SPA          bool
 	Behaviors    []DistributionOrigin
 	// Aliases は独自ドメイン（CloudFront の代替ドメイン名）。<ラベル>.taramanji.com だけ。<名前>-cdn-cloud と同じくログインあり
+	// 画面からは外すだけ（新しくはサブドメインの割り当て（domain.go）を使う）。前からあるものは、外すまでそのまま動く
 	Aliases []string
+	// Public ならログインなしのホスト名（<名前>-edge-cloud）でも出す。ログインの要るホスト名（-cdn-cloud）はいつもある
+	Public bool
 }
 
 // MaxAliases は 1 つの CDN に付けられる独自ドメインの数
@@ -162,11 +165,11 @@ func (s DistributionSpec) ValidateAliases(t APITarget) error {
 	seen := map[string]bool{}
 	for _, a := range s.Aliases {
 		label, ok := strings.CutSuffix(a, "."+t.AliasZone)
-		if !ok || !ValidName(label) {
+		if !ok {
 			return fieldErr("aliases", "独自ドメイン %q は <英小文字・数字・ハイフン>.%s の形（1 階層）にしてください", a, t.AliasZone)
 		}
-		if reservedAliases[label] || strings.HasPrefix(label, "cloud") || strings.Contains(label, "-cloud") {
-			return fieldErr("aliases", "%s は使えません（予約している名前か、taramanji cloud のホスト名の形です）", a)
+		if err := validSubdomain("aliases", label, t); err != nil {
+			return err
 		}
 		if seen[a] {
 			return fieldErr("aliases", "独自ドメイン %s が重複しています", a)
@@ -176,9 +179,24 @@ func (s DistributionSpec) ValidateAliases(t APITarget) error {
 	return nil
 }
 
-// Hosts は、この CDN のホスト名（<名前>-cdn-cloud と独自ドメイン）
+// validSubdomain は <label>.<ゾーン> を taramanji cloud で使ってよいか
+func validSubdomain(field, label string, t APITarget) error {
+	if !ValidName(label) {
+		return fieldErr(field, "サブドメイン %q は英小文字で始め、英小文字・数字・ハイフンで 40 文字までにしてください", label)
+	}
+	if reservedAliases[label] || strings.HasPrefix(label, "cloud") || strings.Contains(label, "-cloud") {
+		return fieldErr(field, "%s.%s は使えません（予約している名前か、taramanji cloud のホスト名の形です）", label, t.AliasZone)
+	}
+	return nil
+}
+
+// Hosts は、この CDN のホスト名（<名前>-cdn-cloud、公開していれば <名前>-edge-cloud、独自ドメイン）
 func (s DistributionSpec) Hosts(t APITarget) []string {
-	return append([]string{t.Host(HostCDN, s.Name)}, s.Aliases...)
+	hosts := []string{t.Host(HostCDN, s.Name)}
+	if s.Public {
+		hosts = append(hosts, t.Host(HostEdge, s.Name))
+	}
+	return append(hosts, s.Aliases...)
 }
 
 // MaxBehaviors は既定（/）のほかに足せるパスの数（HTTPRoute の rules は 16 まで）
@@ -315,6 +333,9 @@ func RenderDistributionYAML(s DistributionSpec, t APITarget) (string, error) {
 		origin := headerValue{Name: HeaderAPIOrigin, Value: o.Origin}
 		if o.OriginType == OriginBucket {
 			origin.Name = HeaderBucket
+		} else if s.Public {
+			// ログインのない入口があるので、ログイン済みとしては渡さない（API キーを求める API は、キーを確かめる）
+			origin.Value = PublicOriginPrefix + origin.Value
 		}
 		f.RequestHeaderModifier.Set = []headerValue{origin,
 			{Name: HeaderCacheTTL, Value: strconv.Itoa(int(o.CacheSeconds))},
@@ -349,9 +370,13 @@ func ParseDistributionYAML(name, src string, t APITarget) (*ParsedDistribution, 
 		return nil, fieldErr("yaml", "HTTPRoute を 1 つだけ書いてください")
 	}
 	spec := DistributionSpec{Name: name}
-	// 1 つ目は <名前>-cdn-cloud、残りは独自ドメイン（形は下の作り直しで確かめる）
-	if len(r.Spec.Hostnames) > 1 {
-		spec.Aliases = r.Spec.Hostnames[1:]
+	// 1 つ目は <名前>-cdn-cloud、公開していれば次が <名前>-edge-cloud、残りは独自ドメイン（形は下の作り直しで確かめる）
+	if rest := r.Spec.Hostnames; len(rest) > 1 {
+		rest = rest[1:]
+		if rest[0] == t.Host(HostEdge, name) {
+			spec.Public, rest = true, rest[1:]
+		}
+		spec.Aliases = rest
 	}
 	hasDefault := false
 	for _, rule := range r.Spec.Rules {
@@ -364,7 +389,7 @@ func ParseDistributionYAML(name, src string, t APITarget) (*ParsedDistribution, 
 			case strings.EqualFold(h.Name, HeaderBucket):
 				o.OriginType, o.Origin = OriginBucket, h.Value
 			case strings.EqualFold(h.Name, HeaderAPIOrigin):
-				o.OriginType, o.Origin = OriginAPI, h.Value
+				o.OriginType, o.Origin = OriginAPI, strings.TrimPrefix(h.Value, PublicOriginPrefix)
 			case strings.EqualFold(h.Name, HeaderCacheTTL):
 				n, _ := strconv.Atoi(h.Value)
 				o.CacheSeconds = int32(n)

@@ -6,4 +6,6 @@ resources:
   - ../../platform
   - app
   - workloads
+  - ../../builds
+  - ../../servers
   - sealed

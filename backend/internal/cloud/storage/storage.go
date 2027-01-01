@@ -28,8 +28,19 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
+
+// distroless には /etc/mime.types がなく、Go が知っている種類は少ない。サイトでよく使うものを足す（ないと octet-stream になり、robots.txt などがダウンロードになる）
+func init() {
+	for ext, typ := range map[string]string{
+		".txt": "text/plain; charset=utf-8", ".ico": "image/x-icon", ".map": "application/json", ".webmanifest": "application/manifest+json",
+		".woff": "font/woff", ".woff2": "font/woff2", ".ttf": "font/ttf", ".otf": "font/otf", ".mp4": "video/mp4", ".webm": "video/webm", ".mp3": "audio/mpeg",
+	} {
+		_ = mime.AddExtensionType(ext, typ)
+	}
+}
 
 var bucketRe = regexp.MustCompile(`^[a-z]([a-z0-9-]{0,38}[a-z0-9])?$`)
 
@@ -67,6 +78,10 @@ type Store struct {
 	masterKey []byte
 	// MaxObjectBytes は 1 つのオブジェクトの上限
 	MaxObjectBytes int64
+	// 変更の通知（events.go）。events が nil なら通知しない
+	events  chan struct{}
+	pending atomic.Int64
+	seq     atomic.Int64
 }
 
 func New(dir string, masterKey []byte) (*Store, error) {
@@ -366,7 +381,12 @@ func (s *Store) Handler() http.Handler {
 			writeErr(w, errTooLarge)
 			return
 		}
-		if err := s.Put(bucket, r.PathValue("key"), r.Body); err != nil {
+		body := &countReader{r: r.Body}
+		if err := s.Put(bucket, r.PathValue("key"), body); err != nil {
+			writeErr(w, err)
+			return
+		}
+		if err := s.emit("created", bucket, r.PathValue("key"), body.n); err != nil {
 			writeErr(w, err)
 			return
 		}
@@ -377,9 +397,24 @@ func (s *Store) Handler() http.Handler {
 			writeErr(w, err)
 			return
 		}
+		if err := s.emit("deleted", bucket, r.PathValue("key"), 0); err != nil {
+			writeErr(w, err)
+			return
+		}
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	return mux
+}
+
+type countReader struct {
+	r io.Reader
+	n int64
+}
+
+func (c *countReader) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.n += int64(n)
+	return n, err
 }
 
 // PublicHandler は読むだけ用（トークンなし。CDN だけが届くポートで開く）: GET /{bucket}/{key}

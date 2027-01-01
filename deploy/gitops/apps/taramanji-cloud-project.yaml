@@ -14,6 +14,8 @@ spec:
     - { server: https://kubernetes.default.svc, namespace: taramanji-cloud-stg }
     - { server: https://kubernetes.default.svc, namespace: taramanji-cloud-dev }
     - { server: https://kubernetes.default.svc, namespace: taramanji-cloud-apps }
+    - { server: https://kubernetes.default.svc, namespace: taramanji-cloud-builds }
+    - { server: https://kubernetes.default.svc, namespace: taramanji-cloud-web }
     - { server: https://kubernetes.default.svc, namespace: taramanji-cloud-gateway }
     - { server: https://kubernetes.default.svc, namespace: taramanji-cloud-cloudflared }
   clusterResourceWhitelist:

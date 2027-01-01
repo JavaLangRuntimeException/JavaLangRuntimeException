@@ -50,7 +50,11 @@ func (d functionDeployment) state() gateway.FunctionState {
 }
 
 // functionPath は関数の Deployment（関数ごとの namespace の中の、関数と同じ名前のもの）
+// Web アプリの SSR のサーバー（webapp:<ビルド>）なら、サーバー用の namespace の中の、ビルドと同じ名前のもの
 func (k *Kube) functionPath(name string) string {
+	if build, ok := service.SplitServer(name); ok {
+		return deployKinds["Deployment"].objectPath(k.serversNamespace, build)
+	}
 	return "/apis/apps/v1/namespaces/" + url.PathEscape(k.functionNamespace(name)) + "/deployments/" + url.PathEscape(name)
 }
 
@@ -62,7 +66,9 @@ func (k *Kube) Function(ctx context.Context, name string) (gateway.FunctionState
 		}
 		return gateway.FunctionState{}, err
 	}
-	return d.state(), nil
+	s := d.state()
+	s.Name = name
+	return s, nil
 }
 
 func (k *Kube) Running(ctx context.Context) ([]gateway.FunctionState, error) {
@@ -82,6 +88,21 @@ func (k *Kube) Running(ctx context.Context) ([]gateway.FunctionState, error) {
 		}
 		if s := d.state(); s.Replicas > 0 {
 			out = append(out, s)
+		}
+	}
+	// SSR のサーバーも、同じメモリの枠で数え、同じように 0 台に戻す
+	if k.serversNamespace != "" {
+		var list struct {
+			Items []functionDeployment `json:"items"`
+		}
+		if err := k.get(ctx, deployKinds["Deployment"].collection(k.serversNamespace), &list); err != nil {
+			return nil, err
+		}
+		for _, d := range list.Items {
+			if s := d.state(); s.Replicas > 0 {
+				s.Name = service.ServerPrefix + s.Name
+				out = append(out, s)
+			}
 		}
 	}
 	return out, nil

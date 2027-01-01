@@ -77,6 +77,43 @@ service ConsoleService {
   // どの関数にもつながれていないシークレットだけ消せる
   rpc DeleteSecret(DeleteSecretRequest) returns (DeleteSecretResponse) {}
 
+  // ---- Web アプリ（AWS の Amplify Hosting にあたる）----
+  // GitHub のブランチを、push のたびにビルドして配る（<環境>/webapps/<名前>.yaml の WebApp。CRD）。
+  // ビルドと配信はコントローラーの中のオペレーターがする。コンソールは定義をコミットし、様子を読むだけ
+  rpc ListWebApps(ListWebAppsRequest) returns (ListWebAppsResponse) {}
+  rpc PreviewWebApp(PreviewWebAppRequest) returns (PreviewWebAppResponse) {}
+  rpc ApplyWebApp(ApplyWebAppRequest) returns (ApplyWebAppResponse) {}
+  rpc DeleteWebApp(DeleteWebAppRequest) returns (DeleteWebAppResponse) {}
+  // 1 つの Web アプリのビルド（新しい順）
+  rpc ListWebAppBuilds(ListWebAppBuildsRequest) returns (ListWebAppBuildsResponse) {}
+  rpc GetWebAppBuildLog(GetWebAppBuildLogRequest) returns (GetWebAppBuildLogResponse) {}
+  // 今のコミットを、もう一度ビルドする
+  rpc RebuildWebApp(RebuildWebAppRequest) returns (RebuildWebAppResponse) {}
+  // 配るビルドを固定する（ロールバック）。build が空なら固定をやめて、最新に戻す
+  rpc PinWebAppBuild(PinWebAppBuildRequest) returns (PinWebAppBuildResponse) {}
+
+  // ---- サブドメイン（AWS の Route 53 の ALIAS レコードにあたる）----
+  // <ラベル>.taramanji.com を、CDN・API・Web アプリ・公開バケットに向ける（<環境>/domains/<ラベル>.yaml の HTTPRoute）。
+  // 公開しないものは、Cloudflare Access に登録してから DNS を作る
+  rpc ListDomains(ListDomainsRequest) returns (ListDomainsResponse) {}
+  rpc ApplyDomain(ApplyDomainRequest) returns (ApplyDomainResponse) {}
+  rpc DeleteDomain(DeleteDomainRequest) returns (DeleteDomainResponse) {}
+
+  // ---- キュー（AWS の SQS にあたる）----
+  // 関数・Web アプリ・バケットの変更からメッセージを受け取り、関数を呼ぶ（<環境>/queues/<名前>.yaml の Queue。CRD）
+  rpc ListQueues(ListQueuesRequest) returns (ListQueuesResponse) {}
+  rpc PreviewQueue(PreviewQueueRequest) returns (PreviewQueueResponse) {}
+  rpc ApplyQueue(ApplyQueueRequest) returns (ApplyQueueResponse) {}
+  rpc DeleteQueue(DeleteQueueRequest) returns (DeleteQueueResponse) {}
+  // 取り出さずに、新しいものから 50 件見る（dead なら失敗したもの）
+  rpc ListQueueMessages(ListQueueMessagesRequest) returns (ListQueueMessagesResponse) {}
+  // 試しに 1 つ入れる
+  rpc SendQueueMessage(SendQueueMessageRequest) returns (SendQueueMessageResponse) {}
+  // 失敗したメッセージを、初めからやり直す
+  rpc RedriveQueue(RedriveQueueRequest) returns (RedriveQueueResponse) {}
+  // メッセージを全部消す（dead なら、失敗したものだけ）
+  rpc PurgeQueue(PurgeQueueRequest) returns (PurgeQueueResponse) {}
+
   // ---- デプロイの様子 ----
   // コントローラー（デプロイヤー）が、リポジトリの YAML をクラスターに入れた結果と履歴（Argo CD は使わない）
   rpc ListDeployments(ListDeploymentsRequest) returns (ListDeploymentsResponse) {}
@@ -257,6 +294,24 @@ message GetHostingOptionsResponse {
   bool databases_enabled = 17;
   // シークレットを作れるか（Sealed Secrets の公開鍵を読めるか）
   bool secrets_enabled = 24;
+  // Web アプリを使えるか（ビルド用の namespace とオペレーターがあるか）
+  bool web_apps_enabled = 25;
+  // 公開した（ログインなしの）ブランチのホスト名の接尾辞。例: -web-cloud.taramanji.com。公開しないブランチは cdn_host_suffix
+  string web_host_suffix = 26;
+  // ビルドに使える Node.js の版（先頭が既定）
+  repeated string node_versions = 27;
+  // サブドメインに使えるゾーン（taramanji.com）。空なら使えない（DNS のトークンがない環境）
+  string domain_zone = 28;
+  // 公開しない（ログインありの）サブドメインを作れるか（Cloudflare Access のトークンがあるか）
+  bool domain_login_enabled = 29;
+  // キューを使えるか（cloud-queue が動いているか）
+  bool queues_enabled = 30;
+  // 公開した API・CDN のホスト名の接尾辞。例: -api-cloud.taramanji.com・-edge-cloud.taramanji.com
+  string public_api_host_suffix = 31;
+  string public_cdn_host_suffix = 32;
+  // SSR の Web アプリに選べるインスタンスタイプと、その既定
+  repeated string server_types = 33;
+  string default_server_type = 34;
 }
 
 message EnvVar {
@@ -305,6 +360,8 @@ message FunctionSpec {
   repeated string buckets = 11;
   // 環境変数に入れるシークレット
   repeated SecretEnv secrets = 12;
+  // つなぐキューの名前。環境変数 QUEUE_<名前>_URL と QUEUE_<名前>_TOKEN が入る
+  repeated string queues = 13;
 }
 
 message Function {
@@ -319,6 +376,8 @@ message Function {
   int32 desired = 6;
   // この関数に渡している API の名前
   repeated string apis = 7;
+  // この関数を呼ぶキューの名前
+  repeated string triggers = 8;
 }
 
 message ListFunctionsRequest {}
@@ -375,6 +434,8 @@ message ApiSpec {
   repeated string cors_origins = 4;
   // API キー（見るだけ。作る・消すは CreateApiKey・DeleteApiKey。保存のときは今のキーをそのまま残す）
   repeated ApiKey keys = 5;
+  // ログインなしのホスト名（<名前>-api-cloud）でも出す（既定はオフ = 自分だけ）
+  bool public = 6;
 }
 
 // API キー（キーそのものは持たない）
@@ -387,8 +448,9 @@ message ApiKey {
 message Api {
   ApiSpec spec = 1;
   Source source = 2;
-  // 公開 URL のホスト名
+  // ログインの要るホスト名（いつもある）と、公開しているときのホスト名
   string host = 3;
+  string public_host = 4;
 }
 
 message ListApisRequest {}
@@ -415,6 +477,8 @@ message ApplyApiResponse {
   Api api = 1;
   // DNS を登録できなかった理由（YAML は保存済み。空なら問題なし）
   string dns_problem = 2;
+  // 公開をやめたときに、キャッシュを消せなかった理由
+  string cache_problem = 3;
 }
 
 message DeleteApiRequest {
@@ -568,9 +632,10 @@ message DistributionSpec {
   bool spa = 5;
   // パスごとの元（CloudFront の behavior）。ここにないパスは、上の元（既定、/）に送る。長いパスが先に当たる
   repeated DistributionBehavior behaviors = 6;
-  // 独自ドメイン（CloudFront の代替ドメイン名）。<ラベル>.taramanji.com だけ。CDN を作ったあとに足せる。
-  // 保存すると、Cloudflare Access に登録してから（ログインあり）DNS を作る
+  // CDN に直接付けた独自ドメイン（ログインあり）。画面からは外すだけ（新しくはサブドメイン（ApplyDomain）で向ける）
   repeated string aliases = 7;
+  // ログインなしのホスト名（<名前>-edge-cloud）でも出す（既定はオフ = 自分だけ）
+  bool public = 8;
 }
 
 // DistributionBehavior は、パスの前方一致ごとの元。パスはそのまま元に渡る（取り除かない）
@@ -588,6 +653,8 @@ message Distribution {
   DistributionSpec spec = 1;
   Source source = 2;
   string host = 3;
+  // 公開しているときのホスト名
+  string public_host = 4;
 }
 
 message ListDistributionsRequest {}
@@ -672,6 +739,8 @@ message Secret {
   bool ready = 4;
   // このシークレットをつないでいる関数
   repeated string functions = 5;
+  // このシークレットを使っている Web アプリ（ビルドの環境変数・リポジトリのトークン）
+  repeated string web_apps = 6;
 }
 
 message ListSecretsRequest {}
@@ -719,7 +788,7 @@ message DeploymentEvent {
 
 // 1 つのリソース（関数・API・CDN・バケット・データベース）のデプロイの様子
 message Deployment {
-  // functions / apis / cdn / buckets / databases / secrets
+  // functions / apis / cdn / buckets / databases / secrets / webapps / queues / domains
   string kind = 1;
   string name = 2;
   string state = 3;
@@ -737,4 +806,331 @@ message ListDeploymentsResponse {
   repeated Deployment deployments = 1;
   // デプロイヤーが動いているか（リポジトリのトークンがないと動かない）
   bool enabled = 2;
+}
+
+// 同じホスト名のパスを、API Gateway の API に渡す（パスはそのまま渡る）
+message WebAppApi {
+  string path = 1;
+  string api = 2;
+}
+
+message WebAppBranch {
+  string name = 1;
+  // ログインなしでだれでも見られる（既定はオフ = 自分だけ）
+  bool public = 2;
+  // push のたびにビルドする
+  bool auto_build = 3;
+  // 固定しているビルド（見るだけ。変えるのは PinWebAppBuild。フォームの保存では今の値を残す）
+  string pin = 4;
+}
+
+message WebAppSpec {
+  string name = 1;
+  // GitHub の owner/name（https://github.com/… でもよい）
+  string repository = 2;
+  // 非公開のリポジトリを読むトークンのシークレット（公開なら空）
+  string token_secret = 3;
+  // リポジトリの中のアプリの場所（空なら一番上）
+  string app_root = 4;
+  string node_version = 5;
+  // 空なら自動（ロックファイルから npm / pnpm / yarn を選び、build スクリプトを動かす）
+  string install_command = 6;
+  string build_command = 7;
+  // app_root からの出力先。空なら dist・build・out などから探す
+  string output_dir = 8;
+  // ファイルがないパスに index.html を返す
+  bool spa = 9;
+  // ビルドのときの環境変数。ブラウザに届くファイルに埋め込まれるものは、だれでも読める
+  repeated EnvVar env = 10;
+  repeated SecretEnv secrets = 11;
+  repeated WebAppApi apis = 12;
+  repeated WebAppBranch branches = 13;
+  // ビルドしたものを Node.js のサーバーとして動かす（SSR）。下の 4 つは SSR のときだけ使う
+  bool ssr = 14;
+  // 起動のコマンド。空なら、ビルドしたものから決める
+  string start_command = 15;
+  // 大きさ（関数と同じ型。メモリ 256 MiB 以上）
+  string instance_type = 16;
+  // 動いているサーバーにだけ、接続先が環境変数で入る（ビルドには入らない）
+  repeated string databases = 17;
+  repeated string buckets = 18;
+  repeated string queues = 19;
+}
+
+// ブランチの今（オペレーターが書く）
+message WebAppBranchState {
+  string name = 1;
+  string host = 2;
+  // ブランチの先頭のコミット
+  string head = 3;
+  // 今の設定で出すべきビルドと、その段階（Queued / Running / Succeeded / Failed / Superseded）
+  string latest = 4;
+  string latest_phase = 5;
+  // 配っているビルド（空ならまだない）
+  string active = 6;
+}
+
+message WebApp {
+  WebAppSpec spec = 1;
+  Source source = 2;
+  repeated WebAppBranchState branches = 3;
+  // 今こまっていること（リポジトリを読めないなど。空なら問題なし）
+  string problem = 4;
+}
+
+message ListWebAppsRequest {}
+
+message ListWebAppsResponse {
+  repeated WebApp web_apps = 1;
+}
+
+message PreviewWebAppRequest {
+  WebAppSpec spec = 1;
+}
+
+message PreviewWebAppResponse {
+  string yaml = 1;
+}
+
+message ApplyWebAppRequest {
+  WebAppSpec spec = 1;
+  string yaml = 2;
+  string revision = 3;
+}
+
+message ApplyWebAppResponse {
+  WebApp web_app = 1;
+  string dns_problem = 2;
+  string cache_problem = 3;
+}
+
+message DeleteWebAppRequest {
+  string name = 1;
+  string revision = 2;
+}
+
+message DeleteWebAppResponse {
+  string dns_problem = 1;
+  string cache_problem = 2;
+}
+
+message WebAppBuild {
+  string name = 1;
+  string branch = 2;
+  string commit = 3;
+  // Queued / Running / Succeeded / Failed / Superseded
+  string phase = 4;
+  string message = 5;
+  int64 created_ms = 6;
+  int64 started_ms = 7;
+  int64 finished_ms = 8;
+  // 配っているか
+  bool active = 9;
+}
+
+message ListWebAppBuildsRequest {
+  string name = 1;
+}
+
+message ListWebAppBuildsResponse {
+  repeated WebAppBuild builds = 1;
+}
+
+message GetWebAppBuildLogRequest {
+  string name = 1;
+  string build = 2;
+  // ビルドではなく、動いている SSR のサーバーのログ（0 台なら空）
+  bool server = 3;
+}
+
+message GetWebAppBuildLogResponse {
+  string log = 1;
+}
+
+message RebuildWebAppRequest {
+  string name = 1;
+  string branch = 2;
+}
+
+message RebuildWebAppResponse {
+  WebApp web_app = 1;
+}
+
+message PinWebAppBuildRequest {
+  string name = 1;
+  string branch = 2;
+  string build = 3;
+}
+
+message PinWebAppBuildResponse {
+  WebApp web_app = 1;
+}
+
+message DomainSpec {
+  // ラベル（shop.taramanji.com なら shop）
+  string name = 1;
+  // cdn / api / webapp / bucket（公開バケット）
+  string target_type = 2;
+  string target = 3;
+  // Web アプリのブランチ
+  string branch = 4;
+  // ログインなしでだれでも見られる（向ける先も公開していること）
+  bool public = 5;
+}
+
+message Domain {
+  DomainSpec spec = 1;
+  Source source = 2;
+  string host = 3;
+}
+
+message ListDomainsRequest {}
+
+message ListDomainsResponse {
+  repeated Domain domains = 1;
+}
+
+message ApplyDomainRequest {
+  DomainSpec spec = 1;
+  string revision = 2;
+}
+
+message ApplyDomainResponse {
+  Domain domain = 1;
+  string dns_problem = 2;
+  string cache_problem = 3;
+}
+
+message DeleteDomainRequest {
+  string name = 1;
+  string revision = 2;
+}
+
+message DeleteDomainResponse {
+  string dns_problem = 1;
+  string cache_problem = 2;
+}
+
+// メッセージが来たら呼ぶ関数
+message QueueTrigger {
+  string function = 1;
+  // 関数に送る POST のパス（空なら /）
+  string path = 2;
+  // 同時に呼ぶ数（1〜10）
+  int32 concurrency = 3;
+}
+
+// バケットの変更をキューに入れる
+message QueueSource {
+  string bucket = 1;
+  string prefix = 2;
+  string suffix = 3;
+  // created（置いた）/ deleted（消した）
+  repeated string events = 4;
+}
+
+message QueueSpec {
+  string name = 1;
+  // 処理を待つ秒数。このあいだに終わらなければ、また届く
+  int32 visibility_seconds = 2;
+  // この回数失敗したら、失敗したメッセージの置き場に移す
+  int32 max_receives = 3;
+  int32 retention_days = 4;
+  // なければ、つないだ関数・Web アプリが自分で取り出す
+  QueueTrigger trigger = 5;
+  repeated QueueSource sources = 6;
+}
+
+message Queue {
+  QueueSpec spec = 1;
+  Source source = 2;
+  // メッセージの数: 待っている・処理中・失敗した。stats_ready が false なら読めていない
+  int64 visible = 3;
+  int64 in_flight = 4;
+  int64 dead = 5;
+  // 一番古い待ちメッセージを入れた時刻（なければ 0）
+  int64 oldest_ms = 6;
+  bool stats_ready = 7;
+  // つないでいる（入れる・取り出す）関数と Web アプリ
+  repeated string functions = 8;
+  repeated string web_apps = 9;
+}
+
+message ListQueuesRequest {}
+
+message ListQueuesResponse {
+  repeated Queue queues = 1;
+}
+
+message PreviewQueueRequest {
+  QueueSpec spec = 1;
+}
+
+message PreviewQueueResponse {
+  string yaml = 1;
+}
+
+message ApplyQueueRequest {
+  QueueSpec spec = 1;
+  string yaml = 2;
+  string revision = 3;
+}
+
+message ApplyQueueResponse {
+  Queue queue = 1;
+}
+
+message DeleteQueueRequest {
+  string name = 1;
+  string revision = 2;
+}
+
+message DeleteQueueResponse {}
+
+message QueueMessage {
+  string id = 1;
+  // 本文（UTF-8 でなければ空で、binary が true）
+  string body = 2;
+  bool binary = 3;
+  string content_type = 4;
+  // 入れたもの（storage ならバケットの変更）
+  string source = 5;
+  int32 receives = 6;
+  int64 sent_ms = 7;
+  string last_error = 8;
+}
+
+message ListQueueMessagesRequest {
+  string name = 1;
+  bool dead = 2;
+}
+
+message ListQueueMessagesResponse {
+  repeated QueueMessage messages = 1;
+}
+
+message SendQueueMessageRequest {
+  string name = 1;
+  string body = 2;
+}
+
+message SendQueueMessageResponse {
+  string id = 1;
+}
+
+message RedriveQueueRequest {
+  string name = 1;
+}
+
+message RedriveQueueResponse {
+  int64 count = 1;
+}
+
+message PurgeQueueRequest {
+  string name = 1;
+  bool dead = 2;
+}
+
+message PurgeQueueResponse {
+  int64 count = 1;
 }

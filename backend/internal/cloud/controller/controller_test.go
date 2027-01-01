@@ -24,6 +24,7 @@ type fakeCluster struct {
 	// deployments は「namespace/名前」→ Pod テンプレートの注釈（あるものだけ）。podPatches は書いた回数
 	deployments map[string]map[string]string
 	podPatches  int
+	queues      []string
 }
 
 func newCluster(cms ...gateway.LabeledObject) *fakeCluster {
@@ -40,6 +41,8 @@ func (f *fakeCluster) SharedSecrets(_ context.Context, key string) ([]gateway.La
 	}
 	return out, nil
 }
+
+func (f *fakeCluster) Queues(context.Context) ([]string, error) { return f.queues, nil }
 
 func (f *fakeCluster) SetPodAnnotation(_ context.Context, ns, name, key, value string) error {
 	a, ok := f.deployments[ns+"/"+name]

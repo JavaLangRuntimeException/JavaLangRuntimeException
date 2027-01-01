@@ -44,6 +44,21 @@ const glyphs: Record<ServiceId, Glyph> = {
       </>
     ),
   },
+  // Web アプリ: ブラウザの窓に、枝分かれ（git のブランチ）
+  webapps: {
+    color: purple,
+    paths: <path d="M4 5h16v14H4zM4 8.5h16M9 11.5v4.5M9 14.5h3.5L15 12" />,
+  },
+  // サブドメイン: 道しるべ（名前から、向き先へ）
+  domains: {
+    color: purple,
+    paths: <path d="M12 4v16M8.5 20h7M6 6h10l2.5 2.25L16 10.5H6zM18 12.5H8.5L6.5 14.5l2 2H18z" />,
+  },
+  // キュー: 並んだメッセージが、順番に出ていく
+  queues: {
+    color: pink,
+    paths: <path d="M4 8h3.5v8H4zM9.5 8H13v8H9.5zM15 12h5.5M18 9.5l2.5 2.5-2.5 2.5" />,
+  },
   // ストレージ: バケツ
   storage: {
     color: green,

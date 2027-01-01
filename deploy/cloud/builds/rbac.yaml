@@ -1,0 +1,38 @@
+# オペレーター（cloud-ctl）がビルドの Job を動かす。Secret・PVC は cluster/rbac.yaml の ClusterRole cloud-ctl に入っている
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cloud-ctl
+rules:
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["get", "list", "watch", "create", "delete"]
+  - apiGroups: [""]
+    resources: ["pods", "pods/log"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cloud-ctl
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: cloud-ctl }
+subjects:
+  - { kind: ServiceAccount, name: cloud-ctl, namespace: taramanji-cloud }
+---
+# コンソールの API が、動いているビルドのログを読む。読むだけ（Secret は読めない）
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cloud-api
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/log"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cloud-api
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: cloud-api }
+subjects:
+  - { kind: ServiceAccount, name: cloud-api, namespace: taramanji-cloud }

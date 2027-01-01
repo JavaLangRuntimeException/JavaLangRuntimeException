@@ -50,7 +50,7 @@ func (u *ConsoleUsecaseImpl) checkConnections(ctx context.Context, spec service.
 		kind, label, field string
 		names              []string
 	}{{gateway.KindDatabases, "データベース", "databases", spec.Databases}, {gateway.KindBuckets, "バケット", "buckets", spec.Buckets},
-		{gateway.KindSecrets, "シークレット", "secrets", spec.SecretNames()}} {
+		{gateway.KindQueues, "キュー", "queues", spec.Queues}, {gateway.KindSecrets, "シークレット", "secrets", spec.SecretNames()}} {
 		if len(c.names) == 0 {
 			continue
 		}
@@ -126,6 +126,9 @@ func (u *ConsoleUsecaseImpl) CreateDatabase(ctx context.Context, in CreateDataba
 		_, err := service.ParseDatabaseYAML(in.Name, "")
 		return nil, invalid(err)
 	}
+	if in.Name == service.QueueDatabase {
+		return nil, errs.NewValidationError("name", "この名前はキューが使います").WithCode("invalid")
+	}
 	if !slices.Contains(service.Engines, in.Engine) {
 		return nil, errs.NewValidationError("engine", "エンジンは postgres か redis です").WithCode("invalid")
 	}
@@ -154,6 +157,13 @@ func (u *ConsoleUsecaseImpl) DeleteDatabase(ctx context.Context, in DeleteDataba
 	}
 	if used := connectedBy(fns, databasesOf)[in.Name]; len(used) > 0 {
 		return errs.New(errs.ErrorTypeBadRequest, fmt.Sprintf("関数 %v がこのデータベースをつないでいます。先に関数から外してください", used)).WithCode("database_in_use")
+	}
+	webApps, err := u.webAppSpecs(ctx)
+	if err != nil {
+		return storeErr(err)
+	}
+	if used := webAppsUsing(webApps, service.WebAppSpec.DatabaseNames)[in.Name]; len(used) > 0 {
+		return errs.New(errs.ErrorTypeBadRequest, fmt.Sprintf("Web アプリ %v がこのデータベースをつないでいます。先に外してください", used)).WithCode("database_in_use")
 	}
 	if err := store.Delete(ctx, gateway.KindDatabases, in.Name, in.Revision, u.commitMessage(ctx, "delete", "database", in.Name)); err != nil {
 		return storeErr(err)

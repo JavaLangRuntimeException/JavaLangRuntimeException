@@ -1,0 +1,35 @@
+# 合計の上限。関数と合わせた枠（FUNCTION_MEMORY_CAP_MIB）は cloud-gw とオペレーターが確かめる。ここは、それとは別の最後の守り
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: servers
+spec:
+  hard:
+    requests.memory: 2560Mi
+    limits.memory: 2560Mi
+    pods: "20"
+    persistentvolumeclaims: "0"
+    services.nodeports: "0"
+    services.loadbalancers: "0"
+---
+# 優先度 cloud-workload のない Pod は作れない（メモリが足りなくなったら taramanji より先に止める）
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: require-cloud-priority
+spec:
+  hard: { pods: "0" }
+  scopeSelector:
+    matchExpressions:
+      - { scopeName: PriorityClass, operator: NotIn, values: [cloud-workload] }
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: servers
+spec:
+  limits:
+    - type: Container
+      max: { cpu: "1", memory: 1Gi }
+      default: { cpu: 500m, memory: 256Mi }
+      defaultRequest: { cpu: 50m, memory: 256Mi }

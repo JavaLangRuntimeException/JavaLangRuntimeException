@@ -1,13 +1,14 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { consoleApi, useApis, useBuckets, useDistributions, useHostingOptions, useStorageMutations } from "@/api/console";
 import type { Distribution, GetHostingOptionsResponse } from "@/api/gen/taramanji/cloud/v1/console_pb";
 import { btnPrimary, Field, InfoTip, input, Legend, Status } from "@/components/Form";
 import { EmptyState, Mono, PageHeader, Panel, Skeleton } from "@/components/Page";
 import { QueryError } from "@/components/QueryError";
 import { DeployBadge, DeployHistory } from "@/components/Deploy";
+import { VisibilityBadge, VisibilityField } from "@/components/Visibility";
 import { ResourceEditor } from "@/components/ResourceEditor";
 import {
-  aliasLabelError,
   cachePresets,
   distributionFormErrors,
   distributionFormOf,
@@ -47,7 +48,7 @@ export function CdnPage() {
         description={
           opt ? (
             <>
-              バケットか API Gateway を <Mono>https://&lt;名前&gt;{opt.cdnHostSuffix}</Mono> で出し、Cloudflare のエッジにキャッシュさせます（Cloudflare Access のログインあり）。
+              バケットか API Gateway を <Mono>https://&lt;名前&gt;{opt.cdnHostSuffix}</Mono> で出し、Cloudflare のエッジにキャッシュさせます。自分だけ（ログインあり）か、だれでも見られるかを選べます。
             </>
           ) : (
             "バケットか API Gateway にホスト名を付けて出し、キャッシュさせます。"
@@ -85,7 +86,7 @@ export function CdnPage() {
             </div>
           ) : dists.data.distributions.length === 0 ? (
             <EmptyState title="まだ CDN がありません">
-              バケットに置いたサイトや、API Gateway の応答を、名前の付いた URL で出せます（ログインあり）。名前は API と合わせて、この環境の中で重複できません。
+              バケットに置いたサイトや、API Gateway の応答を、名前の付いた URL で出せます。名前は API と合わせて、この環境の中で重複できません。
             </EmptyState>
           ) : (
             <div className="overflow-x-auto">
@@ -110,7 +111,13 @@ export function CdnPage() {
                       <td className="px-4 py-2.5">
                         <a href={`https://${d.host}`} target="_blank" rel="noreferrer" className="font-mono text-[13px] text-accent hover:underline">
                           {d.host}
-                        </a>
+                        </a>{" "}
+                        <VisibilityBadge isPublic={d.spec?.public === true} />
+                        {d.publicHost && (
+                          <a href={`https://${d.publicHost}`} target="_blank" rel="noreferrer" className="block font-mono text-[13px] text-accent hover:underline">
+                            {d.publicHost}
+                          </a>
+                        )}
                         {(d.spec?.aliases ?? []).map((a) => (
                           <a key={a} href={`https://${a}`} target="_blank" rel="noreferrer" className="block font-mono text-[13px] text-accent hover:underline">
                             {a}
@@ -183,11 +190,13 @@ function Editor({
   const set = (patch: Partial<DistributionForm>) => setForm((f) => ({ ...f, ...patch }));
   const err = (k: Exclude<keyof DistributionForm, "behaviors">) => (showErrors ? errors[k] : undefined);
   const host = `${form.name.trim() || "<名前>"}${opt.cdnHostSuffix}`;
+  const publicHost = `${form.name.trim() || "<名前>"}${opt.publicCdnHostSuffix}`;
+  const hosts = form.public ? `${host} ${publicHost}` : host;
   const origins = form.originType === "bucket" ? buckets : apis;
   // 一覧にない元（消された）も、選択肢に残して見えるようにする
   const choices = form.origin && !origins.includes(form.origin) ? [...origins, form.origin] : origins;
   const done = applyDistribution.data ?? deleteDistribution.data;
-  const warning = done ? [dnsNote(opt.dnsEnabled, done.dnsProblem, host), done.cacheProblem].filter(Boolean).join(" ") || undefined : undefined;
+  const warning = done ? [dnsNote(opt.dnsEnabled, done.dnsProblem, hosts), done.cacheProblem].filter(Boolean).join(" ") || undefined : undefined;
 
   return (
     <ResourceEditor
@@ -203,7 +212,7 @@ function Editor({
       onSave={(yaml) =>
         applyDistribution.mutate(
           { spec: yaml === null ? distributionSpecOf(form) : { name: form.name.trim() }, yaml: yaml ?? "", revision: dist?.source?.revision ?? "" },
-          { onSuccess: (res) => !(dnsNote(opt.dnsEnabled, res.dnsProblem, host) || res.cacheProblem) && onClose() },
+          { onSuccess: (res) => !(dnsNote(opt.dnsEnabled, res.dnsProblem, hosts) || res.cacheProblem) && onClose() },
         )
       }
       onDelete={() => {
@@ -217,16 +226,18 @@ function Editor({
     >
       <Field
         label="名前"
-        info={<>ホスト名の先頭です。<code>&lt;名前&gt;{opt.cdnHostSuffix}</code> になり、DNS は作ったときに自動で登録されます。開くと Cloudflare Access のログインが出ます（自分だけ）。API と同じ名前は使えません。</>}
+        info={<>ホスト名の先頭です。<code>&lt;名前&gt;{opt.cdnHostSuffix}</code> になり、DNS は作ったときに自動で登録されます。開くと Cloudflare Access のログインが出ます。API と同じ名前は使えません。</>}
         error={err("name")}
         hint={
           <>
-            <Mono>https://{host}</Mono> で公開されます。API と合わせてこの環境の中で重複できず、あとから変えられません
+            <Mono>https://{host}</Mono> で出ます（ログインあり）。API と合わせてこの環境の中で重複できず、あとから変えられません
           </>
         }
       >
         <input className={`${input} max-w-sm`} value={form.name} disabled={!isNew} onChange={(e) => set({ name: e.target.value })} placeholder="www" autoComplete="off" spellCheck={false} />
       </Field>
+
+      <VisibilityField value={form.public} onChange={(v) => set({ public: v })} name="cdn-visibility" publicHost={publicHost} warning="元のバケットのファイルは、名前を知っていれば全部読めます。API を元にしたパスも、API の認証が「なし」ならだれでも呼べます。" />
 
       <fieldset>
         <Legend info={<>どこから中身を取ってくるかです。下の「パスごとの元」に当たらないパス（<code>/</code>）は、すべてここに送ります。バケットなら、置いたファイルをパスのとおりに返します（読むだけ）。API なら、その API（API Gateway）に渡し、API のルート・認証・CORS がそのまま効きます。応答にはキャッシュの長さを付けます（関数が自分で <code>Cache-Control</code> を付けていればそちらを使います）。</>}>元（オリジン）・既定</Legend>
@@ -337,7 +348,7 @@ function Editor({
         </button>
       </fieldset>
 
-      {!isNew && <AliasesField zone={opt.customDomainZone} aliases={form.aliases} onChange={(aliases) => set({ aliases })} />}
+      {!isNew && <AliasesField aliases={form.aliases} onChange={(aliases) => set({ aliases })} />}
 
       {!isNew && opt.cachePurgeEnabled && dist?.spec && <PurgeField name={dist.spec.name} />}
     </ResourceEditor>
@@ -411,70 +422,30 @@ function BehaviorRow({
   );
 }
 
-/** 独自ドメイン（CloudFront の代替ドメイン名）。CDN を作ったあとに足せる。保存すると Access に登録してから DNS を作る */
-function AliasesField({ zone, aliases, onChange }: { zone: string; aliases: string[]; onChange: (aliases: string[]) => void }) {
-  const [label, setLabel] = useState("");
-  const [error, setError] = useState<string | undefined>();
-  const add = () => {
-    const l = label.trim().toLowerCase();
-    const e = aliasLabelError(l) ?? (aliases.includes(`${l}.${zone}`) ? "もう足してあります" : aliases.length >= 5 ? "5 個までです" : undefined);
-    setError(e);
-    if (e) return;
-    onChange([...aliases, `${l}.${zone}`].sort());
-    setLabel("");
-  };
+/** サブドメインは Domains で向ける。CDN に直接付けてあった独自ドメインは、ここで外せる */
+function AliasesField({ aliases, onChange }: { aliases: string[]; onChange: (aliases: string[]) => void }) {
   return (
     <fieldset>
-      <Legend
-        info={
-          <>
-            CloudFront の代替ドメイン名にあたります。<code>&lt;ラベル&gt;.{zone || "taramanji.com"}</code> でも、この CDN を開けるようにします。
-            保存すると、先に Cloudflare Access に登録してから（ログインあり）DNS を作ります。外すと DNS を消してから Access から外します。
-            taramanji.com がもう使っている名前（www・gws・stg など）や、ほかの DNS レコードがある名前は使えません。
-          </>
-        }
-      >
-        独自ドメイン
-      </Legend>
-      {!zone ? (
-        <p className="text-sm text-muted">この環境では使えません（Cloudflare Access と DNS のトークンが要ります）。</p>
-      ) : (
-        <>
-          {aliases.length > 0 && (
-            <ul className="mb-2 space-y-1">
-              {aliases.map((a) => (
-                <li key={a} className="flex items-center gap-2">
-                  <Mono>https://{a}</Mono>
-                  <button type="button" className="rounded px-2 py-0.5 text-sm text-muted hover:bg-surface-2 hover:text-bad" onClick={() => onChange(aliases.filter((x) => x !== a))}>
-                    外す
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            <input
-              className={`${input} w-48 font-mono`}
-              aria-label="独自ドメインのラベル"
-              value={label}
-              onChange={(e) => setLabel(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  add();
-                }
-              }}
-              placeholder="qa"
-              spellCheck={false}
-            />
-            <span className="font-mono text-ink-2">.{zone}</span>
-            <button type="button" className="rounded border border-line-strong px-3 py-1.5 text-sm text-ink-2 hover:bg-surface-2 disabled:opacity-50" disabled={label.trim() === "" || aliases.length >= 5} onClick={add}>
-              足す
-            </button>
-          </div>
-          <p className={`mt-1 text-xs ${error ? "text-bad" : "text-muted"}`}>{error ?? "足したあと「保存」を押すと反映されます（5 個まで）。"}</p>
-        </>
+      <Legend info={<>CDN に直接付けてあった独自ドメインは、外すまでそのまま使えます。Domains に移すときは、ここで外して保存してから、同じ名前を Domains で作ってください。</>}>サブドメイン</Legend>
+      {aliases.length > 0 && (
+        <ul className="mb-2 space-y-1">
+          {aliases.map((a) => (
+            <li key={a} className="flex items-center gap-2">
+              <Mono>https://{a}</Mono>
+              <button type="button" className="rounded px-2 py-0.5 text-sm text-muted hover:bg-surface-2 hover:text-bad" onClick={() => onChange(aliases.filter((x) => x !== a))}>
+                外す
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
+      <p className="text-sm text-muted">
+        taramanji.com のサブドメインは、
+        <Link to="/domains" className="text-accent hover:underline">
+          Domains
+        </Link>{" "}
+        でこの CDN に向けます。
+      </p>
     </fieldset>
   );
 }
