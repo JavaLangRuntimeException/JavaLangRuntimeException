@@ -1,0 +1,35 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: servers
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: taramanji-cloud } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: cloud-gw } }
+      ports:
+        - { port: 3000 }
+  egress:
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports:
+        - { port: 53, protocol: UDP }
+        - { port: 53, protocol: TCP }
+    # サーバーの一式を取る・つないだバケット・データベース・キューを使う（どれも、トークンかパスワードが要る）
+    - to:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: taramanji-cloud } }
+          podSelector:
+            matchExpressions:
+              - { key: app.kubernetes.io/name, operator: In, values: [cloud-storage, cloud-postgres, cloud-redis, cloud-queue] }
+      ports:
+        - { port: 8080 }
+        - { port: 5432 }
+        - { port: 6379 }
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            # クラスターの中・家の LAN・Tailscale・リンクローカル
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 127.0.0.0/8]

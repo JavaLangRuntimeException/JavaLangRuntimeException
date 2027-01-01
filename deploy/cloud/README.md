@@ -14,12 +14,17 @@ taramanji.com・gws.taramanji.com と同じクラスター（kind）で動くが
 | 入口 | ホスト名 | ログイン |
 |---|---|---|
 | CDN | `<名前>-cdn-cloud.taramanji.com` | あり（Cloudflare Access。自分だけ） |
+| CDN（公開） | `<名前>-edge-cloud.taramanji.com` | なし（公開を選んだ CDN だけ。上のホスト名もそのまま使える） |
 | API Gateway | `<名前>-apigw-cloud.taramanji.com` | あり（Cloudflare Access。自分だけ。API キーも足せる） |
+| API Gateway（公開） | `<名前>-api-cloud.taramanji.com` | なし（公開を選んだ API だけ。認証を API キーにすれば、キーが要る） |
+| Web アプリ | `<ブランチ>--<名前>-cdn-cloud.taramanji.com` | あり（CDN と同じ印なので、Access の設定は増えない） |
+| Web アプリ（公開） | `<ブランチ>--<名前>-web-cloud.taramanji.com` | なし（公開を選んだブランチだけ。上のホスト名もそのまま使える） |
+| サブドメイン | `<ラベル>.taramanji.com` | 選べる（下の「サブドメイン」） |
 | 公開バケット | `<バケット>-storage-cloud.taramanji.com` | なし（公開をオンにしたバケットだけ。既定はオフ） |
 
-印が違えばホスト名はぶつからない（末尾が -cdn・-apigw・-storage のどれかに決まる）。Access は `*-cdn-cloud` と `*-apigw-cloud` を守り、`*-storage-cloud` は守らないので、ワイルドカード同士の優先順位に頼らない。
+印が違えばホスト名はぶつからない（末尾が -cdn・-edge・-apigw・-api・-storage・-web のどれかに決まる）。Access は `*-cdn-cloud` と `*-apigw-cloud` を守り、ほかの印は守らないので、ワイルドカード同士の優先順位に頼らない。公開の印のホスト名は、公開を選んだときだけルートと DNS ができる。
 
-**アプリ（関数・API・CDN・バケット・データベース）は本番だけ**。stg・dev には基盤（コンソール・cloud-api・cloud-gw・コントローラー・ストレージ・PostgreSQL・Redis）だけを置き、基盤そのものを試すのに使う（アプリ用のリポジトリを渡さないので、コンソールからアプリは作れず、デプロイヤーも動かない。`components/nonprod`）。
+**アプリ（関数・API・CDN・バケット・データベース・キュー・Web アプリ・サブドメイン）は本番だけ**。stg・dev には基盤（コンソール・cloud-api・cloud-gw・コントローラー・ストレージ・PostgreSQL・Redis）だけを置き、基盤そのものを試すのに使う（アプリ用のリポジトリを渡さないので、コンソールからアプリは作れず、デプロイヤーも動かない。`components/nonprod`）。
 
 Argo CD の使い方は taramanji の stg・dev と同じ: stg（`taramanji-cloud-stg`）は main を出していつも動かし、dev（`taramanji-cloud-dev`）は PR を出すと 1 台にして、その PR を閉じると 0 台に戻す（`dev-park`）。stg・dev は Rollout（カナリアなし、1 台ずつ入れ替え）で、Rollouts の画面に本番と同じように出る。
 
@@ -32,7 +37,7 @@ Argo CD の使い方は taramanji の stg・dev と同じ: stg（`taramanji-clou
   `iss`・`aud`（このアプリの Audience タグ）・メールアドレスを毎回確かめる（`backend/pkg/util/cfaccess`）。
   taramanji.com のセッション（`AUTH_SECRET`）や Redis は使わない
 - **Secret**: taramanji の Secret は使わず、`deploy/cloud/secrets/`（git に入らない）から SealedSecret を作る
-- **Argo CD**: 専用の AppProject（`taramanji-cloud`）。同期できる名前空間は taramanji-cloud の 6 つだけ、クラスター全体のリソースは Namespace だけ
+- **Argo CD**: 専用の AppProject（`taramanji-cloud`）。同期できる名前空間は taramanji-cloud の 8 つだけ、クラスター全体のリソースは Namespace だけ
 - **権限**: cloud-api の ServiceAccount は読むだけ（リソースはリポジトリにコミットするだけで、入れるのはデプロイヤー）（自分の名前空間の Deployment・StatefulSet、アプリ用名前空間の枠と Pod、ノードの容量と使用量）
 
 ## アプリの容量（taramanji.com・gws に影響させない）
@@ -59,7 +64,7 @@ VM のメモリを増やしたら `overlays/prod/workloads` の枠を広げる�
 
 ## ログイン（Cloudflare Access）
 
-コンソール・CDN・API Gateway は Cloudflare Access の後ろに置く（stg・dev と同じ。`deploy/cloudflare/access.py`）。公開バケットだけは、画像やサイトを誰にでも配れるよう、ログインなしにする。
+コンソール・CDN・API Gateway は Cloudflare Access の後ろに置く（stg・dev と同じ。`deploy/cloudflare/access.py`）。公開バケットと、公開を選んだ CDN・API・Web アプリだけは、別のホスト名で、ログインなしにする。
 
 | Access のアプリ | ホスト名 |
 |---|---|
@@ -68,7 +73,7 @@ VM のメモリを増やしたら `overlays/prod/workloads` の枠を広げる�
 
 - ブラウザで開くと Google のログインが出て、`ADMIN_EMAIL` のアカウントだけが通る。セッションは 24 時間
 - CDN をブラウザ以外（curl・スクリプト）から呼ぶときは `cloudflared access curl https://<名前>-cdn-cloud.taramanji.com/`（最初にブラウザでログインする）
-- API Gateway（`-apigw-cloud`）もログインの後ろなので、Webhook は受けられない（Access のサービストークンが要る）。ブラウザ以外からは `cloudflared access curl`。
+- API Gateway（`-apigw-cloud`）もログインの後ろなので、Webhook は受けられない（公開にすれば `-api-cloud` で受けられる）。ブラウザ以外からは `cloudflared access curl`。
   CDN の「パスごとの元」で `/api` を API に向けたときは、CDN から API への受け渡しはクラスターの中なので、もう一度ログインは要らない
 - 公開バケット（`-storage-cloud`）は 1 ファイルずつの取得だけ（一覧・書き込みはできない）。5 分キャッシュ
 - **レート制限**: cloud-gw が利用者（`Cf-Connecting-Ip`）ごとに 1 秒 20 回・続けて 60 回まで（`GATEWAY_RATE_PER_SEC`・`GATEWAY_RATE_BURST`）。超えたら関数を起こさずに 429。
@@ -77,6 +82,7 @@ VM のメモリを増やしたら `overlays/prod/workloads` の枠を広げる�
   cloud-gw が `x-api-key` のハッシュを比べる。違えば関数を起こさずに 401。通れば `X-Api-Key-Name` を関数に渡し、`x-api-key` は渡さない。
   キーそのものは作ったときに 1 回だけ返し、どこにも保存しない（YAML の注釈 `cloud.taramanji.com/api-keys` に名前・頭・ハッシュだけ）。キーは 160 ビットの乱数なので、ハッシュから戻せない
 - **CORS**（API ごと）: `X-Cloud-Cors` に許すオリジンを空白区切りで set し、cloud-gw が `Access-Control-Allow-Origin` を返す（関数の値は使わない）。プリフライトは関数を起こさずに 204
+- 公開のホスト名・公開のサブドメインから来たリクエストは、CDN や Web アプリを通って API に渡っても「ログインなし」として扱い、API キーを求める（署名に、どの入口から来たかを入れてある）
 - 認証・CORS のヘッダーは、API 以外のルート（CDN・公開バケット）と、設定していない API では必ず remove する（利用者が付けてきても効かない）
 
 ### 技術ブログ（blogs.taramanji.com）
@@ -99,21 +105,23 @@ Cloudflare のエッジのキャッシュを、cloud-api が消す（`purge_cach
 
 - 自動: ファイルを置き直した・消した（その URL だけ。`<dir>/index.html` は `<dir>/` も、SPA の CDN はホスト名ごと）、バケットの公開をやめた・バケットを消した、CDN を保存した・消した（ホスト名ごと）
 - 手で: バケットの画面・CDN の編集画面の「キャッシュを消す」（RPC `PurgeCache`）
-- 消すのは taramanji cloud のホスト名（`-cloud.taramanji.com` で終わるものと、独自ドメイン）だけ。taramanji.com 本体のキャッシュには触れない
+- 消すのは taramanji cloud のホスト名（`-cloud.taramanji.com` で終わるものと、サブドメイン・独自ドメイン）だけ。taramanji.com 本体のキャッシュには触れない
 - トークン: `CF_PURGE_API_TOKEN`（`cloudflare.env`。なければ `CF_DNS_API_TOKEN`）に、ゾーンの **Cache Purge** の権限が要る。起動のときに、何も持っていない URL を 1 つ消して確かめ、権限がなければ使わない（コンソールにボタンが出ない）
 - 無料プランの上限: ホスト名ごとは 1 分に 5 回（1 回に 100 個まで）、URL ごとは 1 秒に 800 個
 
-### CDN の独自ドメイン（代替ドメイン名）
+### サブドメイン（Route 53 の ALIAS レコードにあたる）
 
-CDN を作ったあとで `<ラベル>.taramanji.com` を足せる（CloudFront の代替ドメイン名）。CDN の HTTPRoute の hostnames に足すだけで、トンネルは全部のホスト名を cloud の Envoy に送る。
+`<ラベル>.taramanji.com` を、CDN・API・Web アプリのブランチ・公開バケットに向ける（`<環境>/domains/<ラベル>.yaml`。HTTPRoute `domain.<ラベル>` 1 つ）。トンネルは全部のホスト名を cloud の Envoy に送る。
 
-- **ログインあり**: `*-cdn-cloud` のワイルドカードでは守れないので、cloud-api が Access のアプリ `taramanji-cloud-domains` に登録する。
+- **公開するか**: サブドメインごとに選ぶ。公開のサブドメインは、公開しているものにだけ向けられる。向けているあいだは、向ける先の公開をやめる・消すことはできない（`domain_in_use`）
+- **ログインあり**: ワイルドカードでは守れないので、cloud-api が Access のアプリ `taramanji-cloud-domains` に登録する。
   ログインの方法とポリシーは `taramanji-cloud-apps`（access.py が作る）と同じにする。cloud-api が触るのはこのアプリだけ
-- **順番**: 足すときは Access に登録 → YAML を保存 → DNS。Access に登録できなければ保存しない（ログインなしで出る瞬間を作らない）。外すときは DNS を消してから Access から外す
+- **順番**（ログインなしで出る瞬間を作らない）: ログインありで作る・公開をやめるときは、Access に登録 → YAML を保存 → DNS。登録できなければ保存しない。
+  公開にするときは、YAML を保存 → Access から外す。消すときは、YAML → DNS → Access の順で、DNS を消せなければ Access は外さない
 - **使えない名前**: www・gws・stg・dev01〜03・rollouts・cloud・api などの予約した名前、`cloud` で始まる・`-cloud` を含む名前（taramanji cloud のホスト名の形）、2 階層。
   DNS は、レコードがないか、自分が作った印のあるレコードのときだけ扱う（コンソールの `cloud.taramanji.com` のように、手でトンネルに向けたレコードも乗っ取らない）
-- **トークン**: `deploy/cloud/secrets/cloudflare.env` の `CF_ACCESS_API_TOKEN`（Account › Access: Apps and Policies › Edit だけ）を `seal.sh prod` で cloud-api-env に入れる。
-  なければ独自ドメインは足せない（コンソールに「この環境では使えません」と出る）
+- **トークン**: `deploy/cloud/secrets/cloudflare.env` の `CF_ACCESS_API_TOKEN`（Account › Access: Apps and Policies › Edit だけ）を `seal.sh prod` で cloud-api-env に入れる。なければ、公開のサブドメインだけ作れる
+- **CDN に直接付けてあった独自ドメイン**（HTTPRoute の hostnames）は、外すまでそのまま動く。コンソールでは外すことだけできる
 
 ## 関数と API Gateway
 
@@ -216,7 +224,7 @@ S3 と CloudFront にあたるもの。
   - Pod Security: baseline（特権コンテナ・hostPath 不可）
   - ResourceQuota: 登録した CPU・メモリの 2 台分（入れ替えのあいだだけ 2 台）、NodePort・LoadBalancer は 0。優先度 `cloud-workload` のない Pod は作れない
   - LimitRange: コンテナ 1 つは登録した量まで
-  - NetworkPolicy: 受けるのは API Gateway（cloud-gw）からだけ。出られるのは DNS・この環境の PostgreSQL / Redis / ストレージ・インターネット（LAN 不可）
+  - NetworkPolicy: 受けるのは API Gateway（cloud-gw）からだけ。出られるのは DNS・この環境の PostgreSQL / Redis / ストレージ / キュー・インターネット（LAN 不可）
   - default の ServiceAccount はトークンを持たない。cloud-gw は台数だけ、cloud-api は読むだけ（RoleBinding を namespace ごとに作る）
   - つないだデータベース・バケットの接続先と、つないだシークレットの Secret は、その関数の namespace にだけ置く
 - 登録が消えたら、namespace ごと消す（自分が作った、この環境の、名前の決まりに合うものだけ）
@@ -289,16 +297,66 @@ API キー・パスワードなど、git に平文で残したくない値を関
 - 本番だけ（アプリは本番だけ）
 
 
+## キュー（SQS にあたる）
+
+メッセージをためて、関数を順番に呼ぶ。`CLOUD_MODE=queue` の cloud-queue（本番だけ。`overlays/prod/app/queue.yaml`）。
+
+```
+バケットの変更・関数・Web アプリ → cloud-queue → cloud-gw（0 台なら起こす）→ 関数 → 次のキュー → …
+```
+
+- **定義**: `<環境>/queues/<名前>.yaml` の `Queue`（CRD）。呼ぶ関数（`trigger`）、変更を受け取るバケット（`sources`）、やり直しの決まり。メッセージは共有の PostgreSQL のデータベース `cloud_queue` に置く。
+  データベースとユーザーはコントローラーが切り出す（パスワードは `cloud-storage-key` から導く。コンソールから `cloud-queue` という名前のデータベースは作れない）
+- **届き方**: 少なくとも 1 回（2 回届くことがある）。順番は守らない。関数が 2xx を返せば消し、それ以外と時間切れは 5 秒から 15 分まで間をあけてやり直す。決めた回数失敗したら「失敗した」印を付けて残す（DLQ にあたる）。
+  メモリの枠が足りずに起こせなかったものは、失敗に数えない
+- **関数の入口**: 関数は内向きのまま。cloud-queue が `GATEWAY_INTERNAL_SECRET` の署名を付けて cloud-gw を通す。関数には `X-Cloud-Event`・`X-Cloud-Queue`・`X-Cloud-Message-Id`・`X-Cloud-Attempt` が届く。
+  外から同じ名前のヘッダーを付けても、署名がないので cloud-gw が消す
+- **入れる・自分で取り出す**: 関数か SSR の Web アプリにつなぐと、`QUEUE_<名前>_URL`・`QUEUE_<名前>_TOKEN` が入る（トークンはそのキューだけ）。
+  `POST <URL>`（256 KiB まで・`?delay=` は 900 秒まで）、`POST <URL>/receive?max=&wait=`、`DELETE <URL>/messages/<receipt>`
+- **バケットの変更**: cloud-storage が、応答を返す前に自分のディスクに通知を書き、あとから cloud-queue に送る。cloud-queue が止まっていても、なくならない（たまりが 2 万件を超えたら捨てる）
+- 止まるときは、呼んでいる途中の関数を待つ。入れ替えのあいだ 2 台になっても、取り出しは `FOR UPDATE SKIP LOCKED` で取り合うので、同じものを同時に呼ばない
+- 様子を見る: `kubectl -n taramanji-cloud-apps get queues`
+
+## Web アプリ（Amplify Hosting にあたる）
+
+GitHub のブランチを、push のたびにビルドして配る。オペレーターは cloud-ctl の中（`backend/internal/cloud/webapp`）。
+
+| リソース | 場所 | だれが作るか |
+|---|---|---|
+| `WebApp`（CRD） | `<環境>/webapps/<名前>.yaml` → `taramanji-cloud-apps` | コンソールがコミットし、デプロイヤーが入れる |
+| `WebAppBuild`（CRD） | `taramanji-cloud-apps` | オペレーター。名前はブランチ・コミット・やり直しの印から決まるので、二重にできない。spec は変えられない（CEL） |
+| Job・Secret・PVC | `taramanji-cloud-builds` | オペレーター |
+| Deployment・Service・Secret（SSR のときだけ） | `taramanji-cloud-web` | オペレーター。ビルドごとに 1 組 |
+| HTTPRoute・バケット `webapp-<名前>` | `taramanji-cloud-apps` | オペレーター（ownerReferences は WebApp） |
+
+- **きっかけ**: GitHub を 30 秒ごとに `git ls-remote` と同じ読み方で見る（Webhook の入口は開けない）。Kubernetes の変更は watch で受け、15 秒ごとにも見直す
+- **ビルド**: Job の 3 段。fetch（cloud のイメージ。リポジトリのトークン）→ build（`node:<版>-bookworm-slim`。利用者の環境変数とシークレットだけ）→ publish（cloud のイメージ。このアプリのバケットのトークン）。
+  同時に 1 つ、20 分・メモリ 1.5 GiB まで。追い出されたときだけやり直し、コマンドの失敗はやり直さない（podFailurePolicy）
+- **囲い**: Pod Security は restricted、ServiceAccount のトークンなし、受信なし、送信は DNS・インターネットの 80/443・ストレージの 8080 だけ。優先度は関数より低い `cloud-build`（-200）。
+  NetworkPolicy は、Pod が動いているノード自身への通信は止められない（Kubernetes の決まり）。kubelet と API サーバーは認証で守る
+  また kind では、Pod が起動してから効くまで 1 秒ほどかかるので、fetch の段が Kubernetes API に届かなくなるのを待ってから build に進む
+- **切り替え**: ファイルは `sites/<ビルド>/` に置き、HTTPRoute の `X-Cloud-Bucket: webapp-<名前>/sites/<ビルド>` を書き換える。ロールバック（`pin`）も同じで、ビルドし直さない
+- **SSR**（`ssr: true`）: ビルドしたものを、ビルドと同じ版の Node.js のサーバーとして動かす。Next.js の standalone・`.output`（Nuxt など）・`npm start` を自動で見分け、`startCommand` で決めることもできる。
+  新しいサーバーが待ち受けたら切り替え、待ち受けなければそのビルドは失敗にして、前のものを出し続ける。リクエストがなければ 0 台になり、次のリクエストで cloud-gw が起こす。メモリは関数と同じ枠で数える。
+  つないだデータベース・バケット・キューの接続先は、動いているサーバーにだけ入る（ビルドには入らない）。
+  囲いは Pod Security restricted・読み取り専用のルート・トークンなし。受信は cloud-gw から、送信は DNS・インターネット・共有の PostgreSQL / Redis / ストレージ / キューだけ
+- **公開**: ブランチの `public` で決める。公開したホスト名から API へは、ログインなしとして渡す（API キーがそのまま効く）
+- **片付け**: ブランチごとに 10 個と、配っているもの・固定したものを残す。WebApp を消すと、finalizer が Job・キャッシュ・ファイルを消してから消える
+- **入れる順番**: `cluster/`（CRD・PriorityClass・taramanji-cloud-cluster アプリ）と AppProject（`deploy/gitops/apps/taramanji-cloud-project.yaml`）が先。CRD がなくても、ほかのリソースのデプロイは止まらない
+- 様子を見る: `kubectl -n taramanji-cloud-apps get webapps,webappbuilds`・`kubectl -n taramanji-cloud-builds get jobs,pods`
+
 ## 構成
 
 ```
 deploy/cloud/
   platform/        全環境で 1 つ（prod の Application が持つ）: 名前空間・Gateway（cloud）・トンネル（cloudflared）
-  cluster/         クラスター全体のもの（PriorityClass・ノードを読む ClusterRole）。taramanji-cloud-cluster アプリ（default プロジェクト）が持つ
+  cluster/         クラスター全体のもの（PriorityClass・ClusterRole・Web アプリとキューの CRD）。taramanji-cloud-cluster アプリ（default プロジェクト）が持つ
   base/            1 環境ぶん: cloud-api・cloud-gw（Go、backend/cmd/cloud）・console（console/ の画面）・HTTPRoute・NetworkPolicy
+  builds/          Web アプリのビルドの名前空間（taramanji-cloud-builds。本番だけ）の枠・通信・権限
+  servers/         SSR の Web アプリの名前空間（taramanji-cloud-web。本番だけ）の枠・通信・権限
   workloads/       1 環境ぶんのアプリ用名前空間の枠と囲い（ResourceQuota・LimitRange・NetworkPolicy）
   overlays/
-    prod/          platform + app（base）+ workloads + sealed
+    prod/          platform + app（base）+ workloads + builds + servers + sealed
     stg/ dev/      app（base。ホスト名・環境名だけ変える）+ workloads + sealed
   scripts/seal.sh  SealedSecret を作る
   secrets/         平文の入力（git に入らない）
@@ -359,7 +417,7 @@ deploy/cloud/
 - cloud-api は、その間ずっと Datadog で新しい版の 5xx 率を見て、5% を超えたら自動で元に戻す（AnalysisTemplate `cloud-canary-health`）
 - cloud-gw は関数の応答（関数自身の 5xx・起動待ち）をそのまま返すので自動判定はしない。console は APM がないので手動の判定だけ
 - 振り分けは Pod の数の比（HTTPRoute の重みは使わない）
-- cloud-ctl（1 台・Recreate）、cloud-storage・cloud-postgres・cloud-redis（StatefulSet）、関数（taramanji-cloud-fn-*）はカナリアにしない
+- cloud-ctl（1 台・Recreate）、cloud-queue（1 台ずつ入れ替え）、cloud-storage・cloud-postgres・cloud-redis（StatefulSet）、関数（taramanji-cloud-fn-*）はカナリアにしない
 - stg・dev はカナリアにしない（Rollout で 1 台ずつ入れ替えるだけ。taramanji の stg・dev と同じ。`components/nonprod`）
 
 ## CI / CD

@@ -1,0 +1,10 @@
+# Web アプリの SSR のサーバーだけを動かす namespace（taramanji-cloud-web。本番だけ）の囲い。
+# 利用者のコードがずっと動くので、ビルドと同じく Pod Security の restricted（platform/namespaces.yaml）・ServiceAccount のトークンなし。
+# 受けるのは cloud-gw からだけ（サーバーどうしも届かない）。台数は関数と同じく cloud-gw が 0 と 1 を行き来させる
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: taramanji-cloud-web
+resources:
+  - quota.yaml
+  - networkpolicy.yaml
+  - rbac.yaml

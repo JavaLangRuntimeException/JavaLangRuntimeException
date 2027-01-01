@@ -52,3 +52,24 @@ metadata:
     cloud.taramanji.com/gateway-access: "true"
     pod-security.kubernetes.io/enforce: baseline
     pod-security.kubernetes.io/warn: restricted
+---
+# Web アプリのビルドの Job だけを動かす（本番だけ）。枠・通信・権限は deploy/cloud/builds。
+# 利用者のコマンドと npm の依存が動くので、いちばん厳しい restricted を強制する
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: taramanji-cloud-builds
+  labels:
+    cloud.taramanji.com/env: prod
+    cloud.taramanji.com/tier: builds
+    pod-security.kubernetes.io/enforce: restricted
+---
+# Web アプリの SSR のサーバーだけを動かす（本番だけ）。枠・通信・権限は deploy/cloud/servers
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: taramanji-cloud-web
+  labels:
+    cloud.taramanji.com/env: prod
+    cloud.taramanji.com/tier: servers
+    pod-security.kubernetes.io/enforce: restricted

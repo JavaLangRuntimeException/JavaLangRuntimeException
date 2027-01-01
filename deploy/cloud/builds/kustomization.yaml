@@ -1,0 +1,12 @@
+# Web アプリのビルドの Job だけを動かす namespace（taramanji-cloud-builds。本番だけ）の囲い。
+# 利用者のコマンドと npm の依存が動くので、関数より強く縛る:
+#   - Pod Security の restricted（platform/namespaces.yaml）・ServiceAccount のトークンなし・受信なし
+#   - 送信は DNS・インターネットの 80/443・ストレージの書き込みの口（トークンが要る）だけ。家の LAN・taramanji・Kubernetes API には届かない
+#   - ResourceQuota と、いちばん低い優先度（cluster/priorityclass.yaml の cloud-build）
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: taramanji-cloud-builds
+resources:
+  - quota.yaml
+  - networkpolicy.yaml
+  - rbac.yaml
